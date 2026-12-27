@@ -1,0 +1,11 @@
+{
+  "name": "rust-monorepo-template",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/types": "^21.3.0",
+    "lefthook": "^2.3.3"
+  }
+}
