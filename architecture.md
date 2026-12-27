@@ -10,29 +10,40 @@
 │   ├── Cargo.toml
 │   ├── Cargo.lock
 │   ├── .env.example
+│   ├── .sqlx/                # Committed SQLx offline query cache
 │   ├── migrations/           # SQLx migrations applied on startup
 │   ├── src/
-│   │   ├── main.rs           # Process startup, server, graceful shutdown
+│   │   ├── main.rs           # Process startup, cleanup task, server, shutdown
 │   │   ├── lib.rs
-│   │   ├── app.rs            # Router composition and request tracing
+│   │   ├── app.rs            # Router composition, session/auth layers, tracing
 │   │   ├── config.rs         # Environment configuration
-│   │   ├── db.rs             # PostgreSQL pool and migrations
+│   │   ├── db.rs             # PostgreSQL pool, SQLx and session-store migrations
+│   │   ├── csrf.rs           # Same-origin and X-CSRF protection for unsafe /api
 │   │   ├── error.rs          # Shared JSON error envelope
+│   │   ├── extract.rs        # ApiJson wrapper mapping malformed JSON to bad_request
 │   │   ├── state.rs          # Shared application state
 │   │   ├── shutdown.rs       # Ctrl+C and SIGTERM handling
 │   │   ├── background.rs     # Background task lifecycle
 │   │   └── features/
 │   │       ├── mod.rs
+│   │       ├── auth/         # Registration, password policy, session, me, logout
 │   │       └── health/       # GET /api/health and GET /api/ready
 │   └── tests/
-│       ├── api.rs            # HTTP-seam endpoint tests
-│       ├── background.rs
-│       └── logging.rs
+│       ├── common/           # Shared HTTP-seam test harness
+│       ├── api.rs            # Health, readiness, unknown route
+│       ├── register.rs       # Registration, email/cookie/storage checks
+│       ├── password_policy.rs
+│       ├── password_rules.rs # DB-free password-policy tests
+│       ├── session.rs        # Me, logout, session revocation
+│       ├── security.rs       # CSRF acceptance/rejection
+│       ├── logging.rs        # Sensitive input is omitted from logs
+│       └── background.rs
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
 │   ├── src/
-│   │   ├── main.tsx          # Bootstrap and initial status fetch
-│   │   ├── App.tsx           # Vietnamese status shell
-│   │   ├── api/status.ts     # Health and readiness client
+│   │   ├── main.tsx          # Bootstrap and initial session check before render
+│   │   ├── App.tsx           # Auth screen or signed-in shell
+│   │   ├── api/auth.ts       # Same-origin auth client with X-CSRF header
+│   │   ├── auth/             # AuthScreen, SignedInShell, Vietnamese error map, styles
 │   │   ├── App.css
 │   │   └── index.css
 │   ├── public/favicon.svg
@@ -59,14 +70,17 @@ flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
     Vite["Vite dev server<br/>:5173 frontend + /api proxy"]
     Backend["Axum backend<br/>notes-backend :3000"]
+    Auth["Auth API<br/>register / me / logout<br/>CSRF middleware"]
     Health["GET /api/health<br/>liveness, no database"]
     Ready["GET /api/ready<br/>SELECT 1"]
-    Postgres[("PostgreSQL 19<br/>compose service")]
+    Postgres[("PostgreSQL 19<br/>users, tower_sessions.session")]
 
-    Browser -->|"same-origin HTTP"| Vite
+    Browser -->|"same-origin HTTP, HttpOnly cookie"| Vite
     Vite -->|"/api/* -> 127.0.0.1:3000"| Backend
+    Backend --> Auth
     Backend --> Health
     Backend --> Ready
+    Auth -->|"SQLx queries + server-side sessions"| Postgres
     Ready -->|"runtime database check"| Postgres
     Health -.->|"does not touch"| Postgres
 ```
@@ -78,7 +92,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 **Note**: A text entry with a title and body, owned by exactly one user.
 _Avoid_: memo, item, card.
 
-**User**: A person with an account who signs in to create and manage notes.
+**User**: A person who registers and signs in to create and manage notes.
 _Avoid_: account, member.
 
 ## System shape
@@ -86,13 +100,14 @@ _Avoid_: account, member.
 - Monorepo: `backend/` is one Rust package organized as `src/features/<feature>/`; `frontend/` is a React + Vite SPA.
 - Axum serves JSON under `/api`; PostgreSQL 19 stores domain data and sessions. The browser calls `/api` same-origin; Vite proxies it to the backend in development.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
-- `notes` is the disposable end-to-end sample feature; the MVP keeps `health` and `auth` when it is removed.
+- Registration writes a User and stores the opaque session in `tower_sessions.session`; unsafe `/api` methods pass through the CSRF middleware before handlers. The login-throttling state is not implemented yet.
+- `health` and `auth` are the current features; the Notes feature is a later slice.
 
 ## Decisions
 
-- **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Sessions last 7 days idle and 30 days absolute, may be concurrent, and logout revokes only the current session. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope.
+- **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Session expiry (7 days idle and 30 days absolute), sign-in, and throttling are later slices. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
-- **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Login failures are generic and rate-limited per IP and per user.
+- **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures will be generic and rate-limited per IP and per User.
 - **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

@@ -1,3 +1,5 @@
+mod common;
+
 use std::{
     io::{self, Write},
     sync::{Arc, Mutex},
@@ -6,7 +8,7 @@ use std::{
 use axum::{body::Body, http::Request};
 use http_body_util::BodyExt;
 use notes_backend::{app::router, state::AppState};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower::ServiceExt;
 use tracing_subscriber::fmt::MakeWriter;
 
@@ -50,6 +52,14 @@ impl LogBuffer {
     }
 }
 
+fn state(pool: PgPool) -> AppState {
+    AppState {
+        pool,
+        app_origin: common::APP_ORIGIN.to_owned(),
+        cookie_secure: false,
+    }
+}
+
 #[tokio::test]
 async fn request_logs_omit_query_and_sensitive_headers() {
     let database_url = std::env::var("DATABASE_URL")
@@ -66,7 +76,7 @@ async fn request_logs_omit_query_and_sensitive_headers() {
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    let response = router(AppState { pool })
+    let response = router(state(pool))
         .oneshot(
             Request::builder()
                 .uri("/api/health?token=supersecretquery")
@@ -91,4 +101,34 @@ async fn request_logs_omit_query_and_sensitive_headers() {
     assert!(!logs.contains("supersecret"), "logs were: {logs}");
     assert!(!logs.contains("cookie"), "logs were: {logs}");
     assert!(!logs.contains("authorization"), "logs were: {logs}");
+}
+
+#[sqlx::test]
+async fn registration_logs_omit_password_and_session_cookie(pool: PgPool) {
+    let app = common::setup(pool).await;
+    let password = "UniquePass 123!";
+    let buffer = LogBuffer::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(buffer.clone())
+        .with_ansi(false)
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let response = common::send(&app, common::register_request("logs@example.com", password)).await;
+
+    assert_eq!(response.status.as_u16(), 201);
+    let cookie_pair = response.session_cookie_pair();
+    let session_id = cookie_pair
+        .strip_prefix("session=")
+        .expect("session cookie value");
+    assert!(!response.text().contains(password));
+
+    let logs = buffer.contents();
+    assert!(
+        logs.contains("path=/api/auth/register"),
+        "logs were: {logs}"
+    );
+    assert!(!logs.contains(password), "logs were: {logs}");
+    assert!(!logs.contains(session_id), "logs were: {logs}");
+    assert!(!logs.contains("cookie"), "logs were: {logs}");
 }

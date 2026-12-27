@@ -1,0 +1,97 @@
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+};
+use axum_login::AuthSession;
+use serde::Deserialize;
+
+use crate::{error::AppError, extract::ApiJson, state::AppState};
+
+mod backend;
+pub mod password;
+mod user;
+mod validation;
+
+pub use backend::AuthBackend;
+
+use user::{UserResponse, insert};
+
+#[derive(Deserialize)]
+struct RegisterRequest {
+    email: String,
+    password: String,
+}
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/auth/register", post(register))
+        .route("/auth/me", get(me))
+        .route("/auth/logout", post(logout))
+}
+
+async fn register(
+    State(state): State<AppState>,
+    auth_session: AuthSession<AuthBackend>,
+    ApiJson(payload): ApiJson<RegisterRequest>,
+) -> Result<(StatusCode, Json<UserResponse>), AppError> {
+    let email = validation::normalize_email(&payload.email)
+        .ok_or_else(|| AppError::validation_error("email"))?;
+    password::validate(&payload.password).map_err(|_| AppError::validation_error("password"))?;
+
+    let password = payload.password;
+    let password_hash = tokio::task::spawn_blocking(move || password::hash(&password))
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "password hashing task failed");
+            AppError::internal()
+        })?
+        .map_err(|error| {
+            tracing::error!(error = %error, "password hashing failed");
+            AppError::internal()
+        })?;
+
+    let user = match insert(&state.pool, &email, &password_hash).await {
+        Ok(user) => user,
+        Err(error) if is_unique_violation(&error) => return Err(AppError::email_taken()),
+        Err(error) => {
+            tracing::error!(error = %error, "failed to create user");
+            return Err(AppError::internal());
+        }
+    };
+
+    auth_session.login(&user).await.map_err(|error| {
+        tracing::error!(error = %error, "failed to start session");
+        AppError::internal()
+    })?;
+
+    Ok((StatusCode::CREATED, Json(user.into())))
+}
+
+async fn me(auth_session: AuthSession<AuthBackend>) -> Result<Json<UserResponse>, AppError> {
+    let user = auth_session
+        .user()
+        .await
+        .ok_or_else(AppError::unauthorized)?;
+    Ok(Json(user.into()))
+}
+
+async fn logout(auth_session: AuthSession<AuthBackend>) -> Result<StatusCode, AppError> {
+    if auth_session.user().await.is_none() {
+        return Err(AppError::unauthorized());
+    }
+
+    auth_session.logout().await.map_err(|error| {
+        tracing::error!(error = %error, "failed to revoke session");
+        AppError::internal()
+    })?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .is_some_and(|database_error| database_error.is_unique_violation())
+}

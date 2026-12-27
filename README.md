@@ -51,9 +51,14 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 
 ## API
 
+- `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), and starts a server-side session. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`.
+- `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
+- `POST /api/auth/logout` requires a session, revokes only the current server-side session, clears the cookie, and returns `204`.
 - `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
 - Unknown API routes return `404` with code `not_found`.
+
+Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`; failures return `403` with `csrf_failed`. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development. Registration, current-User lookup, and sign-out are implemented; sign-in, session expiry, and throttling are not yet implemented.
 
 API errors use one JSON envelope:
 
@@ -72,7 +77,7 @@ The backend reads `backend/.env` in development. The committed template contains
 | `BIND_ADDR`     | Backend listen address                              | `127.0.0.1:3000`        |
 | `DATABASE_URL`  | PostgreSQL connection URL                           | required                |
 | `APP_ORIGIN`    | Public frontend origin used for request checks      | `http://localhost:5173` |
-| `COOKIE_SECURE` | Secure cookie mode outside local HTTP development   | `false`                 |
+| `COOKIE_SECURE` | Secure cookie mode; `.env.example` sets `false` for local HTTP development | `true` |
 | `LOG_FILTER`    | `tracing` filter for structured request logs        | `info`                  |
 | `SQLX_OFFLINE`  | Enables offline SQLx builds when query metadata exists | `true`                  |
 
@@ -86,6 +91,8 @@ cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
+
+Feature queries for Users are compile-time checked by SQLx and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, refresh it with `DATABASE_URL=... cargo sqlx prepare`; a clean build with `SQLX_OFFLINE=true` works without a live database.
 
 Frontend checks:
 
