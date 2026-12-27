@@ -31,12 +31,16 @@ export async function startStack(): Promise<RunningStack> {
   const postgresWasRunning = await isPostgresRunning()
   await runChecked('docker', ['compose', 'up', '-d', '--wait', 'postgres'])
   const processes: LoggedProcess[] = []
+  let stopping: Promise<void> | undefined
 
-  const stop = async () => {
-    await stopProcesses(processes)
-    if (!postgresWasRunning) {
-      await stopPostgres()
-    }
+  const stop = () => {
+    stopping ??= (async () => {
+      await stopProcesses(processes)
+      if (!postgresWasRunning) {
+        await stopPostgres()
+      }
+    })()
+    return stopping
   }
 
   try {

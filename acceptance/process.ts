@@ -35,12 +35,12 @@ export function spawnLogged(
   return { name, child, logPath, stream }
 }
 
-export async function stopProcesses(processes: LoggedProcess[]): Promise<void> {
-  await Promise.all(processes.reverse().map((process) => stopProcess(process)))
+export async function stopProcesses(processed: LoggedProcess[]): Promise<void> {
+  await Promise.all(processed.reverse().map((entry) => stopProcess(entry)))
 }
 
-async function stopProcess(process: LoggedProcess): Promise<void> {
-  const { child } = process
+async function stopProcess(entry: LoggedProcess): Promise<void> {
+  const { child } = entry
   if (child.exitCode === null && child.signalCode === null && child.pid) {
     try {
       process.kill(-child.pid, 'SIGTERM')
@@ -64,11 +64,11 @@ async function stopProcess(process: LoggedProcess): Promise<void> {
     }
   }
   await new Promise<void>((resolve) => {
-    if (process.stream.writableEnded) {
+    if (entry.stream.writableEnded) {
       resolve()
       return
     }
-    process.stream.end(resolve)
+    entry.stream.end(resolve)
   })
 }
 

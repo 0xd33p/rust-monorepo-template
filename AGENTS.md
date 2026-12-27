@@ -13,9 +13,10 @@
 
 - `backend/` is a single Rust package (`notes-backend`), edition 2024, minimum Rust 1.94, with `Cargo.lock` committed. Features live under `backend/src/features/<feature>/`; shared modules cover the app router, configuration, database, errors, state, background tasks, and shutdown.
 - `frontend/` is a React + TypeScript Vite app with Oxlint configuration. Styling is plain CSS. The Vite dev server proxies `/api` to the backend at `http://127.0.0.1:3000`.
+- `acceptance/` is the Playwright browser acceptance driver against the real PostgreSQL, backend, and Vite stack. `bun run acceptance` starts the stack it needs, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure. `bun run test` runs the driver's process-cleanup regression test.
 - `compose.yaml` runs PostgreSQL 19 for development with a health check, loopback-only port, and named volume.
 - `backend/.env.example` is committed; `backend/.env` is local and ignored. Backend configuration comes from environment variables.
-- Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling.
+- Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling, the acceptance driver command, and Playwright.
 - Shared Rust lints apply to the backend package: `unsafe_code = "forbid"` and `clippy::all = deny`.
 
 ## Commands
@@ -44,6 +45,13 @@ bun install
 bun run lint
 bun run build
 bun run dev
+```
+
+Browser acceptance and root harness checks, from the repository root (after root and frontend `bun install` and `bunx playwright install chromium`):
+
+```sh
+bun run test
+bun run acceptance
 ```
 
 To apply Rust formatting, use `cargo fmt --all` without `--check`. Do not bypass `rust-toolchain.toml`.

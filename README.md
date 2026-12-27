@@ -78,10 +78,10 @@ Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), rejec
 API errors use one JSON envelope:
 
 ```json
-{"error":{"code":"not_found","message":"The requested resource was not found."}}
+{"error":{"code":"validation_error","message":"The request contains invalid fields.","field":"email"}}
 ```
 
-Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
+`field` appears on `validation_error` and `email_taken` to identify the rejected input and is omitted from other errors. Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
 
 ## Auth limitations and security
 
@@ -97,10 +97,10 @@ Registration and sign-in are throttled per client IP (default 10 requests per 60
 
 The Notes feature is a disposable sample proving the full path from React through Axum and SQLx to PostgreSQL. Health and auth keep working after removing Notes:
 
-1. Delete `backend/src/features/notes/` and `backend/tests/notes/`, remove `pub mod notes;` from `backend/src/features/mod.rs`, and remove `.merge(notes::routes())` from `backend/src/app.rs`.
+1. Delete `backend/src/features/notes/` and `backend/tests/notes/`, remove `pub mod notes;` from `backend/src/features/mod.rs`, and remove `notes` from the `features` import and `.merge(notes::routes())` from `backend/src/app.rs`.
 2. Delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database volume with `docker compose down -v` so migration history matches the remaining migration files, then start PostgreSQL again and apply the remaining migrations with `cd backend && cargo sqlx migrate run` (or let the backend startup run them).
 3. Regenerate the SQLx offline cache against the migrated database: `cd backend && DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features`. Delete any stale `backend/.sqlx/query-*.json` files that belonged only to Notes queries, then verify with `DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features` and `SQLX_OFFLINE=true cargo check`.
-4. Delete `frontend/src/notes/` and `frontend/src/api/notes.ts`, then remove the Notes bootstrap, screen, and Notes error messages still referenced from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, `frontend/src/auth/SignedInShell.tsx`, and `frontend/src/api/messages.ts`.
+4. Delete `frontend/src/notes/` and `frontend/src/api/notes.ts`, then remove the Notes bootstrap and screen references from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, and `frontend/src/auth/SignedInShell.tsx`.
 5. The browser acceptance driver asserts the Notes sample; delete or adapt the Notes scenarios in `acceptance/` (`journey.ts`, `isolation.ts`, and Notes helpers in `ui.ts` and `config.ts`) and regenerate artifacts. Backend auth and health tests remain.
 6. Run the backend and frontend checks below; `/api/health`, `/api/ready`, and the auth routes remain working.
 
@@ -138,12 +138,12 @@ bun run acceptance
 
 `bun run acceptance` starts PostgreSQL through Docker Compose when it is not already running, starts the Axum backend and the Vite frontend, and drives headless Chromium against the real same-origin `/api` path with no API, database, or frontend mocks. It stops the processes it started afterward and exits non-zero on any failure. It requires ports `3000` and `5173` to be free. The run raises `AUTH_IP_MAX_REQUESTS` to `1000` because all isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
 
-The driver covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation, newest-first persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
+The driver covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation and persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
 
 Each run clears and regenerates `acceptance/artifacts/`:
 
 - `result.json` — machine-readable pass/fail scenario and check output.
-- `screenshots/` — 390px and 1440px views including validation, created Note, login error, and isolation states.
+- `screenshots/` — 390px and 1440px views including validation, created and deleted Note, login error, and isolation states.
 - `traces/` — Playwright traces for each main journey.
 - `videos/main-1440.webm` — video of the desktop main journey.
 - `logs/` — backend and frontend logs.
@@ -162,6 +162,12 @@ cargo test --all-features
 ```
 
 SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, apply migrations to the `DATABASE_URL` database (`cargo sqlx migrate run`), refresh the cache with `DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features`, and verify with `DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features`. A clean build with `SQLX_OFFLINE=true` works without a live database.
+
+Root harness check:
+
+```sh
+bun run test
+```
 
 Frontend checks:
 

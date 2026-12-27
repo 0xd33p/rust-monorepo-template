@@ -14,6 +14,7 @@ import {
   acceptancePassword,
   messages,
   viewports,
+  type Viewport,
 } from './config'
 import { closeRecordedPage, openRecordedPage } from './recording'
 import {
@@ -26,6 +27,7 @@ import {
   fillRegisterForm,
   noteItem,
   openApp,
+  reloadSignedIn,
   signOut,
   startDelete,
   submitCreateNote,
@@ -35,8 +37,6 @@ import {
   waitForAlert,
   waitForSignedIn,
 } from './ui'
-
-type Viewport = (typeof viewports)[number]
 
 export async function runMainJourneys(
   run: AcceptanceRun,
@@ -164,12 +164,7 @@ async function journey(
   })
 
   await scenario.step('reload keeps the session and the Note', async () => {
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await waitVisible(
-      page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-      'notes heading after reload',
-    )
-    await assertText(page.getByText(email, { exact: true }), email, 'reloaded email')
+    await reloadSignedIn(page, email)
     await waitVisible(
       page.getByRole('heading', { name: noteTitle, exact: true }),
       'reloaded note title',
@@ -200,6 +195,7 @@ async function journey(
     await waitDetached(noteItem(page, noteTitle), 'deleted note item')
     await assertEmptyNotes(page)
     await assertEqual(deleteRequests.length, 1, 'DELETE requests after confirm')
+    await scenario.screenshot(page, `main-${viewport.label}-note-deleted`)
   })
 
   await scenario.step('creates a Note before signing out', async () => {

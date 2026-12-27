@@ -3,7 +3,7 @@ import { mkdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Browser, BrowserContext, Page, Video } from 'playwright'
 import { errorMessage, type Scenario } from './assertions'
-import { baseUrl, relativeArtifact, tracesDir, videosDir } from './config'
+import { baseUrl, relativeArtifact, tracesDir, videosDir, type Viewport } from './config'
 
 export interface RecordedPage {
   context: BrowserContext
@@ -14,7 +14,7 @@ export interface RecordedPage {
 
 export async function openRecordedPage(
   browser: Browser,
-  viewport: { label: string; width: number; height: number },
+  viewport: Viewport,
   scenarioName: string,
 ): Promise<RecordedPage> {
   const recordVideo = viewport.label === '1440'
