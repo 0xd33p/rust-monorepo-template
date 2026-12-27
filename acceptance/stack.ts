@@ -19,31 +19,43 @@ import {
 } from './process'
 
 export interface RunningStack {
+  start: (signal: AbortSignal) => Promise<void>
   stop: () => Promise<void>
 }
 
 const HEALTH_TIMEOUT_MS = 180_000
 const FRONTEND_TIMEOUT_MS = 60_000
 
-export async function startStack(): Promise<RunningStack> {
-  await mkdir(logsDir, { recursive: true })
-  await assertPortsFree()
-  const postgresWasRunning = await isPostgresRunning()
-  await runChecked('docker', ['compose', 'up', '-d', '--wait', 'postgres'])
+export function createStack(): RunningStack {
   const processes: LoggedProcess[] = []
   let stopping: Promise<void> | undefined
+  let postgresWasRunning = true
+  let postgresTouched = false
 
   const stop = () => {
     stopping ??= (async () => {
       await stopProcesses(processes)
-      if (!postgresWasRunning) {
+      if (postgresTouched && !postgresWasRunning) {
         await stopPostgres()
       }
     })()
     return stopping
   }
 
-  try {
+  const start = async (signal: AbortSignal) => {
+    await mkdir(logsDir, { recursive: true })
+    assertNotAborted(signal)
+    await assertPortsFree()
+    assertNotAborted(signal)
+    postgresWasRunning = await isPostgresRunning(signal)
+    assertNotAborted(signal)
+    postgresTouched = true
+    await runChecked(
+      'docker',
+      ['compose', 'up', '-d', '--wait', 'postgres'],
+      signal,
+    )
+    assertNotStopping(signal, stopping)
     console.log('Starting backend on 127.0.0.1:3000...')
     const backend = spawnLogged(
       'backend',
@@ -67,8 +79,21 @@ export async function startStack(): Promise<RunningStack> {
       },
     )
     processes.push(backend)
-    await waitForHttp(`${backendUrl}/api/health`, 'backend health', backend, HEALTH_TIMEOUT_MS)
-    await waitForHttp(`${backendUrl}/api/ready`, 'backend readiness', backend, HEALTH_TIMEOUT_MS)
+    await waitForHttp(
+      `${backendUrl}/api/health`,
+      'backend health',
+      backend,
+      HEALTH_TIMEOUT_MS,
+      signal,
+    )
+    await waitForHttp(
+      `${backendUrl}/api/ready`,
+      'backend readiness',
+      backend,
+      HEALTH_TIMEOUT_MS,
+      signal,
+    )
+    assertNotStopping(signal, stopping)
 
     if (!existsSync(join(repoRoot, 'frontend', 'node_modules'))) {
       throw new Error(
@@ -85,14 +110,33 @@ export async function startStack(): Promise<RunningStack> {
       process.env,
     )
     processes.push(frontend)
-    await waitForHttp(baseUrl, 'frontend', frontend, FRONTEND_TIMEOUT_MS)
-    await waitForHttp(`${baseUrl}/api/health`, 'frontend /api proxy', frontend, 15_000)
-  } catch (error) {
-    await stop()
-    throw error
+    await waitForHttp(baseUrl, 'frontend', frontend, FRONTEND_TIMEOUT_MS, signal)
+    await waitForHttp(
+      `${baseUrl}/api/health`,
+      'frontend /api proxy',
+      frontend,
+      15_000,
+      signal,
+    )
   }
 
-  return { stop }
+  return { start, stop }
+}
+
+function assertNotStopping(
+  signal: AbortSignal,
+  stopping: Promise<void> | undefined,
+): void {
+  assertNotAborted(signal)
+  if (stopping) {
+    throw new Error('acceptance interrupted')
+  }
+}
+
+function assertNotAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw new Error('acceptance interrupted')
+  }
 }
 
 async function assertPortsFree(): Promise<void> {
@@ -117,15 +161,12 @@ async function isReachable(url: string): Promise<boolean> {
   }
 }
 
-async function isPostgresRunning(): Promise<boolean> {
-  const output = await runChecked('docker', [
-    'compose',
-    'ps',
-    'postgres',
-    '--status',
-    'running',
-    '-q',
-  ])
+async function isPostgresRunning(signal: AbortSignal): Promise<boolean> {
+  const output = await runChecked(
+    'docker',
+    ['compose', 'ps', 'postgres', '--status', 'running', '-q'],
+    signal,
+  )
   return output.trim().length > 0
 }
 
@@ -142,10 +183,12 @@ async function waitForHttp(
   label: string,
   process: LoggedProcess,
   timeoutMs: number,
+  signal: AbortSignal,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs
   let lastError = 'not attempted'
   while (Date.now() < deadline) {
+    assertNotAborted(signal)
     if (process.child.exitCode !== null) {
       throw new Error(
         `${label} process exited with code ${process.child.exitCode}.\n${await logTail(process.logPath)}`,

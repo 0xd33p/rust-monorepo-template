@@ -72,8 +72,16 @@ async function stopProcess(entry: LoggedProcess): Promise<void> {
   })
 }
 
-export function runChecked(command: string, args: string[]): Promise<string> {
+export function runChecked(
+  command: string,
+  args: string[],
+  signal?: AbortSignal,
+): Promise<string> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('acceptance interrupted'))
+      return
+    }
     const child = spawn(command, args, {
       cwd: repoRoot,
       env: process.env,
@@ -81,14 +89,36 @@ export function runChecked(command: string, args: string[]): Promise<string> {
     })
     let stdout = ''
     let stderr = ''
+    let settled = false
+    const abort = () => {
+      if (settled) {
+        return
+      }
+      settled = true
+      child.kill('SIGTERM')
+      reject(new Error('acceptance interrupted'))
+    }
+    signal?.addEventListener('abort', abort, { once: true })
     child.stdout?.on('data', (chunk: Buffer) => {
       stdout += chunk.toString()
     })
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString()
     })
-    child.on('error', reject)
+    child.on('error', (error) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      signal?.removeEventListener('abort', abort)
+      reject(error)
+    })
     child.on('close', (code) => {
+      signal?.removeEventListener('abort', abort)
+      if (settled) {
+        return
+      }
+      settled = true
       if (code === 0) {
         resolve(stdout)
         return

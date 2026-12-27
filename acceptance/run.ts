@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { AcceptanceRun, errorMessage } from './assertions'
@@ -14,12 +14,13 @@ import {
 } from './config'
 import { runIsolation } from './isolation'
 import { runMainJourneys } from './journey'
-import { startStack, type RunningStack } from './stack'
+import { createStack } from './stack'
 
 async function main(): Promise<void> {
   const run = new AcceptanceRun()
   const resultPath = join(artifactsDir, 'result.json')
-  let stack: RunningStack | undefined
+  const abortController = new AbortController()
+  const stack = createStack()
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
   let shuttingDown = false
   let signalExitCode: number | undefined
@@ -36,8 +37,9 @@ async function main(): Promise<void> {
     shuttingDown = true
     signalExitCode = code
     run.recordFatal(new Error(`Acceptance interrupted by ${signal}`))
+    abortController.abort()
     await Promise.all([
-      stack?.stop().catch((error) => {
+      stack.stop().catch((error) => {
         console.error(`WARN could not stop stack: ${errorMessage(error)}`)
       }),
       writeResult().catch((error) => {
@@ -51,10 +53,10 @@ async function main(): Promise<void> {
   process.once('SIGTERM', () => void interrupt('SIGTERM', 143))
 
   try {
-    await prepareArtifacts()
-    stack = await startStack()
+    prepareArtifacts()
+    await stack.start(abortController.signal)
     if (shuttingDown) {
-      throw new Error('acceptance interrupted before browser launch')
+      throw new Error('acceptance interrupted')
     }
     const executablePath = chromium.executablePath()
     if (!existsSync(executablePath)) {
@@ -63,10 +65,16 @@ async function main(): Promise<void> {
       )
     }
     browser = await chromium.launch({ headless: process.env.ACCEPTANCE_HEADED !== '1' })
+    if (shuttingDown) {
+      throw new Error('acceptance interrupted')
+    }
     const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     console.log(`Acceptance run ${runId} against ${baseUrl}`)
     console.log(`Password for generated Users: ${acceptancePassword}`)
-    await runMainJourneys(run, browser, runId)
+    await runMainJourneys(run, browser, runId, abortController.signal)
+    if (shuttingDown) {
+      throw new Error('acceptance interrupted')
+    }
     await runIsolation(run, browser, runId)
   } catch (error) {
     if (!shuttingDown) {
@@ -78,7 +86,7 @@ async function main(): Promise<void> {
         console.error(`WARN could not close browser: ${errorMessage(error)}`)
       }
     })
-    await stack?.stop().catch((error) => {
+    await stack.stop().catch((error) => {
       console.error(`WARN could not stop stack: ${errorMessage(error)}`)
     })
   }
@@ -96,14 +104,16 @@ async function main(): Promise<void> {
   process.exit(signalExitCode ?? (run.passed ? 0 : 1))
 }
 
-async function prepareArtifacts(): Promise<void> {
-  await rm(artifactsDir, { recursive: true, force: true })
-  await Promise.all([
-    mkdir(screenshotsDir, { recursive: true }),
-    mkdir(tracesDir, { recursive: true }),
-    mkdir(videosDir, { recursive: true }),
-    mkdir(join(artifactsDir, 'logs'), { recursive: true }),
-  ])
+function prepareArtifacts(): void {
+  rmSync(artifactsDir, { recursive: true, force: true })
+  for (const directory of [
+    screenshotsDir,
+    tracesDir,
+    videosDir,
+    join(artifactsDir, 'logs'),
+  ]) {
+    mkdirSync(directory, { recursive: true })
+  }
 }
 
 void main()
