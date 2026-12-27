@@ -35,7 +35,7 @@ cargo test --all-features
 cargo run
 ```
 
-Run the first three in that order; `.github/workflows/ci.yml` enforces the same sequence against a PostgreSQL 19 service.
+Run the first three in that order; `.github/workflows/backend.yml` enforces the same sequence against a PostgreSQL 19 service.
 
 Frontend, from `frontend/`:
 

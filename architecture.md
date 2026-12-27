@@ -43,7 +43,7 @@
 │   │   ├── main.tsx          # Bootstrap and initial session check before render
 │   │   ├── App.tsx           # Auth screen or signed-in shell
 │   │   ├── api/auth.ts       # Same-origin auth client with X-CSRF header
-│   │   ├── auth/             # AuthScreen, SignedInShell, Vietnamese error map, styles
+│   │   ├── auth/             # AuthScreen, SessionErrorScreen, SignedInShell, error map, styles
 │   │   ├── App.css
 │   │   └── index.css
 │   ├── public/favicon.svg

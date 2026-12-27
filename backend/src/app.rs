@@ -1,4 +1,10 @@
-use axum::{Router, http::Request, middleware};
+use axum::{
+    Router,
+    body::HttpBody as _,
+    http::{Request, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+};
 use axum_login::AuthManagerLayerBuilder;
 use tower_http::trace::{DefaultOnResponse, MakeSpan, TraceLayer};
 use tower_sessions::{SessionManagerLayer, cookie::SameSite};
@@ -35,21 +41,35 @@ pub fn router(state: AppState) -> Router {
         AuthManagerLayerBuilder::new(auth::AuthBackend::new(state.pool.clone()), session_layer)
             .build();
 
+    let session_api = Router::new()
+        .merge(auth::routes())
+        .layer(auth_layer)
+        .layer(middleware::from_fn(auth_error_envelope));
+
     let api = Router::new()
         .merge(health::routes())
-        .merge(auth::routes())
+        .merge(session_api)
         .layer(middleware::from_fn_with_state(state.clone(), csrf::protect));
 
     Router::new()
         .nest("/api", api)
         .fallback(not_found)
-        .layer(auth_layer)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(RequestSpan)
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
         .with_state(state)
+}
+
+async fn auth_error_envelope(request: axum::extract::Request, next: Next) -> Response {
+    let response = next.run(request).await;
+    if response.status() == StatusCode::INTERNAL_SERVER_ERROR
+        && response.body().size_hint().exact() == Some(0)
+    {
+        return AppError::internal().into_response();
+    }
+    response
 }
 
 async fn not_found() -> AppError {
