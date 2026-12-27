@@ -13,7 +13,7 @@ export interface RegisterInput {
 
 export type LoginInput = RegisterInput
 
-function parseUser(body: unknown, status: number): User {
+export function parseUser(body: unknown, status: number): User {
   if (
     typeof body === 'object' &&
     body !== null &&

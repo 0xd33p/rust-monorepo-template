@@ -2,12 +2,20 @@ import { fetchCurrentUser, type User } from '../api/auth'
 import { isUnauthorized } from '../api/client'
 import { SESSION_EXPIRED_MESSAGE } from '../api/messages'
 import { fetchNotes, type Note } from '../api/notes'
+import { fetchSetupStatus } from '../api/setup'
 import { authErrorMessage } from './messages'
 
 export type SessionState =
   | { status: 'signed_in'; user: User; notes: Note[] }
   | { status: 'signed_out'; notice?: string }
   | { status: 'error'; message: string; retrying: boolean }
+
+export type SetupState = {
+  status: 'setup'
+  tokenConfigured: boolean
+}
+
+export type AppState = SessionState | SetupState
 
 export async function loadSignedInSession(user: User): Promise<SessionState> {
   try {
@@ -25,7 +33,20 @@ export async function loadSignedInSession(user: User): Promise<SessionState> {
   }
 }
 
-export async function loadInitialSession(): Promise<SessionState> {
+export async function loadInitialState(): Promise<AppState> {
+  try {
+    const setup = await fetchSetupStatus()
+    if (setup.required) {
+      return { status: 'setup', tokenConfigured: setup.token_configured }
+    }
+  } catch (error) {
+    return {
+      status: 'error',
+      message: authErrorMessage(error).message,
+      retrying: false,
+    }
+  }
+
   try {
     const user = await fetchCurrentUser()
     if (user === null) {

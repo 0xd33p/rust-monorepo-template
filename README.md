@@ -62,6 +62,8 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 
 ## API
 
+- `GET /api/setup/status` is public and rate-limited, returns `Cache-Control: no-store`, and reports `{"required": bool, "token_configured": bool}`.
+- `POST /api/setup/admin` accepts `{"token","email","password"}`, requires same-origin CSRF and per-IP rate limiting, creates the first admin User with the built-in `admin` role, records it as the protected owner, completes setup, signs it in, and returns `201` with the User. It returns `400 bad_request`, `403 csrf_failed`, `403 invalid_setup_token`, `409 setup_completed`, `409 email_taken`, `422 validation_error`, `429 rate_limited`, or `503 setup_unavailable` as appropriate.
 - `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), starts a server-side session, and assigns the built-in `member` role in the same transaction. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`; throttling returns `429` with `rate_limited`.
 - `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`; per-IP throttling or a temporary lockout returns `429` with `rate_limited`.
 - `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
@@ -100,9 +102,17 @@ The built-in `admin` role holds all five permissions and the built-in `member` r
 
 A permission-aware extractor checks the required permission with a live SQL query before request-body or path validation, after CSRF and authentication checks. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. Permissions gate only the verb: every Note query stays owner-scoped, and another User's Note remains `404` even with all Note permissions.
 
+## First-run setup
+
+Prerequisites: PostgreSQL reachable through `DATABASE_URL`, the public frontend origin in `APP_ORIGIN`, TLS in production with `COOKIE_SECURE=true`, and an operator-supplied `SETUP_TOKEN` for a fresh deployment. Generate the token with `openssl rand -base64 32` and keep it out of URLs, logs, and browser storage. When set, the token must be 16-256 non-whitespace characters; invalid configuration fails startup fast, and the token value is never logged or echoed. An empty or absent `SETUP_TOKEN` is treated as unset.
+
+On a fresh database the backend logs a warning when setup is pending without a token and rejects admin creation; the frontend shows a Vietnamese setup-unavailable message. With a token configured, the frontend renders the Vietnamese onboarding screen at `/` and collects the token, email, password, and password confirmation. On success it creates the first admin User with the built-in `admin` role, records it as `instance_setup.owner_user_id`, marks setup complete, and signs the admin in. Setup state is durable: replaying the request with a valid token returns `409 setup_completed`, and setup stays closed even if every admin is later removed. Normal registration stays open before setup, assigns only `member`, and never promotes an existing email during onboarding. Startup warns when setup is complete but `SETUP_TOKEN` is still set; remove the token from the environment and restart after onboarding.
+
+There is no API reset. If onboarding was raced or misconfigured before any data exists, an operator resets the fresh deployment by recreating the database (locally `docker compose down -v` then `docker compose up -d`); for deployments with existing data, recover through operator database access rather than reopening setup.
+
 ## Auth limitations and security
 
-Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. There is no first-run admin onboarding, admin UI, or operator CLI yet; roles and assignments are currently managed in the database.
+Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. First-run onboarding is available; there is no admin UI, role-management or role-assignment API/UI, or operator CLI yet, so roles and assignments beyond onboarding are currently managed in the database.
 
 Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
 
@@ -138,6 +148,7 @@ The backend reads `backend/.env` in development. The committed template contains
 | `AUTH_IP_WINDOW_SECS` | Per-IP throttling window in seconds      | `60`                    |
 | `LOGIN_MAX_FAILURES` | Consecutive failed sign-ins before lockout | `5`                  |
 | `LOGIN_LOCKOUT_SECS` | Temporary per-User lockout duration in seconds | `900` (15 minutes) |
+| `SETUP_TOKEN`   | Optional first-run setup token; 16-256 non-whitespace characters when set, empty/absent means unset | unset |
 | `SQLX_OFFLINE`  | Enables offline SQLx builds when query metadata exists | `true`                  |
 
 ## Browser acceptance
@@ -153,16 +164,16 @@ bunx playwright install chromium
 bun run acceptance
 ```
 
-`bun run acceptance` starts PostgreSQL through Docker Compose when it is not already running, starts the Axum backend and the Vite frontend, and drives headless Chromium against the real same-origin `/api` path with no API, database, or frontend mocks. It stops the processes it started afterward and exits non-zero on any failure. It requires ports `3000` and `5173` to be free. The run raises `AUTH_IP_MAX_REQUESTS` to `1000` because all isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
+`bun run acceptance` starts PostgreSQL through Docker Compose when it is not already running, recreates the dedicated `starter_acceptance` database for a clean run, starts the Axum backend with a fixed `SETUP_TOKEN` and the Vite frontend, and drives headless Chromium against the real same-origin `/api` path with no API, database, or frontend mocks. It stops the processes it started afterward and exits non-zero on any failure. It requires ports `3000` and `5173` to be free. The run raises `AUTH_IP_MAX_REQUESTS` to `1000` because all isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
 
-The driver covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation and persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
+The driver first covers first-run onboarding at 390px and 1440px on the clean database: Vietnamese setup copy, password confirmation mismatch, validation and wrong-token errors, successful admin creation with automatic sign-in, and the setup screen hidden after completion. It then covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation and persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
 
 Each run clears and regenerates `acceptance/artifacts/`:
 
 - `result.json` — machine-readable pass/fail scenario and check output.
-- `screenshots/` — 390px and 1440px views including validation, created and deleted Note, login error, and isolation states.
-- `traces/` — Playwright traces for each main journey.
-- `videos/main-1440.webm` — video of the desktop main journey.
+- `screenshots/` — 390px and 1440px views including onboarding, validation, created and deleted Note, login error, and isolation states.
+- `traces/` — Playwright traces for each main journey and onboarding width.
+- `videos/onboarding-1440.webm` and `videos/main-1440.webm` — desktop journey videos.
 - `logs/` — backend and frontend logs.
 
 Artifacts are untracked and excluded by `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.

@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod notes;
+pub mod setup_api;
 
 use std::{
     net::{IpAddr, SocketAddr},
@@ -87,6 +88,24 @@ fn state_with_lifetimes_and_throttle(
     session_absolute_timeout: Duration,
     throttle: ThrottleConfig,
 ) -> AppState {
+    state_with_settings(
+        pool,
+        cookie_secure,
+        session_idle_timeout,
+        session_absolute_timeout,
+        throttle,
+        None,
+    )
+}
+
+fn state_with_settings(
+    pool: PgPool,
+    cookie_secure: bool,
+    session_idle_timeout: Duration,
+    session_absolute_timeout: Duration,
+    throttle: ThrottleConfig,
+    setup_token: Option<String>,
+) -> AppState {
     AppState {
         pool,
         app_origin: APP_ORIGIN.to_owned(),
@@ -95,7 +114,19 @@ fn state_with_lifetimes_and_throttle(
         session_absolute_timeout,
         throttle,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
+        setup_token,
     }
+}
+
+pub fn state_with_setup_token(pool: PgPool, setup_token: Option<&str>) -> AppState {
+    state_with_settings(
+        pool,
+        false,
+        Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
+        Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
+        ThrottleConfig::default(),
+        setup_token.map(str::to_owned),
+    )
 }
 
 pub struct TestResponse {
@@ -175,6 +206,26 @@ pub async fn setup_with_lifetimes(
 
 pub async fn setup_with_throttle(pool: PgPool, throttle: ThrottleConfig) -> Router {
     setup_router(state_with_throttle(pool, throttle)).await
+}
+
+pub async fn setup_with_setup_token(pool: PgPool, setup_token: Option<&str>) -> Router {
+    setup_router(state_with_setup_token(pool, setup_token)).await
+}
+
+pub async fn setup_with_setup_token_and_throttle(
+    pool: PgPool,
+    setup_token: Option<&str>,
+    throttle: ThrottleConfig,
+) -> Router {
+    setup_router(state_with_settings(
+        pool,
+        false,
+        Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
+        Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
+        throttle,
+        setup_token.map(str::to_owned),
+    ))
+    .await
 }
 
 pub async fn send(app: &Router, request: Request<Body>) -> TestResponse {

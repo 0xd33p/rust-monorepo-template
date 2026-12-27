@@ -89,6 +89,30 @@ impl AppError {
         )
     }
 
+    pub fn invalid_setup_token() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "invalid_setup_token",
+            "The setup token is invalid.",
+        )
+    }
+
+    pub fn setup_completed() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "setup_completed",
+            "Setup has already been completed.",
+        )
+    }
+
+    pub fn setup_unavailable() -> Self {
+        Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "setup_unavailable",
+            "Setup is unavailable.",
+        )
+    }
+
     pub fn not_found() -> Self {
         Self::new(
             StatusCode::NOT_FOUND,

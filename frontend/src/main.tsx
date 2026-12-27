@@ -2,12 +2,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { loadInitialSession } from './auth/session.ts'
+import { loadInitialState } from './auth/session.ts'
 
-const initialSession = await loadInitialSession()
+const initialState = await loadInitialState()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App initialSession={initialSession} />
+    <App initialState={initialState} />
   </StrictMode>,
 )

@@ -4,7 +4,7 @@ What the product does, for acceptance. Each row says what to do and what must ha
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
 
-The product is a Vietnamese Notes starter: a visitor registers or signs in, then creates, lists and deletes their own Notes. Registered Users receive the built-in `member` role, and Note routes enforce the fixed permission catalogue; there is no admin onboarding or role-management UI yet.
+The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue; there is no role-management or user role-assignment UI yet.
 
 ## Sign in and account
 
@@ -52,12 +52,14 @@ Code: `notes`
 
 ## Onboarding and RBAC
 
-Code: `auth`, `notes`, `rbac`
+Code: `auth`, `setup`, `notes`, `rbac`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| ❌ | First-run admin onboarding | None | Not built |
-| ❌ | Setup token protection | None | Not built |
+| ✅ | First-run admin onboarding | Start with a fresh database and `SETUP_TOKEN`, open `/`, enter the token, email, password and confirmation | The first admin is created with the built-in `admin` role and protected owner, setup completes, and the admin is signed into Notes |
+| ✅ | Setup token protection | Try setup with no token configured, a wrong or missing token, malformed input, an existing email, a replayed request, or two concurrent requests | Unset token returns `503 setup_unavailable`, wrong token `403 invalid_setup_token`, validation `422`, existing email `409 email_taken`, and only one replay/concurrent request can win; after completion setup stays permanently disabled with `409 setup_completed` |
+| ✅ | Setup status and unavailable UI | Request `GET /api/setup/status`, and open `/` while setup is pending with and without `SETUP_TOKEN` | Status is public, rate-limited, `Cache-Control: no-store`, and reports `required`/`token_configured`; the UI shows the Vietnamese setup screen, a clear unavailable message without a configured token, and never shows setup after completion |
+| ✅ | Registration during pending setup | Register a User before onboarding completes, then complete setup with a different email | Registration succeeds and assigns only `member`; onboarding never promotes the existing email and the member keeps Notes access |
 | 🟡 | Unlimited roles and fixed permissions | Inspect `permissions` and `roles` after startup, then insert a custom role via SQL | The migration seeds exactly five permissions and built-in `admin`/`member` roles; custom roles can be stored, but no role-management API or UI exists yet |
 | ✅ | Permission checks on Notes | Remove a User's `user_roles` rows (or use a role without the needed `notes:*` grant), then create, list or delete | Missing permission returns `403 forbidden` before body or path validation; multi-role grants combine, revocation applies on the next request, and another User's Note still returns `404` |
 | ❌ | Admin roles and permissions UI | None | Not built |
@@ -93,6 +95,8 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`
 
 ## Acceptance checklist
 
+- [ ] Onboard the first admin on a clean database with `SETUP_TOKEN` at 390px and 1440px, including validation/token errors and hidden-after-completion.
+- [ ] Verify setup is unavailable when `SETUP_TOKEN` is unset, and replay/concurrent setup yields one admin.
 - [ ] Sign up, sign out, sign in again.
 - [ ] Create, reload, cancel-delete and confirm-delete a Note.
 - [ ] Verify Vietnamese validation errors and the generic sign-in error.

@@ -4,59 +4,74 @@ import { SESSION_EXPIRED_MESSAGE } from './api/messages'
 import AuthScreen from './auth/AuthScreen'
 import SessionErrorScreen from './auth/SessionErrorScreen'
 import {
-  loadInitialSession,
+  loadInitialState,
   loadSignedInSession,
-  type SessionState,
+  type AppState,
 } from './auth/session'
 import SignedInShell from './auth/SignedInShell'
+import SetupScreen from './setup/SetupScreen'
 import './App.css'
 
 interface AppProps {
-  initialSession: SessionState
+  initialState: AppState
 }
 
-export default function App({ initialSession }: AppProps) {
-  const [session, setSession] = useState<SessionState>(initialSession)
+export default function App({ initialState }: AppProps) {
+  const [state, setState] = useState<AppState>(initialState)
 
   async function handleAuthenticated(user: User) {
-    setSession(await loadSignedInSession(user))
+    setState(await loadSignedInSession(user))
   }
 
   function handleSignedOut() {
-    setSession({ status: 'signed_out' })
+    setState({ status: 'signed_out' })
   }
 
   function handleSessionExpired() {
-    setSession({ status: 'signed_out', notice: SESSION_EXPIRED_MESSAGE })
+    setState({ status: 'signed_out', notice: SESSION_EXPIRED_MESSAGE })
+  }
+
+  async function handleSetupCompleted() {
+    setState(await loadInitialState())
   }
 
   async function handleRetry() {
-    if (session.status !== 'error' || session.retrying) {
+    if (state.status !== 'error' || state.retrying) {
       return
     }
 
-    setSession({ ...session, retrying: true })
-    const next = await loadInitialSession()
-    setSession(
+    setState({ ...state, retrying: true })
+    const next = await loadInitialState()
+    setState(
       next.status === 'error' ? { ...next, retrying: false } : next,
     )
   }
 
-  if (session.status === 'signed_in') {
+  if (state.status === 'setup') {
+    return (
+      <SetupScreen
+        tokenConfigured={state.tokenConfigured}
+        onAuthenticated={handleAuthenticated}
+        onSetupCompleted={handleSetupCompleted}
+      />
+    )
+  }
+
+  if (state.status === 'signed_in') {
     return (
       <SignedInShell
-        user={session.user}
-        initialNotes={session.notes}
+        user={state.user}
+        initialNotes={state.notes}
         onSignedOut={handleSignedOut}
         onSessionExpired={handleSessionExpired}
       />
     )
   }
 
-  if (session.status === 'signed_out') {
+  if (state.status === 'signed_out') {
     return (
       <AuthScreen
-        notice={session.notice}
+        notice={state.notice}
         onAuthenticated={handleAuthenticated}
       />
     )
@@ -64,8 +79,8 @@ export default function App({ initialSession }: AppProps) {
 
   return (
     <SessionErrorScreen
-      message={session.message}
-      retrying={session.retrying}
+      message={state.message}
+      retrying={state.retrying}
       onRetry={handleRetry}
     />
   )

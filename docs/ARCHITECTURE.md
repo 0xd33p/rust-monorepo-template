@@ -29,7 +29,8 @@
 │   │       ├── auth/         # Registration, sign-in, password policy, sessions, throttling, me, logout
 │   │       ├── health/       # GET /api/health and GET /api/ready
 │   │       ├── notes/        # Permission-gated, owner-scoped Note create, list and delete
-│   │       └── rbac/         # Permission catalogue and permission-gated User extractor
+│   │       ├── rbac/         # Permission catalogue and permission-gated User extractor
+│   │       └── setup/        # First-run setup status, token validation and admin onboarding
 │   └── tests/
 │       ├── common/           # Shared HTTP-seam test harness
 │       ├── api.rs            # Health, readiness, unknown route
@@ -42,6 +43,7 @@
 │       ├── security.rs       # CSRF acceptance/rejection
 │       ├── notes/            # Note create, validation, listing, deletion, CSRF and schema
 │       ├── rbac/             # Permission catalogue, schema, backfill and route gating
+│       ├── setup/            # Onboarding HTTP flow, migration, config and startup warnings
 │       ├── throttle.rs       # Per-IP auth throttling, per-User lockout and recovery
 │       ├── logging.rs        # Sensitive input is omitted from logs
 │       └── background.rs
@@ -53,6 +55,7 @@
 │   │   ├── api/auth.ts       # Auth client with X-CSRF header
 │   │   ├── api/notes.ts      # Notes client
 │   │   ├── auth/             # AuthScreen, SessionErrorScreen, SignedInShell, error map, styles
+│   │   ├── setup/            # Vietnamese first-run SetupScreen and error map
 │   │   ├── notes/            # NotesScreen, composer, list, delete confirmation, error map, styles
 │   │   ├── App.css
 │   │   └── index.css
@@ -65,6 +68,7 @@
 │   ├── run.ts                # Single-command stack + scenario orchestration
 │   ├── stack.ts, process.ts  # Starts and stops PostgreSQL, backend, frontend
 │   ├── journey.ts, recording.ts # 390px and 1440px journeys, trace/video capture
+│   ├── onboarding.ts         # First-run setup journey at 390px and 1440px on a clean database
 │   ├── isolation.ts          # Two isolated contexts and ownership checks
 │   ├── ui.ts, assertions.ts, config.ts
 │   └── artifacts/            # Ignored result.json, screenshots, traces, video, logs
@@ -90,18 +94,21 @@ flowchart LR
     Vite["Vite dev server<br/>:5173 frontend + /api proxy"]
     Backend["Axum backend<br/>notes-backend :3000"]
     Auth["Auth API<br/>register / login / me / logout"]
+    Setup["Setup API<br/>status / admin onboarding"]
     Notes["Notes API<br/>create / list / delete<br/>permission-gated, owner-scoped"]
     Health["GET /api/health<br/>liveness, no database"]
     Ready["GET /api/ready<br/>SELECT 1"]
-    Postgres[("PostgreSQL 19<br/>users, roles, permissions, role_permissions, user_roles, notes, login_throttle, tower_sessions.session")]
+    Postgres[("PostgreSQL 19<br/>users, instance_setup, roles, permissions, role_permissions, user_roles, notes, login_throttle, tower_sessions.session")]
 
     Browser -->|"same-origin HTTP, HttpOnly cookie"| Vite
     Vite -->|"/api/* -> 127.0.0.1:3000"| Backend
     Backend --> Auth
+    Backend --> Setup
     Backend --> Notes
     Backend --> Health
     Backend --> Ready
     Auth -->|"SQLx queries + server-side sessions"| Postgres
+    Setup -->|"SQLx setup state, User and role transaction"| Postgres
     Notes -->|"SQLx permission and owner-scoped queries"| Postgres
     Ready -->|"runtime database check"| Postgres
     Health -.->|"does not touch"| Postgres
@@ -124,9 +131,10 @@ _Avoid_: account, member.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
 - Registration writes a User and assigns the built-in `member` role in one transaction; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
 - Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
-- `health`, `auth`, `notes`, and `rbac` are the features. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
+- `health`, `auth`, `setup`, `notes`, and `rbac` are the features. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
 - The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, so revocations apply on the next request; it gates Note verbs without bypassing owner-scoped SQL. `notes:update` and `roles:manage` have no routes yet.
-- There is currently no first-run onboarding, role-management API or UI, User role-assignment API, or admin CLI.
+- First-run setup is stored in the singleton `instance_setup` row; `completed_at is null` is the sole source of truth for whether onboarding is required. `SETUP_TOKEN` is optional configuration (16-256 non-whitespace characters when set); `/api/setup/status` reports pending and token-configured state, and `/api/setup/admin` hashes the password before locking the setup row `FOR UPDATE`, creates the admin User with the built-in `admin` role, and sets `completed_at` and `owner_user_id` atomically. The frontend fetches setup status before session loading and shows a Vietnamese onboarding screen while setup is pending.
+- There is currently no role-management API or UI, User role-assignment API, or admin CLI.
 - `acceptance/` drives the real stack through Playwright on the same-origin `/api` path at 390px and 1440px, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
 
 ## Decisions
@@ -136,5 +144,6 @@ _Avoid_: account, member.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
 - **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database.
+- **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding requires the operator-supplied `SETUP_TOKEN` in the JSON body, fails closed when it is unset, is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.
