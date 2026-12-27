@@ -42,8 +42,12 @@ export async function runMainJourneys(
   run: AcceptanceRun,
   browser: Browser,
   runId: string,
+  signal: AbortSignal,
 ): Promise<void> {
   for (const viewport of viewports) {
+    if (signal.aborted) {
+      throw new Error('acceptance interrupted')
+    }
     await runMainJourney(run, browser, viewport, runId)
   }
 }
