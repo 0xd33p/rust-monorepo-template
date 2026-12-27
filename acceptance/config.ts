@@ -16,10 +16,15 @@ export const backendUrl = 'http://127.0.0.1:3000'
 export const databaseUrl = 'postgres://starter:starter@127.0.0.1:5432/starter'
 export const acceptancePassword = 'acceptance password 2026'
 
+export const desktopViewport = { width: 1440, height: 900 } as const
+export const mobileViewport = { width: 390, height: 844 } as const
+
 export const viewports = [
-  { label: '390', width: 390, height: 844 },
-  { label: '1440', width: 1440, height: 900 },
+  { label: '390', ...mobileViewport },
+  { label: '1440', ...desktopViewport },
 ] as const
+
+export type Viewport = (typeof viewports)[number]
 
 export const messages = {
   registerHeading: 'Đăng ký',

@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "acceptance": "bun run acceptance/run.ts"
+    "acceptance": "bun run acceptance/run.ts",
+    "test": "bun test acceptance/process.test.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

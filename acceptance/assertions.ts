@@ -1,7 +1,7 @@
 import type { Locator, Page } from 'playwright'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { screenshotsDir, relativeArtifact } from './config'
+import { screenshotsDir, relativeArtifact, baseUrl } from './config'
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -174,7 +174,7 @@ export class AcceptanceRun {
       status: this.passed ? 'passed' : 'failed',
       startedAt: this.startedAt,
       finishedAt: new Date().toISOString(),
-      baseUrl: 'http://127.0.0.1:5173',
+      baseUrl,
       scenarios: this.scenarios,
       fatalErrors: this.fatalErrors,
       artifacts: [...this.artifacts].sort(),

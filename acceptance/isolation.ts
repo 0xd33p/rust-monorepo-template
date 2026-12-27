@@ -7,13 +7,14 @@ import {
   waitVisible,
   type Scenario,
 } from './assertions'
-import { acceptancePassword, baseUrl } from './config'
+import { acceptancePassword, baseUrl, desktopViewport } from './config'
 import {
   assertEmptyNotes,
   assertNoteCount,
   createNoteAndWait,
   openApp,
   registerAndWait,
+  reloadSignedIn,
 } from './ui'
 
 export async function runIsolation(
@@ -23,11 +24,11 @@ export async function runIsolation(
 ): Promise<void> {
   await run.runScenario('isolation', async (scenario) => {
     const contextA = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
+      viewport: desktopViewport,
       baseURL: baseUrl,
     })
     const contextB = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
+      viewport: desktopViewport,
       baseURL: baseUrl,
     })
 
@@ -62,14 +63,7 @@ export async function runIsolation(
       await scenario.step(
         'User B sees an empty list and creates only their own Note',
         async () => {
-          await pageB.reload({ waitUntil: 'domcontentloaded' })
-          await waitVisible(
-            pageB.getByRole('heading', {
-              name: 'Tạo ghi chú',
-              exact: true,
-            }),
-            'User B notes heading',
-          )
+          await reloadSignedIn(pageB, emailB)
           await assertCount(
             pageB.getByRole('heading', { name: titleA, exact: true }),
             0,
@@ -100,15 +94,10 @@ export async function runIsolation(
         )
         await assertNoteCount(pageB, 1)
 
-        await pageA.reload({ waitUntil: 'domcontentloaded' })
+        await reloadSignedIn(pageA, emailA)
         await waitVisible(
           pageA.getByRole('heading', { name: titleA, exact: true }),
           'User A note after reload',
-        )
-        await assertText(
-          pageA.getByText(emailA, { exact: true }),
-          emailA,
-          'User A email',
         )
         await assertCount(
           pageA.getByRole('heading', { name: titleB, exact: true }),
@@ -126,13 +115,13 @@ export async function runIsolation(
           const result = await deleteNoteFromPage(pageB, noteA.id)
           assertEqual(result.status, 404, 'foreign delete status')
           assertEqual(result.code, 'not_found', 'foreign delete error code')
-          await pageA.reload({ waitUntil: 'domcontentloaded' })
+          await reloadSignedIn(pageA, emailA)
           await waitVisible(
             pageA.getByRole('heading', { name: titleA, exact: true }),
             'User A note after foreign delete attempt',
           )
           await assertNoteCount(pageA, 1)
-          await pageB.reload({ waitUntil: 'domcontentloaded' })
+          await reloadSignedIn(pageB, emailB)
           await waitVisible(
             pageB.getByRole('heading', { name: titleB, exact: true }),
             'User B note after delete attempt',

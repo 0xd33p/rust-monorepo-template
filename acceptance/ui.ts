@@ -49,6 +49,15 @@ export async function waitForSignedIn(page: Page, email: string): Promise<void> 
   await assertText(page.getByText(email, { exact: true }), email, 'signed-in email')
 }
 
+export async function reloadSignedIn(page: Page, email: string): Promise<void> {
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitVisible(
+    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
+    'notes heading after reload',
+  )
+  await assertText(page.getByText(email, { exact: true }), email, 'reloaded email')
+}
+
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await waitVisible(

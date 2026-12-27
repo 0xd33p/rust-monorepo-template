@@ -16,6 +16,7 @@ Single-context repo:
 ```
 /
 ├── architecture.md
+├── acceptance/
 ├── docs/adr/                 ← only when a decision qualifies for an ADR
 ├── backend/
 └── frontend/
