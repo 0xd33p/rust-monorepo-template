@@ -4,10 +4,10 @@ How the engineering skills consume and update this repo's domain documentation.
 
 ## Before exploring, read these
 
-- **`architecture.md`** at the repo root: the current system shape, durable decisions, and the domain language (canonical terms and the words to avoid).
+- **`docs/ARCHITECTURE.md`**: the current system shape, durable decisions, and the domain language (canonical terms and the words to avoid).
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
-Do not create a separate `GLOSSARY.md`. Resolved domain terms belong in the `Domain language` section of `architecture.md`. If `docs/adr/` does not exist, proceed silently; create it only when an ADR is actually needed.
+Do not create a separate `GLOSSARY.md`. Resolved domain terms belong in the `Domain language` section of `docs/ARCHITECTURE.md`. If `docs/adr/` does not exist, proceed silently; create it only when an ADR is actually needed.
 
 ## File structure
 
@@ -15,14 +15,16 @@ Single-context repo:
 
 ```
 /
-├── architecture.md
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── FEATURES.md
+│   └── adr/                  ← only when a decision qualifies for an ADR
 ├── acceptance/
-├── docs/adr/                 ← only when a decision qualifies for an ADR
 ├── backend/
 └── frontend/
 ```
 
-## `architecture.md` stays lean
+## `docs/ARCHITECTURE.md` stays lean
 
 Apply the note at the top of the file. Record only what is important, durable, and non-obvious enough to change how someone understands or changes the system. Update, merge, or delete entries as facts change; never grow it into a changelog, scratch pad, or specification. Feature behaviour belongs in issues and specs. If a fact does not change how someone understands or changes the system, leave it out.
 
@@ -32,7 +34,7 @@ Apply the note at the top of the file. Record only what is important, durable, a
 
 ## Use the domain language
 
-When output names a domain concept (an issue title, a spec, a test name, an API field), use the term defined in `architecture.md`. Do not drift to synonyms the glossary explicitly avoids.
+When output names a domain concept (an issue title, a spec, a test name, an API field), use the term defined in `docs/ARCHITECTURE.md`. Do not drift to synonyms the glossary explicitly avoids.
 
 If a needed concept is not in the domain language yet, either it is invented language the project does not use (reconsider) or there is a real gap to resolve with the user.
 

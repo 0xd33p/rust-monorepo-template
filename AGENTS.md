@@ -79,4 +79,4 @@ The five default triage labels are configured: `needs-triage`, `needs-info`, `re
 
 ### Domain docs
 
-Single-context layout: root `architecture.md` holds the current system shape and domain language; `docs/adr/` holds qualifying decisions when needed. Keep `architecture.md` lean. See `docs/agents/domain.md`.
+Single-context layout: `docs/ARCHITECTURE.md` holds the current system shape and domain language; `docs/adr/` holds qualifying decisions when needed. Keep `docs/ARCHITECTURE.md` lean. See `docs/agents/domain.md`.
