@@ -102,7 +102,7 @@ _Avoid_: account, member.
 - Monorepo: `backend/` is one Rust package organized as `src/features/<feature>/`; `frontend/` is a React + Vite SPA.
 - Axum serves JSON under `/api`; PostgreSQL 19 stores domain data and sessions. The browser calls `/api` same-origin; Vite proxies it to the backend in development.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
-- Registration and sign-in write a User and store the opaque session in `tower_sessions.session`; both rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers. The login-throttling state is not implemented yet.
+- Registration writes a User; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers. The login-throttling state is not implemented yet.
 - `health` and `auth` are the current features; the Notes feature is a later slice.
 
 ## Decisions
