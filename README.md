@@ -152,6 +152,8 @@ Artifacts are untracked and excluded by `.gitignore`. Set `ACCEPTANCE_HEADED=1` 
 
 ## Checks
 
+The feature-by-feature acceptance checklist lives in `docs/FEATURES.md`.
+
 Backend checks need PostgreSQL running (`docker compose up -d`) and `DATABASE_URL` available (`backend/.env` from the setup above is loaded automatically). Tests create an isolated database per test:
 
 ```sh
@@ -177,4 +179,4 @@ bun run lint
 bun run build
 ```
 
-Commit messages are validated locally by Lefthook and in CI from the repository baseline. CI runs the same backend checks against a PostgreSQL 19 service, the frontend lint and production build, and commitlint. Current system shape and domain language live in `architecture.md`.
+Commit messages are validated locally by Lefthook and in CI from the repository baseline. CI runs the same backend checks against a PostgreSQL 19 service, the frontend lint and production build, and commitlint. Current system shape and domain language live in `docs/ARCHITECTURE.md`.

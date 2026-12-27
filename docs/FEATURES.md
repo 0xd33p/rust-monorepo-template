@@ -1,0 +1,101 @@
+# Features
+
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the code on 2026-12-27; that is not a production test. Tick a feature only after trying it.
+
+✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
+
+The product is a Vietnamese Notes starter: a visitor registers or signs in, then creates, lists and deletes their own Notes. There are no roles or admin accounts yet.
+
+## Sign in and account
+
+Code: `auth`
+
+| | Feature | Try it | Accept when |
+| --- | --- | --- | --- |
+| ✅ | Register | Open `/`, enter an email and a 15+ character password twice | A new User is created, signed in automatically and shown the Notes screen |
+| ✅ | Password requirements | Open the register form | The 15-128 character rule, allowed spaces/characters and common-password rule are shown before submitting |
+| ✅ | Password confirmation | Type two different passwords, then submit | A Vietnamese error appears next to confirmation; no request is sent; your input stays |
+| ✅ | Duplicate email | Register the same email again with different capitalisation | An email error appears without revealing another session or password |
+| ✅ | Sign in | Switch to "Đăng nhập" and use a registered email and password | You land on your Notes; wrong email and wrong password show the same generic Vietnamese error |
+| ✅ | Sign out | Press "Đăng xuất" in the header | This session ends and returns to sign-in; another signed-in browser session still works |
+| ✅ | Session persistence | Reload the page, open a new tab, and sign in from a second browser | All signed-in tabs/devices stay signed in independently |
+| ✅ | Session lifetime | Wait past the configured idle timeout, or past the absolute timeout | The next request returns you to sign-in with "Phiên đăng nhập đã hết hạn" |
+| ✅ | Email normalisation | Register ` User@Example.com ` | The account and sign-in use the trimmed lowercase email |
+| ✅ | Password storage | Register, then inspect the database and logs | The database stores an Argon2id hash; plaintext password and session secrets never appear in logs or responses |
+| ✅ | Auth throttling | Send more than 10 auth requests per minute from one IP | Further requests return `429` with `rate_limited`; the limit resets after the configured window |
+| ✅ | Sign-in lockout | Fail sign-in 5 times in a row for one User, then use the right password | The User gets `429 rate_limited` for the lockout window; another User is unaffected; a successful sign-in before lockout clears the failures |
+| ❌ | Forgot password | None | Not built |
+| ❌ | Email verification | None | Not built |
+| ❌ | Two-factor sign-in or passkeys | None | Not built |
+| ❌ | Social / OIDC sign-in | None | Not built |
+
+## Notes
+
+Code: `notes`
+
+| | Feature | Try it | Accept when |
+| --- | --- | --- | --- |
+| ✅ | Signed-in header | Sign in | Your email and "Đăng xuất" are visible on the Notes screen |
+| ✅ | Empty state | Sign in with an account that has no Notes | The Notes list has a clear empty state and the create form is available |
+| ✅ | Create a Note | Enter a title and body, press "Tạo ghi chú" | The Note is saved and appears at the top of the list from the server response |
+| ✅ | Title rules | Submit a title of spaces only, or over 120 characters | A Vietnamese validation message appears near the title; what you typed stays in the form |
+| ✅ | Body rules | Submit an empty body, then a body over 10,000 characters | Empty body is accepted; the over-limit body shows a Vietnamese error and stays in the form |
+| ✅ | Title trimming | Submit a title with leading/trailing spaces | The saved title is trimmed in the list and after reload |
+| ✅ | Pending submit | Submit while the network is slow | The submit button disables and shows "Đang lưu…" so repeated clicks cannot create duplicates |
+| ✅ | List persistence | Reload after creating Notes | Notes remain, newest first |
+| ✅ | Delete confirmation | Press "Xóa" on a Note | An inline "Xóa ghi chú này?" confirmation appears with "Xác nhận xóa" and "Hủy" |
+| ✅ | Cancel delete | Press "Hủy" | The Note stays; no delete request is sent |
+| ✅ | Confirm delete | Press "Xác nhận xóa" | The Note disappears only after the server returns `204`; a failed request keeps it visible with an error |
+| ✅ | Owner isolation | Sign in as two different Users in separate browsers | Each User sees only their own Notes; deleting the other User's Note returns `404` with `not_found` and leaves it intact |
+| ✅ | Session expiry in use | Expire the session, then submit or delete | You return to sign-in with the expiry notice; stale Notes are not left on screen as if saved |
+| ❌ | Edit a Note | None | No update endpoint or edit control is built; `notes:update` does not exist yet |
+
+## Onboarding and RBAC
+
+Code: `auth`, `notes`, planned `rbac` and `setup` features
+
+| | Feature | Try it | Accept when |
+| --- | --- | --- | --- |
+| ❌ | First-run admin onboarding | None | Not built |
+| ❌ | Setup token protection | None | Not built |
+| ❌ | Unlimited roles and fixed permissions | None | Not built |
+| ❌ | Permission checks on Notes | None | Not built; every signed-in User currently has full Notes access |
+| ❌ | Admin roles and permissions UI | None | Not built |
+| ❌ | User role assignment | None | Not built |
+| ❌ | Protected owner and last-admin guard | None | Not built |
+| ❌ | Operator `admin grant` recovery CLI | None | Not built |
+
+## API and security
+
+Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`
+
+| | Feature | Try it | Accept when |
+| --- | --- | --- | --- |
+| ✅ | Health and readiness | Request `GET /api/health` and `GET /api/ready` | Health returns `200` without touching the database; readiness checks PostgreSQL and returns `200` or `503 service_unavailable` |
+| ✅ | Uniform error envelope | Send malformed JSON, an unknown API route, or an invalid Note UUID | Responses use `{"error":{"code","message"}}` with stable English codes; validation errors also include `field` |
+| ✅ | CSRF protection | Send an unsafe API request from another origin, without `X-CSRF`, or with a cross-site fetch header | The request is rejected with `403 csrf_failed`; same-origin requests with `X-CSRF: 1` succeed |
+| ✅ | Session cookie safety | Inspect the Set-Cookie header after sign-in | Cookie is HttpOnly, SameSite=Lax, Path=/, has no Domain, and is Secure unless local `COOKIE_SECURE=false` is set |
+| ✅ | Session cleanup | Run the server past session expiry | Expired session records are deleted by the background task; shutdown stops the task cleanly |
+| ✅ | Structured request logs | Inspect backend logs after auth and Notes requests | Method/path/status/latency are logged; passwords, cookies, tokens and session identifiers are absent |
+| ✅ | Graceful shutdown | Send Ctrl+C or SIGTERM to the backend | In-flight work finishes, background tasks stop, and the process exits cleanly |
+| ✅ | Config from environment | Start with each documented variable set or missing | Required values fail fast with a clear error; documented defaults apply when optional values are unset |
+
+## Behind the scenes
+
+| | Feature | Accept when |
+| --- | --- | --- |
+| ✅ | Database migrations | A fresh PostgreSQL database is migrated on startup and the app is ready; repeated startup is safe |
+| ✅ | SQLx offline cache | A clean build with `SQLX_OFFLINE=true` passes without a live database; the cache matches checked queries |
+| ✅ | Backend checks | `cargo fmt --all -- --check`, Clippy with warnings denied, and tests against real PostgreSQL pass |
+| ✅ | Frontend checks | `bun run lint` and `bun run build` pass |
+| ✅ | Browser acceptance | `bun run acceptance` runs the real PostgreSQL + backend + Vite stack, produces result, screenshots, traces, video and logs, and exits non-zero on failure |
+| ✅ | CI and commit lint | Backend, frontend and commitlint workflows run for changes; local hooks enforce the icon-header commit format |
+
+## Acceptance checklist
+
+- [ ] Sign up, sign out, sign in again.
+- [ ] Create, reload, cancel-delete and confirm-delete a Note.
+- [ ] Verify Vietnamese validation errors and the generic sign-in error.
+- [ ] Verify two Users cannot see or delete each other's Notes.
+- [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
+- [ ] Run backend checks, frontend checks, and browser acceptance before accepting.

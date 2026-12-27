@@ -67,10 +67,12 @@
 │   ├── ui.ts, assertions.ts, config.ts
 │   └── artifacts/            # Ignored result.json, screenshots, traces, video, logs
 ├── compose.yaml              # PostgreSQL 19 development service
-├── docs/agents/              # Issue-tracker, triage, and domain workflow docs
+├── docs/
+│   ├── ARCHITECTURE.md       # This file
+│   ├── FEATURES.md           # Manual acceptance checklist of product features
+│   └── agents/               # Issue-tracker, triage, and domain workflow docs
 ├── .github/workflows/        # Backend, frontend, and commitlint CI
 ├── AGENTS.md
-├── architecture.md
 ├── README.md
 ├── package.json              # Root commit tooling and `bun run acceptance`
 ├── bun.lock
@@ -121,6 +123,7 @@ _Avoid_: account, member.
 - Registration writes a User; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
 - Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
 - `health`, `auth`, and `notes` are the features. Notes are owner-scoped in SQL, and a missing or foreign Note is reported as `404`.
+- There are currently no roles, permissions, admin Users, RBAC tables, role-management routes, or admin CLI. Authorization is only signed-in User plus owner-scoped Notes.
 - `acceptance/` drives the real stack through Playwright on the same-origin `/api` path at 390px and 1440px, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
 
 ## Decisions
