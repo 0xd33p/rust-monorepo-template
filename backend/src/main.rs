@@ -1,7 +1,10 @@
+use std::process::ExitCode;
+
 use notes_backend::{
     app,
     background::{BackgroundTasks, SESSION_CLEANUP_INTERVAL, spawn_session_cleanup},
-    config::Config,
+    cli,
+    config::{Config, DEFAULT_LOG_FILTER},
     db,
     features::setup,
     shutdown,
@@ -10,16 +13,38 @@ use notes_backend::{
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() {
-    if let Err(error) = run().await {
+async fn main() -> ExitCode {
+    let _ = dotenvy::dotenv();
+
+    match cli::parse(std::env::args_os().skip(1)) {
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(2);
+        }
+        Ok(Some(command)) => {
+            init_tracing(
+                &std::env::var("LOG_FILTER").unwrap_or_else(|_| DEFAULT_LOG_FILTER.to_owned()),
+            );
+            return match cli::run(command).await {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("{error}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
+        Ok(None) => {}
+    }
+
+    if let Err(error) = run_server().await {
         tracing::error!(error = %error, "backend failed");
         eprintln!("backend failed: {error}");
-        std::process::exit(1);
+        return ExitCode::FAILURE;
     }
+    ExitCode::SUCCESS
 }
 
-async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let _ = dotenvy::dotenv();
+async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     init_tracing(&config.log_filter);
 

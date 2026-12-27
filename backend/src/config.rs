@@ -9,6 +9,7 @@ pub const DEFAULT_AUTH_IP_MAX_REQUESTS: u32 = 10;
 pub const DEFAULT_AUTH_IP_WINDOW_SECS: u64 = 60;
 pub const DEFAULT_LOGIN_MAX_FAILURES: u32 = 5;
 pub const DEFAULT_LOGIN_LOCKOUT_SECS: u64 = 15 * 60;
+pub const DEFAULT_LOG_FILTER: &str = "info";
 
 #[derive(Clone, Debug)]
 pub struct ThrottleConfig {
@@ -109,7 +110,7 @@ impl Config {
             name: "COOKIE_SECURE",
             value: cookie_secure,
         })?;
-        let log_filter = env::var("LOG_FILTER").unwrap_or_else(|_| "info".to_owned());
+        let log_filter = env::var("LOG_FILTER").unwrap_or_else(|_| DEFAULT_LOG_FILTER.to_owned());
 
         let session_idle_timeout = parse_timeout(
             "SESSION_IDLE_TIMEOUT_SECS",

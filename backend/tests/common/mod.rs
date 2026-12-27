@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod database;
 pub mod logging;
 pub mod notes;
 pub mod setup_api;

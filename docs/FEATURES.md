@@ -4,7 +4,7 @@ What the product does, for acceptance. Each row says what to do and what must ha
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
 
-The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue; there is no role-management or user role-assignment UI yet.
+The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue; there is no role-management or user role-assignment UI yet, while operators can recover admin access with the `admin grant` CLI.
 
 ## Sign in and account
 
@@ -52,7 +52,7 @@ Code: `notes`
 
 ## Onboarding and RBAC
 
-Code: `auth`, `setup`, `notes`, `rbac`
+Code: `auth`, `setup`, `notes`, `rbac`, `cli`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
@@ -65,7 +65,7 @@ Code: `auth`, `setup`, `notes`, `rbac`
 | ❌ | Admin roles and permissions UI | None | Not built |
 | ❌ | User role assignment | None | Not built |
 | ❌ | Protected owner and last-admin guard | None | Not built |
-| ❌ | Operator `admin grant` recovery CLI | None | Not built |
+| ✅ | Operator `admin grant` recovery CLI | From `backend/`, run `cargo run -- admin grant <email>` for an existing User as an operator with `DATABASE_URL` configured | Missing argument, invalid email, or unknown User exits non-zero without creating a User or password; the command prints User ID, email, and creation time and waits for confirmation; declined confirmation aborts unchanged; confirmed grant adds the built-in `admin` role idempotently in one transaction under the setup lock, completes pending setup with `owner_user_id` set to that User, and concurrent onboarding cannot also win; passwords and tokens never appear in output |
 
 ## API and security
 
@@ -102,5 +102,6 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`
 - [ ] Verify Vietnamese validation errors and the generic sign-in error.
 - [ ] Verify two Users cannot see or delete each other's Notes.
 - [ ] Verify a User without a role gets `403 forbidden` on Notes while a `member` keeps access.
+- [ ] Verify the operator `admin grant` CLI for unknown User, declined confirmation, successful and idempotent grant, pending-setup completion, and concurrency with onboarding.
 - [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
 - [ ] Run backend checks, frontend checks, and browser acceptance before accepting.
