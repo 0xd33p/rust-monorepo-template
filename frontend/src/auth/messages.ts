@@ -46,9 +46,13 @@ export function authErrorMessage(error: unknown): UiError {
     case 'unauthorized':
       return { message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }
     case 'internal_error':
+      return { message: 'Máy chủ gặp sự cố. Vui lòng thử lại.' }
     case 'service_unavailable':
+      return { message: 'Dịch vụ tạm thời chưa sẵn sàng. Vui lòng thử lại sau.' }
     case 'network_error':
-      return { message: 'Không thể kết nối máy chủ. Vui lòng thử lại sau.' }
+      return {
+        message: 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.',
+      }
     default:
       return { message: 'Đã xảy ra lỗi. Vui lòng thử lại.' }
   }
