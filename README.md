@@ -1,32 +1,98 @@
-# rust-monorepo-template
+# Notes starter
 
-Minimal Cargo workspace starter with a library crate, a CLI crate, shared lints, and CI.
+Full-stack starter monorepo with a Rust/Axum backend, a React/Vite frontend, and PostgreSQL 19.
 
 ## Layout
 
-- `crates/core` — `template-core`, reusable library logic.
-- `crates/cli` — `template-cli`, binary entrypoint depending on `template-core`.
-- `Cargo.toml` — workspace members, metadata, dependencies, and lints.
-
-Workspace members are discovered from `crates/*`.
+- `backend/` — one Rust package (`notes-backend`) organized by feature under `src/features/`; shared modules handle the router, configuration, database, errors, state, and shutdown.
+- `frontend/` — React + TypeScript single-page app built with Vite and linted with Oxlint.
+- `compose.yaml` — development PostgreSQL 19 service with a health check, loopback-only port, and named volume.
+- `backend/.env.example` — committed environment template; `backend/.env` is local and ignored.
 
 ## Requirements
 
-Rust stable (see `rust-toolchain.toml`; edition 2024 requires Rust 1.85+). rustup installs the pinned toolchain and the `clippy` / `rustfmt` components automatically.
+- Rust stable with `clippy` and `rustfmt` (see `rust-toolchain.toml`; the backend requires Rust 1.94+).
+- Docker with Docker Compose.
+- Bun for the frontend and root commit tooling.
 
-## Commands
+## Local setup
+
+Start PostgreSQL and wait until it is healthy:
 
 ```sh
-cargo run -p template-cli -- Ferris
-cargo test --workspace
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo fmt --all -- --check
+docker compose up -d
+docker compose ps
 ```
 
-CI runs the last three checks in that order.
+Create the backend environment file:
 
-## Adding a crate
+```sh
+cp backend/.env.example backend/.env
+```
 
-1. Create `crates/<name>/Cargo.toml` with `version.workspace = true`, `edition.workspace = true`, and `[lints] workspace = true`.
-2. Reuse shared dependencies from `[workspace.dependencies]` via `<dep>.workspace = true`.
-3. Run the command sequence above.
+Run the backend (it connects to PostgreSQL and fails fast if the database is unavailable):
+
+```sh
+cd backend
+cargo run
+```
+
+In another terminal, install and run the frontend:
+
+```sh
+cd frontend
+bun install
+bun run dev
+```
+
+Open <http://localhost:5173>. Vite proxies `/api` requests to the backend at `http://127.0.0.1:3000`, so the browser only uses the frontend origin.
+
+Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also delete the local database volume.
+
+## API
+
+- `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
+- `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
+- Unknown API routes return `404` with code `not_found`.
+
+API errors use one JSON envelope:
+
+```json
+{"error":{"code":"not_found","message":"The requested resource was not found."}}
+```
+
+Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
+
+## Configuration
+
+The backend reads `backend/.env` in development. The committed template contains:
+
+| Variable        | Purpose                                             | Default                 |
+| --------------- | --------------------------------------------------- | ----------------------- |
+| `BIND_ADDR`     | Backend listen address                              | `127.0.0.1:3000`        |
+| `DATABASE_URL`  | PostgreSQL connection URL                           | required                |
+| `APP_ORIGIN`    | Public frontend origin used for request checks      | `http://localhost:5173` |
+| `COOKIE_SECURE` | Secure cookie mode outside local HTTP development   | `false`                 |
+| `LOG_FILTER`    | `tracing` filter for structured request logs        | `info`                  |
+| `SQLX_OFFLINE`  | Enables offline SQLx builds when query metadata exists | `true`                  |
+
+## Checks
+
+Backend checks need PostgreSQL running (`docker compose up -d`) and `DATABASE_URL` available (`backend/.env` from the setup above is loaded automatically). Tests create an isolated database per test:
+
+```sh
+cd backend
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+```
+
+Frontend checks:
+
+```sh
+cd frontend
+bun run lint
+bun run build
+```
+
+CI runs the same backend checks against a PostgreSQL 19 service and the frontend lint and production build. Commit messages are checked locally by Lefthook and in CI from the repository baseline.
