@@ -2,11 +2,13 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
+  acceptanceDatabaseName,
   backendUrl,
   baseUrl,
   databaseUrl,
   logsDir,
   repoRoot,
+  setupToken,
 } from './config'
 import {
   errorMessage,
@@ -56,6 +58,28 @@ export function createStack(): RunningStack {
       signal,
     )
     assertNotStopping(signal, stopping)
+    await runChecked(
+      'docker',
+      [
+        'compose',
+        'exec',
+        '-T',
+        'postgres',
+        'psql',
+        '-U',
+        'starter',
+        '-d',
+        'postgres',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `drop database if exists ${acceptanceDatabaseName} with (force)`,
+        '-c',
+        `create database ${acceptanceDatabaseName}`,
+      ],
+      signal,
+    )
+    assertNotStopping(signal, stopping)
     console.log('Starting backend on 127.0.0.1:3000...')
     const backend = spawnLogged(
       'backend',
@@ -75,6 +99,7 @@ export function createStack(): RunningStack {
         AUTH_IP_WINDOW_SECS: '60',
         LOGIN_MAX_FAILURES: '5',
         LOGIN_LOCKOUT_SECS: '900',
+        SETUP_TOKEN: setupToken,
         SQLX_OFFLINE: 'true',
       },
     )

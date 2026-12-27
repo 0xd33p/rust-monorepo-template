@@ -13,7 +13,9 @@ export const videosDir = join(artifactsDir, 'videos')
 
 export const baseUrl = 'http://127.0.0.1:5173'
 export const backendUrl = 'http://127.0.0.1:3000'
-export const databaseUrl = 'postgres://starter:starter@127.0.0.1:5432/starter'
+export const acceptanceDatabaseName = 'starter_acceptance'
+export const databaseUrl = `postgres://starter:starter@127.0.0.1:5432/${acceptanceDatabaseName}`
+export const setupToken = 'acceptance-setup-token-2026'
 export const acceptancePassword = 'acceptance password 2026'
 
 export const desktopViewport = { width: 1440, height: 900 } as const
@@ -31,6 +33,13 @@ export const messages = {
   loginHeading: 'Đăng nhập',
   notesHeading: 'Tạo ghi chú',
   emptyNotesHeading: 'Chưa có ghi chú nào',
+  setupHeading: 'Thiết lập ban đầu',
+  setupDescription:
+    'Nhập mã thiết lập và tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.',
+  setupSubmit: 'Hoàn tất thiết lập',
+  setupConfirmMismatch:
+    'Mật khẩu xác nhận không khớp. Vui lòng nhập lại.',
+  invalidSetupToken: 'Mã thiết lập không đúng. Vui lòng kiểm tra lại.',
   invalidEmail:
     'Vui lòng nhập một địa chỉ email hợp lệ.',
   invalidPassword:

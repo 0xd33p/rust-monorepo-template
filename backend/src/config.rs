@@ -1,4 +1,4 @@
-use std::{env, net::SocketAddr, time::Duration};
+use std::{env, fmt, net::SocketAddr, time::Duration};
 
 use thiserror::Error;
 use url::Url;
@@ -29,7 +29,7 @@ impl Default for ThrottleConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Config {
     pub bind_addr: SocketAddr,
     pub database_url: String,
@@ -39,6 +39,27 @@ pub struct Config {
     pub session_idle_timeout: Duration,
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
+    pub setup_token: Option<String>,
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Config")
+            .field("bind_addr", &self.bind_addr)
+            .field("database_url", &self.database_url)
+            .field("app_origin", &self.app_origin)
+            .field("cookie_secure", &self.cookie_secure)
+            .field("log_filter", &self.log_filter)
+            .field("session_idle_timeout", &self.session_idle_timeout)
+            .field("session_absolute_timeout", &self.session_absolute_timeout)
+            .field("throttle", &self.throttle)
+            .field(
+                "setup_token",
+                &self.setup_token.as_ref().map(|_| "<redacted>"),
+            )
+            .finish()
+    }
 }
 
 #[derive(Debug, Error)]
@@ -47,6 +68,8 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("{name} is invalid: {value}")]
     Invalid { name: &'static str, value: String },
+    #[error("SETUP_TOKEN is invalid: must be 16 to 256 non-whitespace characters")]
+    InvalidSetupToken,
 }
 
 impl Config {
@@ -93,6 +116,7 @@ impl Config {
             "SESSION_ABSOLUTE_TIMEOUT_SECS",
             DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS,
         )?;
+        let setup_token = parse_setup_token()?;
 
         let throttle = ThrottleConfig {
             auth_ip_max_requests: parse_positive_u32(
@@ -116,7 +140,23 @@ impl Config {
             session_idle_timeout,
             session_absolute_timeout,
             throttle,
+            setup_token,
         })
+    }
+}
+
+fn parse_setup_token() -> Result<Option<String>, ConfigError> {
+    match env::var("SETUP_TOKEN") {
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => Err(ConfigError::InvalidSetupToken),
+        Ok(value) if value.is_empty() => Ok(None),
+        Ok(value) => {
+            let length = value.chars().count();
+            if !(16..=256).contains(&length) || value.chars().any(char::is_whitespace) {
+                return Err(ConfigError::InvalidSetupToken);
+            }
+            Ok(Some(value))
+        }
     }
 }
 

@@ -16,6 +16,45 @@ export async function openApp(page: Page): Promise<void> {
   )
 }
 
+export async function openSetup(page: Page): Promise<void> {
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
+  await waitVisible(
+    page.getByRole('heading', { name: messages.setupHeading, exact: true }),
+    'setup heading',
+  )
+}
+
+export async function fillSetupForm(
+  page: Page,
+  token: string,
+  email: string,
+  password: string,
+  confirmPassword = password,
+): Promise<void> {
+  await page.getByLabel('Mã thiết lập', { exact: true }).fill(token)
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
+  await page
+    .getByLabel('Xác nhận mật khẩu', { exact: true })
+    .fill(confirmPassword)
+}
+
+export async function clickSetupSubmit(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: messages.setupSubmit, exact: true })
+    .click()
+}
+
+export async function submitSetup(page: Page): Promise<Response> {
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/setup/admin',
+  )
+  await clickSetupSubmit(page)
+  return responsePromise
+}
+
 export async function fillRegisterForm(
   page: Page,
   email: string,

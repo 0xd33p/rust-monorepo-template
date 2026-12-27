@@ -16,13 +16,13 @@ pub mod password;
 pub mod session;
 pub mod throttle;
 mod user;
-mod validation;
+pub(crate) mod validation;
 
 pub use backend::AuthBackend;
-pub(crate) use user::User;
+pub(crate) use user::{User, UserResponse};
 
 use backend::{BackendError, Credentials};
-use user::{UserResponse, insert};
+use user::insert;
 
 #[derive(Deserialize)]
 struct RegisterRequest {

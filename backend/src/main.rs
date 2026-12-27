@@ -2,7 +2,9 @@ use notes_backend::{
     app,
     background::{BackgroundTasks, SESSION_CLEANUP_INTERVAL, spawn_session_cleanup},
     config::Config,
-    db, shutdown,
+    db,
+    features::setup,
+    shutdown,
     state::AppState,
 };
 use tracing_subscriber::EnvFilter;
@@ -23,6 +25,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let pool = db::connect(&config.database_url).await?;
     db::run_migrations(&pool).await?;
+    setup::warn_on_startup(&pool, config.setup_token.is_some()).await?;
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     let mut background_tasks = BackgroundTasks::new();

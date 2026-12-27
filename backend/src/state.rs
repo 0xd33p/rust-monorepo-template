@@ -13,6 +13,7 @@ pub struct AppState {
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
     pub auth_ip_limiter: Arc<AuthIpLimiter>,
+    pub setup_token: Option<String>,
 }
 
 impl AppState {
@@ -25,6 +26,7 @@ impl AppState {
             session_absolute_timeout: config.session_absolute_timeout,
             throttle: config.throttle.clone(),
             auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
+            setup_token: config.setup_token.clone(),
         }
     }
 }

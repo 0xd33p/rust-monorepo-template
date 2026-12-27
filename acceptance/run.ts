@@ -14,6 +14,7 @@ import {
 } from './config'
 import { runIsolation } from './isolation'
 import { runMainJourneys } from './journey'
+import { runOnboarding } from './onboarding'
 import { createStack } from './stack'
 
 async function main(): Promise<void> {
@@ -71,6 +72,10 @@ async function main(): Promise<void> {
     const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     console.log(`Acceptance run ${runId} against ${baseUrl}`)
     console.log(`Password for generated Users: ${acceptancePassword}`)
+    await runOnboarding(run, browser, runId, abortController.signal)
+    if (shuttingDown) {
+      throw new Error('acceptance interrupted')
+    }
     await runMainJourneys(run, browser, runId, abortController.signal)
     if (shuttingDown) {
       throw new Error('acceptance interrupted')

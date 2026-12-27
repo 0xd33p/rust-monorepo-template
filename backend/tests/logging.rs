@@ -130,6 +130,56 @@ async fn registration_logs_omit_password_and_session_cookie(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn setup_logs_omit_token_password_and_session_cookie(pool: PgPool) {
+    let app = common::setup_with_setup_token(pool, Some(common::setup_api::SETUP_TOKEN)).await;
+    let wrong_token = "wrong-setup-token-secret-1234";
+    let password = "UniquePass 123!";
+
+    let buffer = LogBuffer::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(buffer.clone())
+        .with_ansi(false)
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let rejected = common::send(
+        &app,
+        common::setup_api::admin_request(wrong_token, "logs@example.com", password),
+    )
+    .await;
+    assert_eq!(rejected.status.as_u16(), 403);
+
+    let response = common::send(
+        &app,
+        common::setup_api::admin_request(
+            common::setup_api::SETUP_TOKEN,
+            "logs@example.com",
+            password,
+        ),
+    )
+    .await;
+
+    assert_eq!(response.status.as_u16(), 201);
+    let cookie_pair = response.session_cookie_pair();
+    let session_id = cookie_pair
+        .strip_prefix("session=")
+        .expect("session cookie value");
+    assert!(!response.text().contains(password));
+
+    let logs = buffer.contents();
+    assert!(logs.contains("path=/api/setup/admin"), "logs were: {logs}");
+    assert!(logs.contains("setup completed"), "logs were: {logs}");
+    assert!(!logs.contains(password), "logs were: {logs}");
+    assert!(
+        !logs.contains(common::setup_api::SETUP_TOKEN),
+        "logs were: {logs}"
+    );
+    assert!(!logs.contains(wrong_token), "logs were: {logs}");
+    assert!(!logs.contains(session_id), "logs were: {logs}");
+    assert!(!logs.contains("cookie"), "logs were: {logs}");
+}
+
+#[sqlx::test]
 async fn sign_in_logs_omit_password_and_session_cookie(pool: PgPool) {
     let app = common::setup(pool).await;
     let email = "login-logs@example.com";
