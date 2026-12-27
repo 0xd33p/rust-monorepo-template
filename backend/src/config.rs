@@ -29,7 +29,30 @@ impl Default for ThrottleConfig {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct SetupToken(String);
+
+impl SetupToken {
+    pub fn parse(value: String) -> Result<Self, ConfigError> {
+        let length = value.chars().count();
+        if !(16..=256).contains(&length) || value.chars().any(char::is_whitespace) {
+            return Err(ConfigError::InvalidSetupToken);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for SetupToken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("SetupToken(<redacted>)")
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct Config {
     pub bind_addr: SocketAddr,
     pub database_url: String,
@@ -39,27 +62,7 @@ pub struct Config {
     pub session_idle_timeout: Duration,
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
-    pub setup_token: Option<String>,
-}
-
-impl fmt::Debug for Config {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Config")
-            .field("bind_addr", &self.bind_addr)
-            .field("database_url", &self.database_url)
-            .field("app_origin", &self.app_origin)
-            .field("cookie_secure", &self.cookie_secure)
-            .field("log_filter", &self.log_filter)
-            .field("session_idle_timeout", &self.session_idle_timeout)
-            .field("session_absolute_timeout", &self.session_absolute_timeout)
-            .field("throttle", &self.throttle)
-            .field(
-                "setup_token",
-                &self.setup_token.as_ref().map(|_| "<redacted>"),
-            )
-            .finish()
-    }
+    pub setup_token: Option<SetupToken>,
 }
 
 #[derive(Debug, Error)]
@@ -145,21 +148,6 @@ impl Config {
     }
 }
 
-fn parse_setup_token() -> Result<Option<String>, ConfigError> {
-    match env::var("SETUP_TOKEN") {
-        Err(env::VarError::NotPresent) => Ok(None),
-        Err(env::VarError::NotUnicode(_)) => Err(ConfigError::InvalidSetupToken),
-        Ok(value) if value.is_empty() => Ok(None),
-        Ok(value) => {
-            let length = value.chars().count();
-            if !(16..=256).contains(&length) || value.chars().any(char::is_whitespace) {
-                return Err(ConfigError::InvalidSetupToken);
-            }
-            Ok(Some(value))
-        }
-    }
-}
-
 fn parse_positive_u32(name: &'static str, default: u32) -> Result<u32, ConfigError> {
     let raw = env::var(name).unwrap_or_else(|_| default.to_string());
     let value: u32 = raw.parse().map_err(|_| ConfigError::Invalid {
@@ -182,4 +170,13 @@ fn parse_timeout(name: &'static str, default_secs: u64) -> Result<Duration, Conf
         return Err(ConfigError::Invalid { name, value: raw });
     }
     Ok(Duration::from_secs(secs))
+}
+
+fn parse_setup_token() -> Result<Option<SetupToken>, ConfigError> {
+    match env::var("SETUP_TOKEN") {
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => Err(ConfigError::InvalidSetupToken),
+        Ok(value) if value.is_empty() => Ok(None),
+        Ok(value) => SetupToken::parse(value).map(Some),
+    }
 }

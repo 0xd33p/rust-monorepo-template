@@ -19,7 +19,7 @@ mod user;
 pub(crate) mod validation;
 
 pub use backend::AuthBackend;
-pub(crate) use user::{User, UserResponse};
+pub(crate) use user::{User, UserResponse, insert_user};
 
 use backend::{BackendError, Credentials};
 use user::insert;
@@ -55,17 +55,7 @@ async fn register(
         .ok_or_else(|| AppError::validation_error("email"))?;
     password::validate(&payload.password).map_err(|_| AppError::validation_error("password"))?;
 
-    let password = payload.password;
-    let password_hash = tokio::task::spawn_blocking(move || password::hash(&password))
-        .await
-        .map_err(|error| {
-            tracing::error!(error = %error, "password hashing task failed");
-            AppError::internal()
-        })?
-        .map_err(|error| {
-            tracing::error!(error = %error, "password hashing failed");
-            AppError::internal()
-        })?;
+    let password_hash = hash_password(payload.password).await?;
 
     let user = match insert(&state.pool, &email, &password_hash).await {
         Ok(user) => user,
@@ -143,7 +133,20 @@ async fn logout(auth_session: AuthSession<AuthBackend>) -> Result<StatusCode, Ap
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn is_unique_violation(error: &sqlx::Error) -> bool {
+pub(crate) async fn hash_password(password: String) -> Result<String, AppError> {
+    tokio::task::spawn_blocking(move || password::hash(&password))
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "password hashing task failed");
+            AppError::internal()
+        })?
+        .map_err(|error| {
+            tracing::error!(error = %error, "password hashing failed");
+            AppError::internal()
+        })
+}
+
+pub(crate) fn is_unique_violation(error: &sqlx::Error) -> bool {
     error
         .as_database_error()
         .is_some_and(|database_error| database_error.is_unique_violation())

@@ -1,56 +1,12 @@
 mod common;
 
-use std::{
-    io::{self, Write},
-    sync::{Arc, Mutex},
-};
-
 use axum::{body::Body, http::Request};
 use http_body_util::BodyExt;
 use notes_backend::{app::router, state::AppState};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower::ServiceExt;
-use tracing_subscriber::fmt::MakeWriter;
 
-#[derive(Clone, Default)]
-struct LogBuffer {
-    bytes: Arc<Mutex<Vec<u8>>>,
-}
-
-struct LogWriter {
-    bytes: Arc<Mutex<Vec<u8>>>,
-}
-
-impl Write for LogWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.bytes
-            .lock()
-            .expect("log buffer lock")
-            .extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for LogBuffer {
-    type Writer = LogWriter;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        LogWriter {
-            bytes: Arc::clone(&self.bytes),
-        }
-    }
-}
-
-impl LogBuffer {
-    fn contents(&self) -> String {
-        let bytes = self.bytes.lock().expect("log buffer lock");
-        String::from_utf8_lossy(&bytes).into_owned()
-    }
-}
+use common::logging::LogBuffer;
 
 fn state(pool: PgPool) -> AppState {
     common::state(pool)

@@ -12,6 +12,7 @@ use sqlx::PgPool;
 use tower_sessions::Session;
 
 use crate::{
+    config::SetupToken,
     error::AppError,
     extract::ApiJson,
     features::auth::{self, AuthBackend, UserResponse},
@@ -47,13 +48,16 @@ pub fn routes(state: AppState) -> Router<AppState> {
         ))
 }
 
-pub async fn warn_on_startup(pool: &PgPool, token_configured: bool) -> Result<(), sqlx::Error> {
+pub async fn warn_on_startup(
+    pool: &PgPool,
+    setup_token: Option<&SetupToken>,
+) -> Result<(), sqlx::Error> {
     let completed = store::completed_at(pool).await?;
-    if completed.is_none() && !token_configured {
+    if completed.is_none() && setup_token.is_none() {
         tracing::warn!(
             "setup is pending and SETUP_TOKEN is not configured; admin onboarding is unavailable"
         );
-    } else if completed.is_some() && token_configured {
+    } else if completed.is_some() && setup_token.is_some() {
         tracing::warn!(
             "setup is complete but SETUP_TOKEN is still configured; remove it from the environment"
         );
@@ -79,11 +83,6 @@ async fn create_admin(
     session: Session,
     ApiJson(payload): ApiJson<SetupAdminRequest>,
 ) -> Result<(StatusCode, Json<UserResponse>), AppError> {
-    let Some(expected_token) = state.setup_token.as_deref() else {
-        tracing::warn!("setup requested while unavailable");
-        return Err(AppError::setup_unavailable());
-    };
-
     let completed = store::completed_at(&state.pool).await.map_err(|error| {
         tracing::error!(error = %error, "failed to read setup state");
         AppError::internal()
@@ -91,6 +90,11 @@ async fn create_admin(
     if completed.is_some() {
         return Err(AppError::setup_completed());
     }
+
+    let Some(expected_token) = state.setup_token.as_ref().map(SetupToken::as_str) else {
+        tracing::warn!("setup requested while unavailable");
+        return Err(AppError::setup_unavailable());
+    };
 
     if !token::constant_time_eq(payload.token.as_bytes(), expected_token.as_bytes()) {
         tracing::warn!("setup rejected an invalid token");
@@ -102,17 +106,7 @@ async fn create_admin(
     auth::password::validate(&payload.password)
         .map_err(|_| AppError::validation_error("password"))?;
 
-    let password = payload.password;
-    let password_hash = tokio::task::spawn_blocking(move || auth::password::hash(&password))
-        .await
-        .map_err(|error| {
-            tracing::error!(error = %error, "password hashing task failed");
-            AppError::internal()
-        })?
-        .map_err(|error| {
-            tracing::error!(error = %error, "password hashing failed");
-            AppError::internal()
-        })?;
+    let password_hash = auth::hash_password(payload.password).await?;
 
     let user = match store::complete(&state.pool, &email, &password_hash).await {
         Ok(user) => user,

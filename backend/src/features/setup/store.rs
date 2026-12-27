@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
-use crate::features::auth::User;
+use crate::features::auth::{self, User, is_unique_violation};
 
 pub enum CompleteSetupError {
     Completed,
@@ -49,19 +49,7 @@ pub async fn complete(
         return Err(CompleteSetupError::Completed);
     }
 
-    let user = match sqlx::query_as!(
-        User,
-        r#"
-        insert into users (email, password_hash)
-        values ($1, $2)
-        returning id, email, password_hash, created_at as "created_at: DateTime<Utc>"
-        "#,
-        email,
-        password_hash
-    )
-    .fetch_one(&mut *transaction)
-    .await
-    {
+    let user = match auth::insert_user(&mut *transaction, email, password_hash).await {
         Ok(user) => user,
         Err(error) if is_unique_violation(&error) => {
             transaction.rollback().await?;
@@ -101,10 +89,4 @@ pub async fn complete(
 
     transaction.commit().await?;
     Ok(user)
-}
-
-fn is_unique_violation(error: &sqlx::Error) -> bool {
-    error
-        .as_database_error()
-        .is_some_and(|database_error| database_error.is_unique_violation())
 }

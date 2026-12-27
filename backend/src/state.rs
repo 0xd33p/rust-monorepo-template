@@ -2,7 +2,10 @@ use std::{sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 
-use crate::{config::Config, config::ThrottleConfig, features::auth::throttle::AuthIpLimiter};
+use crate::{
+    config::{Config, SetupToken, ThrottleConfig},
+    features::auth::throttle::AuthIpLimiter,
+};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -13,7 +16,7 @@ pub struct AppState {
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
     pub auth_ip_limiter: Arc<AuthIpLimiter>,
-    pub setup_token: Option<String>,
+    pub setup_token: Option<SetupToken>,
 }
 
 impl AppState {

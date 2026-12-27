@@ -2,6 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { createFirstAdmin } from '../api/setup'
 import type { User } from '../api/auth'
 import AuthField from '../auth/AuthField'
+import PasswordRequirements from '../auth/PasswordRequirements'
+import {
+  applyFieldError,
+  PASSWORD_CONFIRMATION_MISMATCH,
+} from '../auth/form-errors'
 import '../auth/auth.css'
 import { setupErrorMessage } from './messages'
 
@@ -38,9 +43,7 @@ export default function SetupScreen({
     }
 
     if (password !== confirmPassword) {
-      setErrors({
-        confirmPassword: 'Mật khẩu xác nhận không khớp. Vui lòng nhập lại.',
-      })
+      setErrors({ confirmPassword: PASSWORD_CONFIRMATION_MISMATCH })
       return
     }
 
@@ -56,15 +59,16 @@ export default function SetupScreen({
         await onSetupCompleted()
         return
       }
-      if (mapped.field === 'token') {
-        setErrors({ token: mapped.message })
-      } else if (mapped.field === 'email') {
-        setErrors({ email: mapped.message })
-      } else if (mapped.field === 'password') {
-        setErrors({ password: mapped.message })
-      } else {
-        setErrors({ form: mapped.message })
-      }
+      applyFieldError(
+        mapped.field,
+        mapped.message,
+        {
+          token: (message) => setErrors({ token: message }),
+          email: (message) => setErrors({ email: message }),
+          password: (message) => setErrors({ password: message }),
+        },
+        (message) => setErrors({ form: message }),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -128,12 +132,7 @@ export default function SetupScreen({
               error={errors.password}
               describedBy="setup-password-requirements"
             >
-              <ul id="setup-password-requirements" className="requirements">
-                <li>Từ 15 đến 128 ký tự.</li>
-                <li>Khoảng trắng và mọi ký tự đều được phép.</li>
-                <li>Không yêu cầu chữ hoa, chữ số hay ký hiệu đặc biệt.</li>
-                <li>Không dùng mật khẩu phổ biến.</li>
-              </ul>
+              <PasswordRequirements id="setup-password-requirements" />
             </AuthField>
 
             <AuthField

@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod logging;
 pub mod notes;
 pub mod setup_api;
 
@@ -22,7 +23,8 @@ use http_body_util::BodyExt;
 use notes_backend::{
     app,
     config::{
-        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, ThrottleConfig,
+        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, SetupToken,
+        ThrottleConfig,
     },
     db,
     features::auth::throttle::AuthIpLimiter,
@@ -104,7 +106,7 @@ fn state_with_settings(
     session_idle_timeout: Duration,
     session_absolute_timeout: Duration,
     throttle: ThrottleConfig,
-    setup_token: Option<String>,
+    setup_token: Option<SetupToken>,
 ) -> AppState {
     AppState {
         pool,
@@ -125,8 +127,12 @@ pub fn state_with_setup_token(pool: PgPool, setup_token: Option<&str>) -> AppSta
         Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
         Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
         ThrottleConfig::default(),
-        setup_token.map(str::to_owned),
+        parse_test_setup_token(setup_token),
     )
+}
+
+fn parse_test_setup_token(setup_token: Option<&str>) -> Option<SetupToken> {
+    setup_token.map(|token| SetupToken::parse(token.to_owned()).expect("valid test setup token"))
 }
 
 pub struct TestResponse {
@@ -223,7 +229,7 @@ pub async fn setup_with_setup_token_and_throttle(
         Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
         Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
         throttle,
-        setup_token.map(str::to_owned),
+        parse_test_setup_token(setup_token),
     ))
     .await
 }
