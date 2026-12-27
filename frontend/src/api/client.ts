@@ -13,7 +13,7 @@ export class ApiError extends Error {
 }
 
 export function isUnauthorized(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 'unauthorized'
+  return error instanceof ApiError && error.status === 401
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

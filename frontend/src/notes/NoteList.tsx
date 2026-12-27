@@ -1,5 +1,6 @@
 import type { Note } from '../api/notes'
 import NoteItem from './NoteItem'
+import './note-list.css'
 
 interface NoteListProps {
   notes: Note[]

@@ -20,6 +20,8 @@ async fn notes_schema_enforces_limits_and_cascades_on_user_deletion(pool: PgPool
 
     for (title, body) in [
         ("", "body"),
+        ("   ", "body"),
+        (" padded ", "body"),
         (&"a".repeat(121), "body"),
         ("Title", &"b".repeat(10_001)),
     ] {

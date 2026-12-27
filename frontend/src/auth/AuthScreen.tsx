@@ -70,6 +70,7 @@ export default function AuthScreen({
       } else {
         setErrors({ form: mapped.message })
       }
+    } finally {
       setSubmitting(false)
     }
   }
