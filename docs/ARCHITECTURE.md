@@ -17,6 +17,7 @@
 │   │   ├── lib.rs
 │   │   ├── app.rs            # Router composition, session/auth layers, tracing
 │   │   ├── config.rs         # Environment configuration
+│   │   ├── cli/              # Operator CLI (`admin grant <email>`)
 │   │   ├── db.rs             # PostgreSQL pool, SQLx and session-store migrations
 │   │   ├── csrf.rs           # Same-origin and X-CSRF protection for unsafe /api
 │   │   ├── error.rs          # Shared JSON error envelope
@@ -44,6 +45,7 @@
 │       ├── notes/            # Note create, validation, listing, deletion, CSRF and schema
 │       ├── rbac/             # Permission catalogue, schema, backfill and route gating
 │       ├── setup/            # Onboarding HTTP flow, migration, config and startup warnings
+│       ├── admin_cli/        # Operator CLI process tests against real PostgreSQL
 │       ├── throttle.rs       # Per-IP auth throttling, per-User lockout and recovery
 │       ├── logging.rs        # Sensitive input is omitted from logs
 │       └── background.rs
@@ -131,10 +133,11 @@ _Avoid_: account, member.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
 - Registration writes a User and assigns the built-in `member` role in one transaction; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
 - Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
-- `health`, `auth`, `setup`, `notes`, and `rbac` are the features. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
+- `health`, `auth`, `setup`, `notes`, and `rbac` are the features; `cli` holds operator subcommands that run without the HTTP server. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
 - The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, so revocations apply on the next request; it gates Note verbs without bypassing owner-scoped SQL. `notes:update` and `roles:manage` have no routes yet.
 - First-run setup is stored in the singleton `instance_setup` row; `completed_at is null` is the sole source of truth for whether onboarding is required. `SETUP_TOKEN` is optional configuration (16-256 non-whitespace characters when set); `/api/setup/status` reports pending and token-configured state, and `/api/setup/admin` hashes the password before locking the setup row `FOR UPDATE`, creates the admin User with the built-in `admin` role, and sets `completed_at` and `owner_user_id` atomically. The frontend fetches setup status before session loading and shows a Vietnamese onboarding screen while setup is pending.
-- There is currently no role-management API or UI, User role-assignment API, or admin CLI.
+- `notes-backend admin grant <email>` is an operator CLI that runs without the HTTP server, connects through `DATABASE_URL`, and shares the `instance_setup` row lock with onboarding to grant the built-in `admin` role without handling passwords; passwords and tokens are never logged.
+- There is currently no role-management API or UI or User role-assignment API.
 - `acceptance/` drives the real stack through Playwright on the same-origin `/api` path at 390px and 1440px, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
 
 ## Decisions

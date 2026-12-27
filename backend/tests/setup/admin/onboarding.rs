@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::common;
 
-use super::{setup_row, user_roles};
+use crate::common::database::{setup_row, user_roles};
 use common::setup_api::{SETUP_TOKEN, admin_request};
 
 #[sqlx::test]
@@ -65,13 +65,10 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
     assert_eq!(listed.status, StatusCode::OK);
     assert_eq!(listed.json().as_array().expect("notes array").len(), 1);
 
-    assert_eq!(
-        user_roles(&pool, admin_id).await,
-        vec![Some("admin".to_owned())]
-    );
+    assert_eq!(user_roles(&pool, admin_id).await, vec!["admin".to_owned()]);
     assert_eq!(
         user_roles(&pool, member_id).await,
-        vec![Some("member".to_owned())]
+        vec!["member".to_owned()]
     );
 
     let (completed_at, owner_user_id) = setup_row(&pool).await;

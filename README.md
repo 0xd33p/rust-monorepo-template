@@ -108,11 +108,22 @@ Prerequisites: PostgreSQL reachable through `DATABASE_URL`, the public frontend 
 
 On a fresh database the backend logs a warning when setup is pending without a token and rejects admin creation; the frontend shows a Vietnamese setup-unavailable message. With a token configured, the frontend renders the Vietnamese onboarding screen at `/` and collects the token, email, password, and password confirmation. On success it creates the first admin User with the built-in `admin` role, records it as `instance_setup.owner_user_id`, marks setup complete, and signs the admin in. Setup state is durable: replaying the request with a valid token returns `409 setup_completed`, and setup stays closed even if every admin is later removed. Normal registration stays open before setup, assigns only `member`, and never promotes an existing email during onboarding. Startup warns when setup is complete but `SETUP_TOKEN` is still set; remove the token from the environment and restart after onboarding.
 
-There is no API reset. If onboarding was raced or misconfigured before any data exists, an operator resets the fresh deployment by recreating the database (locally `docker compose down -v` then `docker compose up -d`); for deployments with existing data, recover through operator database access rather than reopening setup.
+There is no API reset. If onboarding was raced or misconfigured before any data exists, an operator resets the fresh deployment by recreating the database (locally `docker compose down -v` then `docker compose up -d`); for deployments with existing data, recover with the operator CLI or database access rather than reopening setup.
+
+### Operator recovery CLI
+
+An operator with server and database access can grant the built-in `admin` role to an existing User without creating an account or handling a password:
+
+```sh
+cd backend
+cargo run -- admin grant user@example.com
+```
+
+Run the built binary directly as `notes-backend admin grant <email>` with `DATABASE_URL` set. The email is normalized; a missing argument, invalid email, or unknown User exits non-zero without creating a User or password. The command displays the matched User's ID, email, and creation time and waits for `y`/`yes` confirmation; declining aborts with no changes. On confirmation it runs one transaction under the same `instance_setup` row lock as onboarding, grants the built-in `admin` role idempotently, and when setup is pending also sets `completed_at` and `owner_user_id` to that User. A concurrent onboarding that completes setup first makes the CLI abort with no changes, and a CLI completion prevents onboarding from winning. Successful and failed runs return exit code `0` or non-zero with a message; passwords and setup tokens are never logged.
 
 ## Auth limitations and security
 
-Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. First-run onboarding is available; there is no admin UI, role-management or role-assignment API/UI, or operator CLI yet, so roles and assignments beyond onboarding are currently managed in the database.
+Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. First-run onboarding and the operator `admin grant` recovery CLI are available; there is no admin UI or role-management and role-assignment API/UI yet, so custom roles and assignments beyond onboarding and recovery are currently managed in the database.
 
 Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
 

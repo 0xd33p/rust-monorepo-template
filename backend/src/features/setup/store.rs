@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
+use uuid::Uuid;
 
 use crate::features::auth::{self, User, is_unique_violation};
 
@@ -15,6 +16,29 @@ impl From<sqlx::Error> for CompleteSetupError {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupPhase {
+    Pending,
+    Completed,
+}
+
+pub enum GrantAdminError {
+    SetupCompleted,
+    MissingAdminRole,
+    Database(sqlx::Error),
+}
+
+impl From<sqlx::Error> for GrantAdminError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+pub struct GrantOutcome {
+    pub already_admin: bool,
+    pub completed_setup: bool,
+}
+
 pub async fn completed_at(pool: &PgPool) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
     sqlx::query_scalar!(
         r#"
@@ -27,14 +51,17 @@ pub async fn completed_at(pool: &PgPool) -> Result<Option<DateTime<Utc>>, sqlx::
     .await
 }
 
-pub async fn complete(
-    pool: &PgPool,
-    email: &str,
-    password_hash: &str,
-) -> Result<User, CompleteSetupError> {
-    let mut transaction = pool.begin().await?;
+pub async fn setup_phase(pool: &PgPool) -> Result<SetupPhase, sqlx::Error> {
+    Ok(match completed_at(pool).await? {
+        Some(_) => SetupPhase::Completed,
+        None => SetupPhase::Pending,
+    })
+}
 
-    let completed_at = sqlx::query_scalar!(
+async fn lock_setup(
+    transaction: &mut Transaction<'_, Postgres>,
+) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    sqlx::query_scalar!(
         r#"
         select completed_at as "completed_at: DateTime<Utc>"
         from instance_setup
@@ -42,8 +69,65 @@ pub async fn complete(
         for update
         "#
     )
-    .fetch_one(&mut *transaction)
+    .fetch_one(&mut **transaction)
+    .await
+}
+
+async fn admin_role_id(
+    transaction: &mut Transaction<'_, Postgres>,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(r#"select id from roles where key = 'admin'"#)
+        .fetch_optional(&mut **transaction)
+        .await
+}
+
+async fn assign_role(
+    transaction: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    role_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let assignment = sqlx::query!(
+        r#"
+        insert into user_roles (user_id, role_id)
+        values ($1, $2)
+        on conflict (user_id, role_id) do nothing
+        "#,
+        user_id,
+        role_id
+    )
+    .execute(&mut **transaction)
     .await?;
+    Ok(assignment.rows_affected() == 1)
+}
+
+async fn mark_setup_complete(
+    transaction: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    let updated = sqlx::query!(
+        r#"
+        update instance_setup
+        set completed_at = now(), owner_user_id = $1
+        where singleton = true and completed_at is null
+        "#,
+        user_id
+    )
+    .execute(&mut **transaction)
+    .await?;
+    if updated.rows_affected() != 1 {
+        return Err(sqlx::Error::RowNotFound);
+    }
+    Ok(())
+}
+
+pub async fn complete(
+    pool: &PgPool,
+    email: &str,
+    password_hash: &str,
+) -> Result<User, CompleteSetupError> {
+    let mut transaction = pool.begin().await?;
+
+    let completed_at = lock_setup(&mut transaction).await?;
     if completed_at.is_some() {
         transaction.rollback().await?;
         return Err(CompleteSetupError::Completed);
@@ -58,35 +142,48 @@ pub async fn complete(
         Err(error) => return Err(error.into()),
     };
 
-    let assignment = sqlx::query!(
-        r#"
-        insert into user_roles (user_id, role_id)
-        select $1, id
-        from roles
-        where key = 'admin'
-        "#,
-        user.id
-    )
-    .execute(&mut *transaction)
-    .await?;
-    if assignment.rows_affected() != 1 {
+    let Some(admin_role_id) = admin_role_id(&mut transaction).await? else {
+        return Err(sqlx::Error::RowNotFound.into());
+    };
+    if !assign_role(&mut transaction, user.id, admin_role_id).await? {
         return Err(sqlx::Error::RowNotFound.into());
     }
 
-    let updated = sqlx::query!(
-        r#"
-        update instance_setup
-        set completed_at = now(), owner_user_id = $1
-        where singleton = true and completed_at is null
-        "#,
-        user.id
-    )
-    .execute(&mut *transaction)
-    .await?;
-    if updated.rows_affected() != 1 {
-        return Err(sqlx::Error::RowNotFound.into());
-    }
+    mark_setup_complete(&mut transaction, user.id).await?;
 
     transaction.commit().await?;
     Ok(user)
+}
+
+pub async fn grant_admin(
+    pool: &PgPool,
+    user_id: Uuid,
+    phase: SetupPhase,
+) -> Result<GrantOutcome, GrantAdminError> {
+    let mut transaction = pool.begin().await?;
+
+    let completed_at = lock_setup(&mut transaction).await?;
+    if phase == SetupPhase::Pending && completed_at.is_some() {
+        transaction.rollback().await?;
+        return Err(GrantAdminError::SetupCompleted);
+    }
+
+    let Some(admin_role_id) = admin_role_id(&mut transaction).await? else {
+        transaction.rollback().await?;
+        return Err(GrantAdminError::MissingAdminRole);
+    };
+    let assigned = assign_role(&mut transaction, user_id, admin_role_id).await?;
+
+    let completed_setup = if completed_at.is_none() {
+        mark_setup_complete(&mut transaction, user_id).await?;
+        true
+    } else {
+        false
+    };
+
+    transaction.commit().await?;
+    Ok(GrantOutcome {
+        already_admin: !assigned,
+        completed_setup,
+    })
 }

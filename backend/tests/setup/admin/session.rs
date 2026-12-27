@@ -3,7 +3,7 @@ use sqlx::PgPool;
 
 use crate::common;
 
-use super::setup_row;
+use crate::common::database::setup_row;
 use common::setup_api::{SETUP_TOKEN, admin_request};
 
 #[sqlx::test]

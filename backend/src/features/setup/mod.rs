@@ -23,6 +23,7 @@ mod store;
 mod token;
 
 use store::CompleteSetupError;
+pub(crate) use store::{GrantAdminError, grant_admin, setup_phase};
 
 #[derive(Serialize)]
 struct SetupStatusResponse {

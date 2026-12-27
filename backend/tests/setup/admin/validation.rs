@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::common;
 
-use super::{setup_row, user_roles};
+use crate::common::database::{setup_row, user_roles};
 use common::setup_api::{SETUP_TOKEN, admin_request};
 
 #[sqlx::test]
@@ -53,7 +53,7 @@ async fn validation_and_email_conflicts_do_not_create_or_promote_users(pool: PgP
 
     assert_eq!(
         user_roles(&pool, member_id).await,
-        vec![Some("member".to_owned())]
+        vec!["member".to_owned()]
     );
     assert_eq!(setup_row(&pool).await, (None, None));
     let user_count: i64 = sqlx::query_scalar("select count(*) from users")
@@ -89,7 +89,7 @@ async fn registration_stays_open_before_setup_and_keeps_member_access_afterward(
 
     assert_eq!(
         user_roles(&pool, member_id).await,
-        vec![Some("member".to_owned())]
+        vec!["member".to_owned()]
     );
     let me = common::send(&app, common::me_request(Some(&member_cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
