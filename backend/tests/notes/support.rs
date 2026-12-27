@@ -1,13 +1,12 @@
-use axum::{
-    Router,
-    body::Body,
-    http::{Method, Request, StatusCode, header::CONTENT_TYPE},
-};
-use serde_json::{Value, json};
+use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::common;
+
+pub use crate::common::notes::{
+    create_note_request, delete_note_request, list_notes_request as notes_request, note_payload,
+};
 
 pub struct NoteFixture {
     pub app: Router,
@@ -25,47 +24,10 @@ impl NoteFixture {
     pub async fn create(&self, title: &str, body: &str) -> common::TestResponse {
         common::send(
             &self.app,
-            create_note_request(Some(&self.cookie), json!({ "title": title, "body": body })),
+            create_note_request(Some(&self.cookie), note_payload(title, body)),
         )
         .await
     }
-}
-
-pub fn create_note_request(cookie: Option<&str>, payload: Value) -> Request<Body> {
-    let mut builder = Request::builder()
-        .method(Method::POST)
-        .uri("/api/notes")
-        .header(CONTENT_TYPE, "application/json")
-        .header("origin", common::APP_ORIGIN)
-        .header("x-csrf", "1")
-        .header("sec-fetch-site", "same-origin");
-    if let Some(cookie) = cookie {
-        builder = builder.header("cookie", cookie);
-    }
-    builder
-        .body(Body::from(payload.to_string()))
-        .expect("valid request")
-}
-
-pub fn notes_request(cookie: Option<&str>) -> Request<Body> {
-    let mut builder = Request::builder().method(Method::GET).uri("/api/notes");
-    if let Some(cookie) = cookie {
-        builder = builder.header("cookie", cookie);
-    }
-    builder.body(Body::empty()).expect("valid request")
-}
-
-pub fn delete_note_request(cookie: Option<&str>, id: &str) -> Request<Body> {
-    let mut builder = Request::builder()
-        .method(Method::DELETE)
-        .uri(format!("/api/notes/{id}"))
-        .header("origin", common::APP_ORIGIN)
-        .header("x-csrf", "1")
-        .header("sec-fetch-site", "same-origin");
-    if let Some(cookie) = cookie {
-        builder = builder.header("cookie", cookie);
-    }
-    builder.body(Body::empty()).expect("valid request")
 }
 
 pub async fn register(app: &Router, email: &str) -> (Uuid, String) {

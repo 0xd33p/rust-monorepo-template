@@ -7,7 +7,12 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::{error::AppError, extract::ApiJson, features::auth::SignedInUser, state::AppState};
+use crate::{
+    error::AppError,
+    extract::ApiJson,
+    features::rbac::{NotesCreate, NotesDelete, NotesRead, PermissionUser},
+    state::AppState,
+};
 
 mod note;
 mod validation;
@@ -27,13 +32,14 @@ pub fn routes() -> Router<AppState> {
 }
 
 async fn create(
-    SignedInUser(user): SignedInUser,
+    permission: PermissionUser<NotesCreate>,
     State(state): State<AppState>,
     ApiJson(payload): ApiJson<CreateNoteRequest>,
 ) -> Result<(StatusCode, Json<NoteResponse>), AppError> {
+    let user_id = permission.into_user_id();
     let valid =
         validation::validate(payload.title, payload.body).map_err(AppError::validation_error)?;
-    let note = insert(&state.pool, user.id, &valid.title, &valid.body)
+    let note = insert(&state.pool, user_id, &valid.title, &valid.body)
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to create note");
@@ -43,10 +49,11 @@ async fn create(
 }
 
 async fn list(
-    SignedInUser(user): SignedInUser,
+    permission: PermissionUser<NotesRead>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<NoteResponse>>, AppError> {
-    let notes = list_for_owner(&state.pool, user.id)
+    let user_id = permission.into_user_id();
+    let notes = list_for_owner(&state.pool, user_id)
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to list notes");
@@ -56,12 +63,13 @@ async fn list(
 }
 
 async fn remove(
-    SignedInUser(user): SignedInUser,
+    permission: PermissionUser<NotesDelete>,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {
+    let user_id = permission.into_user_id();
     let id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
-    let deleted = delete_for_owner(&state.pool, id, user.id)
+    let deleted = delete_for_owner(&state.pool, id, user_id)
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to delete note");
