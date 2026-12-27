@@ -1,53 +1,10 @@
-use std::{
-    io::{self, Write},
-    sync::{Arc, Mutex},
-};
-
+use notes_backend::config::SetupToken;
 use notes_backend::features::setup;
 use sqlx::PgPool;
-use tracing_subscriber::fmt::MakeWriter;
 
 use crate::common;
 
-#[derive(Clone, Default)]
-struct LogBuffer {
-    bytes: Arc<Mutex<Vec<u8>>>,
-}
-
-struct LogWriter {
-    bytes: Arc<Mutex<Vec<u8>>>,
-}
-
-impl Write for LogWriter {
-    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        self.bytes
-            .lock()
-            .expect("log buffer lock")
-            .extend_from_slice(buffer);
-        Ok(buffer.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for LogBuffer {
-    type Writer = LogWriter;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        LogWriter {
-            bytes: Arc::clone(&self.bytes),
-        }
-    }
-}
-
-impl LogBuffer {
-    fn contents(&self) -> String {
-        let bytes = self.bytes.lock().expect("log buffer lock");
-        String::from_utf8_lossy(&bytes).into_owned()
-    }
-}
+use common::logging::LogBuffer;
 
 #[sqlx::test]
 async fn pending_setup_without_token_logs_a_warning(pool: PgPool) {
@@ -58,7 +15,7 @@ async fn pending_setup_without_token_logs_a_warning(pool: PgPool) {
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    setup::warn_on_startup(&pool, false)
+    setup::warn_on_startup(&pool, None)
         .await
         .expect("warning check");
 
@@ -89,7 +46,8 @@ async fn completed_setup_with_token_still_set_logs_a_removal_warning(pool: PgPoo
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    setup::warn_on_startup(&pool, true)
+    let token = SetupToken::parse(common::setup_api::SETUP_TOKEN.to_owned()).expect("setup token");
+    setup::warn_on_startup(&pool, Some(&token))
         .await
         .expect("warning check");
 

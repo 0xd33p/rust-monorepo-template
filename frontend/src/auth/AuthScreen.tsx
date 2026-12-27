@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { login, register, type User } from '../api/auth'
 import AuthField from './AuthField'
+import PasswordRequirements from './PasswordRequirements'
+import {
+  applyFieldError,
+  PASSWORD_CONFIRMATION_MISMATCH,
+} from './form-errors'
 import { authErrorMessage } from './messages'
 import './auth.css'
 
@@ -47,9 +52,7 @@ export default function AuthScreen({
     }
 
     if (isRegister && password !== confirmPassword) {
-      setErrors({
-        confirmPassword: 'Mật khẩu xác nhận không khớp. Vui lòng nhập lại.',
-      })
+      setErrors({ confirmPassword: PASSWORD_CONFIRMATION_MISMATCH })
       return
     }
 
@@ -63,13 +66,15 @@ export default function AuthScreen({
       await onAuthenticated(user)
     } catch (error) {
       const mapped = authErrorMessage(error)
-      if (mapped.field === 'email') {
-        setErrors({ email: mapped.message })
-      } else if (mapped.field === 'password') {
-        setErrors({ password: mapped.message })
-      } else {
-        setErrors({ form: mapped.message })
-      }
+      applyFieldError(
+        mapped.field,
+        mapped.message,
+        {
+          email: (message) => setErrors({ email: message }),
+          password: (message) => setErrors({ password: message }),
+        },
+        (message) => setErrors({ form: message }),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -122,14 +127,7 @@ export default function AuthScreen({
             error={errors.password}
             describedBy={isRegister ? 'password-requirements' : undefined}
           >
-            {isRegister && (
-              <ul id="password-requirements" className="requirements">
-                <li>Từ 15 đến 128 ký tự.</li>
-                <li>Khoảng trắng và mọi ký tự đều được phép.</li>
-                <li>Không yêu cầu chữ hoa, chữ số hay ký hiệu đặc biệt.</li>
-                <li>Không dùng mật khẩu phổ biến.</li>
-              </ul>
-            )}
+            {isRegister && <PasswordRequirements id="password-requirements" />}
           </AuthField>
 
           {isRegister && (

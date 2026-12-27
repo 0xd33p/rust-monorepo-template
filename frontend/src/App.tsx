@@ -3,12 +3,9 @@ import type { User } from './api/auth'
 import { SESSION_EXPIRED_MESSAGE } from './api/messages'
 import AuthScreen from './auth/AuthScreen'
 import SessionErrorScreen from './auth/SessionErrorScreen'
-import {
-  loadInitialState,
-  loadSignedInSession,
-  type AppState,
-} from './auth/session'
+import { loadSignedInSession } from './auth/session'
 import SignedInShell from './auth/SignedInShell'
+import { loadInitialState, type AppState } from './bootstrap'
 import SetupScreen from './setup/SetupScreen'
 import './App.css'
 
