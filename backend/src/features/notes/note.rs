@@ -3,7 +3,6 @@ use serde::Serialize;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-#[derive(Clone)]
 pub struct Note {
     pub id: Uuid,
     pub title: String,

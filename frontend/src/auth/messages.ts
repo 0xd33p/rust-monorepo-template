@@ -1,9 +1,7 @@
 import { ApiError } from '../api/client'
+import { genericApiErrorMessage } from '../api/messages'
 
 export type ErrorField = 'email' | 'password'
-
-export const SESSION_EXPIRED_MESSAGE =
-  'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
 
 export interface UiError {
   message: string
@@ -46,24 +44,7 @@ export function authErrorMessage(error: unknown): UiError {
         }
       }
       return { message: 'Thông tin nhập vào chưa hợp lệ. Vui lòng kiểm tra lại.' }
-    case 'bad_request':
-      return { message: 'Dữ liệu gửi lên chưa hợp lệ. Vui lòng thử lại.' }
-    case 'csrf_failed':
-      return {
-        message:
-          'Yêu cầu không thể xác minh. Vui lòng tải lại trang và thử lại.',
-      }
-    case 'unauthorized':
-      return { message: SESSION_EXPIRED_MESSAGE }
-    case 'internal_error':
-      return { message: 'Máy chủ gặp sự cố. Vui lòng thử lại.' }
-    case 'service_unavailable':
-      return { message: 'Dịch vụ tạm thời chưa sẵn sàng. Vui lòng thử lại sau.' }
-    case 'network_error':
-      return {
-        message: 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.',
-      }
     default:
-      return { message: 'Đã xảy ra lỗi. Vui lòng thử lại.' }
+      return { message: genericApiErrorMessage(error) }
   }
 }

@@ -4,7 +4,9 @@ create table notes (
     title text not null,
     body text not null,
     created_at timestamptz not null default now(),
-    constraint notes_title_length check (char_length(title) between 1 and 120),
+    constraint notes_title_length check (
+        title = btrim(title) and char_length(title) between 1 and 120
+    ),
     constraint notes_body_length check (char_length(body) <= 10000)
 );
 
