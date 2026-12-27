@@ -1,6 +1,7 @@
 use std::{env, net::SocketAddr};
 
 use thiserror::Error;
+use url::Url;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -35,7 +36,20 @@ impl Config {
 
         let app_origin =
             env::var("APP_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".to_owned());
-        let cookie_secure = env::var("COOKIE_SECURE").unwrap_or_else(|_| "false".to_owned());
+        let parsed_origin = Url::parse(&app_origin).map_err(|_| ConfigError::Invalid {
+            name: "APP_ORIGIN",
+            value: app_origin.clone(),
+        })?;
+        if !matches!(parsed_origin.scheme(), "http" | "https") || parsed_origin.host_str().is_none()
+        {
+            return Err(ConfigError::Invalid {
+                name: "APP_ORIGIN",
+                value: app_origin,
+            });
+        }
+        let app_origin = parsed_origin.origin().ascii_serialization();
+
+        let cookie_secure = env::var("COOKIE_SECURE").unwrap_or_else(|_| "true".to_owned());
         let cookie_secure = cookie_secure.parse().map_err(|_| ConfigError::Invalid {
             name: "COOKIE_SECURE",
             value: cookie_secure,

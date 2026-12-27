@@ -23,6 +23,48 @@ impl AppError {
         }
     }
 
+    pub fn bad_request() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "The request is invalid.",
+        )
+    }
+
+    pub fn validation_error(field: &'static str) -> Self {
+        Self::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "validation_error",
+            "The request contains invalid fields.",
+        )
+        .with_field(field)
+    }
+
+    pub fn email_taken() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "email_taken",
+            "A user with this email already exists.",
+        )
+        .with_field("email")
+    }
+
+    pub fn unauthorized() -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "Authentication is required.",
+        )
+    }
+
+    pub fn csrf_failed() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "csrf_failed",
+            "The request could not be verified.",
+        )
+    }
+
     pub fn not_found() -> Self {
         Self::new(
             StatusCode::NOT_FOUND,

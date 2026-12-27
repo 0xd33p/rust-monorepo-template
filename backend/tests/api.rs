@@ -1,54 +1,35 @@
-use axum::{body::Body, http::Request};
-use http_body_util::BodyExt;
-use notes_backend::{app::router, state::AppState};
+mod common;
+
+use axum::http::StatusCode;
 use sqlx::PgPool;
-use tower::ServiceExt;
-
-async fn send(pool: PgPool, uri: &str) -> (u16, serde_json::Value) {
-    let response = router(AppState { pool })
-        .oneshot(
-            Request::builder()
-                .uri(uri)
-                .body(Body::empty())
-                .expect("valid request"),
-        )
-        .await
-        .expect("app should respond");
-
-    let status = response.status().as_u16();
-    let bytes = response
-        .into_body()
-        .collect()
-        .await
-        .expect("body should collect")
-        .to_bytes();
-    let body = serde_json::from_slice(&bytes).expect("JSON body");
-    (status, body)
-}
 
 #[sqlx::test]
 async fn health_returns_ok_without_touching_the_database(pool: PgPool) {
+    let app = common::setup(pool.clone()).await;
     pool.close().await;
-    let (status, body) = send(pool, "/api/health").await;
+    let response = common::send(&app, common::get("/api/health")).await;
 
-    assert_eq!(status, 200);
-    assert_eq!(body, serde_json::json!({ "status": "ok" }));
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.json(), serde_json::json!({ "status": "ok" }));
 }
 
 #[sqlx::test]
 async fn ready_returns_ok_when_database_is_available(pool: PgPool) {
-    let (status, body) = send(pool, "/api/ready").await;
+    let app = common::setup(pool).await;
+    let response = common::send(&app, common::get("/api/ready")).await;
 
-    assert_eq!(status, 200);
-    assert_eq!(body, serde_json::json!({ "status": "ok" }));
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.json(), serde_json::json!({ "status": "ok" }));
 }
 
 #[sqlx::test]
 async fn ready_returns_service_unavailable_when_database_check_fails(pool: PgPool) {
+    let app = common::setup(pool.clone()).await;
     pool.close().await;
-    let (status, body) = send(pool, "/api/ready").await;
+    let response = common::send(&app, common::get("/api/ready")).await;
+    let body = response.json();
 
-    assert_eq!(status, 503);
+    assert_eq!(response.status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["error"]["code"], "service_unavailable");
     assert!(
         body["error"]["message"]
@@ -59,10 +40,12 @@ async fn ready_returns_service_unavailable_when_database_check_fails(pool: PgPoo
 
 #[sqlx::test]
 async fn unknown_api_route_returns_not_found_envelope(pool: PgPool) {
+    let app = common::setup(pool.clone()).await;
     pool.close().await;
-    let (status, body) = send(pool, "/api/does-not-exist").await;
+    let response = common::send(&app, common::get("/api/does-not-exist")).await;
+    let body = response.json();
 
-    assert_eq!(status, 404);
+    assert_eq!(response.status, StatusCode::NOT_FOUND);
     assert_eq!(body["error"]["code"], "not_found");
     assert!(
         body["error"]["message"]
