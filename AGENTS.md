@@ -9,30 +9,44 @@
 - Commit messages must follow `<icon> <action> <result> <related>` in sentence case (capitalize only the first word after the icon; keep proper nouns as-is) with an icon from `commitlint.config.ts` and at most 60 characters.
 - Never bypass git hooks with `--no-verify` or `LEFTHOOK=0`; fix the reported lint error instead.
 
-## Workspace layout
+## Repository layout
 
-- Cargo workspace (resolver 3, edition 2024, MSRV 1.85) with members auto-globbed from `crates/*`. A new crate must live at `crates/<name>` or root `members` must be updated.
-- `crates/core` is package `template-core` (library); `crates/cli` is package `template-cli` (binary). Directory names and package names differ — use package names with `-p`.
-- Dependency direction is `template-cli -> template-core`. Keep reusable, testable logic in `template-core`; keep argument parsing, printing, and process exits in `template-cli`.
-- Define shared dependencies in root `[workspace.dependencies]` and consume them with `<dep>.workspace = true`. Add new crates with `version.workspace = true`, `edition.workspace = true`, and `[lints] workspace = true` so workspace lints (including `unsafe_code = "forbid"` and `clippy::all = deny`) apply.
-- There are currently no third-party dependencies. Commit `Cargo.lock`; do not add it to `.gitignore`.
+- `backend/` is a single Rust package (`notes-backend`), edition 2024, minimum Rust 1.94, with `Cargo.lock` committed. Features live under `backend/src/features/<feature>/`; shared modules cover the app router, configuration, database, errors, state, background tasks, and shutdown.
+- `frontend/` is a React + TypeScript Vite app with Oxlint configuration. Styling is plain CSS. The Vite dev server proxies `/api` to the backend at `http://127.0.0.1:3000`.
+- `compose.yaml` runs PostgreSQL 19 for development with a health check, loopback-only port, and named volume.
+- `backend/.env.example` is committed; `backend/.env` is local and ignored. Backend configuration comes from environment variables.
+- Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling.
+- Shared Rust lints apply to the backend package: `unsafe_code = "forbid"` and `clippy::all = deny`.
 
 ## Commands
 
-Run from the repository root:
+Start PostgreSQL from the repository root:
+
+```sh
+docker compose up -d
+```
+
+Backend, from `backend/` (with PostgreSQL running and `backend/.env` created from `.env.example`):
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace --all-features
-cargo test -p template-core greets_by_name
-cargo test -p template-cli --test cli
-cargo run -p template-cli -- Ferris
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+cargo run
 ```
 
-- Run the first three in that order; `.github/workflows/ci.yml` enforces the same sequence.
-- To apply formatting, use `cargo fmt --all` (without `--check`).
-- `rust-toolchain.toml` pins stable with `clippy` and `rustfmt`; rustup auto-installs missing components. Do not bypass the toolchain file.
+Run the first three in that order; `.github/workflows/ci.yml` enforces the same sequence against a PostgreSQL 19 service.
+
+Frontend, from `frontend/`:
+
+```sh
+bun install
+bun run lint
+bun run build
+bun run dev
+```
+
+To apply Rust formatting, use `cargo fmt --all` without `--check`. Do not bypass `rust-toolchain.toml`.
 
 ## Agent skills
 
