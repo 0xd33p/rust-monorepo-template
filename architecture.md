@@ -2,6 +2,77 @@
 
 > **Keep this file lean.** Record only what is important, durable, and non-obvious enough to change how someone understands or changes the system. This is a living map, not a changelog or a specification: write the fewest words that carry the decision, merge or rewrite entries as the system changes, and delete anything that is no longer true. Feature behaviour belongs in issues and specs; hard-to-reverse trade-offs and rejected alternatives belong in `docs/adr/`. When in doubt, leave it out.
 
+## Project Structure
+
+```text
+.
+├── backend/                  # Rust/Axum API package (notes-backend)
+│   ├── Cargo.toml
+│   ├── Cargo.lock
+│   ├── .env.example
+│   ├── migrations/           # SQLx migrations applied on startup
+│   ├── src/
+│   │   ├── main.rs           # Process startup, server, graceful shutdown
+│   │   ├── lib.rs
+│   │   ├── app.rs            # Router composition and request tracing
+│   │   ├── config.rs         # Environment configuration
+│   │   ├── db.rs             # PostgreSQL pool and migrations
+│   │   ├── error.rs          # Shared JSON error envelope
+│   │   ├── state.rs          # Shared application state
+│   │   ├── shutdown.rs       # Ctrl+C and SIGTERM handling
+│   │   ├── background.rs     # Background task lifecycle
+│   │   └── features/
+│   │       ├── mod.rs
+│   │       └── health/       # GET /api/health and GET /api/ready
+│   └── tests/
+│       ├── api.rs            # HTTP-seam endpoint tests
+│       ├── background.rs
+│       └── logging.rs
+├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
+│   ├── src/
+│   │   ├── main.tsx          # Bootstrap and initial status fetch
+│   │   ├── App.tsx           # Vietnamese status shell
+│   │   ├── api/status.ts     # Health and readiness client
+│   │   ├── App.css
+│   │   └── index.css
+│   ├── public/favicon.svg
+│   ├── index.html
+│   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
+│   ├── package.json
+│   └── tsconfig*.json
+├── compose.yaml              # PostgreSQL 19 development service
+├── docs/agents/              # Issue-tracker, triage, and domain workflow docs
+├── .github/workflows/        # Backend, frontend, and commitlint CI
+├── AGENTS.md
+├── architecture.md
+├── README.md
+├── package.json              # Root commit tooling
+├── bun.lock
+├── lefthook.yml
+└── commitlint.config.ts
+```
+
+## High-Level System Diagram
+
+```mermaid
+flowchart LR
+    Browser["Browser<br/>React + TypeScript SPA"]
+    Vite["Vite dev server<br/>:5173 frontend + /api proxy"]
+    Backend["Axum backend<br/>notes-backend :3000"]
+    Health["GET /api/health<br/>liveness, no database"]
+    Ready["GET /api/ready<br/>SELECT 1"]
+    Postgres[("PostgreSQL 19<br/>compose service")]
+
+    Browser -->|"same-origin HTTP"| Vite
+    Vite -->|"/api/* -> 127.0.0.1:3000"| Backend
+    Backend --> Health
+    Backend --> Ready
+    Ready -->|"runtime database check"| Postgres
+    Health -.->|"does not touch"| Postgres
+```
+
+In development the browser only calls the Vite origin, and Vite proxies `/api` to the backend. In production the frontend and API share one origin behind a reverse proxy. Unknown API routes return the shared `not_found` JSON error envelope.
+
 ## Domain language
 
 **Note**: A text entry with a title and body, owned by exactly one user.
