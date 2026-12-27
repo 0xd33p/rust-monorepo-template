@@ -8,7 +8,7 @@ type AuthMode = 'register' | 'login'
 
 interface AuthScreenProps {
   notice?: string
-  onAuthenticated: (user: User) => void
+  onAuthenticated: (user: User) => Promise<void>
 }
 
 interface FormErrors {
@@ -60,7 +60,7 @@ export default function AuthScreen({
       const user = isRegister
         ? await register({ email, password })
         : await login({ email, password })
-      onAuthenticated(user)
+      await onAuthenticated(user)
     } catch (error) {
       const mapped = authErrorMessage(error)
       if (mapped.field === 'email') {

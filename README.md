@@ -55,9 +55,23 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 - `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`.
 - `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
 - `POST /api/auth/logout` requires a session, revokes only the current server-side session, clears the cookie, and returns `204`.
+- `GET /api/notes` requires a session and returns the signed-in User's Notes newest first, or `200 []`.
+- `POST /api/notes` accepts `{"title","body"}` and returns `201` with the created Note (`id`, `title`, `body`, `created_at`). The title is trimmed and must be 1-120 characters; the body may be empty and is at most 10,000 characters; invalid input returns `422` with `validation_error` and `field`.
+- `DELETE /api/notes/{id}` requires a session and returns `204` for the owner. A missing Note or one owned by another User returns `404` with `not_found`; an invalid UUID returns `400` with `bad_request`.
 - `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
 - Unknown API routes return `404` with code `not_found`.
+
+The Notes feature is a disposable sample proving the full path from React through Axum and SQLx to PostgreSQL.
+
+### Removing the Notes sample
+
+Health and auth keep working after removing Notes:
+
+1. Delete `backend/src/features/notes/` and `backend/tests/notes/`, remove `pub mod notes;` from `backend/src/features/mod.rs`, and remove `.merge(notes::routes())` from `backend/src/app.rs`.
+2. Delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database volume with `docker compose down -v` so migration history matches the remaining files.
+3. Start PostgreSQL again, run the remaining migrations (`cd backend && cargo sqlx migrate run`), and regenerate the query cache with `DATABASE_URL=... cargo sqlx prepare`; remove any stale `.sqlx` query files for the deleted Notes queries.
+4. Delete `frontend/src/notes/` and `frontend/src/api/notes.ts`, then remove the Notes bootstrap, screen and Notes error messages still referenced from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, `frontend/src/auth/SignedInShell.tsx` and `frontend/src/api/messages.ts`.
 
 Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`; failures return `403` with `csrf_failed`. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
 
@@ -103,7 +117,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
 
-Feature queries for Users are compile-time checked by SQLx and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, refresh it with `DATABASE_URL=... cargo sqlx prepare`; a clean build with `SQLX_OFFLINE=true` works without a live database.
+Feature queries for Users and Notes are compile-time checked by SQLx and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, refresh it with `DATABASE_URL=... cargo sqlx prepare`; a clean build with `SQLX_OFFLINE=true` works without a live database.
 
 Frontend checks:
 
