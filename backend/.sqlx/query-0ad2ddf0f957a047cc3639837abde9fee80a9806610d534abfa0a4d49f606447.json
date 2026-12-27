@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        delete from login_throttle\n        where user_id = $1 and locked_until is not null and locked_until <= now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0ad2ddf0f957a047cc3639837abde9fee80a9806610d534abfa0a4d49f606447"
+}

@@ -1,8 +1,8 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 
-use crate::config::Config;
+use crate::{config::Config, config::ThrottleConfig, features::auth::throttle::AuthIpLimiter};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -11,6 +11,8 @@ pub struct AppState {
     pub cookie_secure: bool,
     pub session_idle_timeout: Duration,
     pub session_absolute_timeout: Duration,
+    pub throttle: ThrottleConfig,
+    pub auth_ip_limiter: Arc<AuthIpLimiter>,
 }
 
 impl AppState {
@@ -21,6 +23,8 @@ impl AppState {
             cookie_secure: config.cookie_secure,
             session_idle_timeout: config.session_idle_timeout,
             session_absolute_timeout: config.session_absolute_timeout,
+            throttle: config.throttle.clone(),
+            auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
         }
     }
 }

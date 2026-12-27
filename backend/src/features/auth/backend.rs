@@ -3,19 +3,21 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{
-    password,
+    password, throttle,
     user::{self, User},
     validation,
 };
+use crate::config::ThrottleConfig;
 
 #[derive(Clone)]
 pub struct AuthBackend {
     pool: PgPool,
+    throttle: ThrottleConfig,
 }
 
 impl AuthBackend {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool, throttle: ThrottleConfig) -> Self {
+        Self { pool, throttle }
     }
 }
 
@@ -30,6 +32,8 @@ pub enum BackendError {
     Database(#[from] sqlx::Error),
     #[error("password verification task failed: {0}")]
     Task(String),
+    #[error("too many sign-in attempts")]
+    RateLimited,
 }
 
 impl AuthnBackend for AuthBackend {
@@ -52,10 +56,22 @@ impl AuthnBackend for AuthBackend {
             return Ok(None);
         };
 
+        if throttle::is_locked(&self.pool, user.id).await? {
+            return Err(BackendError::RateLimited);
+        }
+
         let password_hash = user.password_hash.clone();
         if verify_off_thread(password, &password_hash).await? {
+            throttle::clear_failures(&self.pool, user.id).await?;
             Ok(Some(user))
         } else {
+            throttle::record_failure(
+                &self.pool,
+                user.id,
+                self.throttle.login_max_failures,
+                self.throttle.login_lockout,
+            )
+            .await?;
             Ok(None)
         }
     }

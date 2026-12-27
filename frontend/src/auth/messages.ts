@@ -26,6 +26,11 @@ export function authErrorMessage(error: unknown): UiError {
       return { field: 'email', message: 'Email này đã được sử dụng.' }
     case 'invalid_credentials':
       return { message: 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.' }
+    case 'rate_limited':
+      return {
+        message:
+          'Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.',
+      }
     case 'validation_error':
       if (field === 'email') {
         return {

@@ -2,6 +2,7 @@ use axum::{
     Json, Router,
     extract::State,
     http::StatusCode,
+    middleware,
     routing::{get, post},
 };
 use axum_login::AuthSession;
@@ -13,12 +14,13 @@ use crate::{error::AppError, extract::ApiJson, state::AppState};
 mod backend;
 pub mod password;
 pub mod session;
+pub mod throttle;
 mod user;
 mod validation;
 
 pub use backend::AuthBackend;
 
-use backend::Credentials;
+use backend::{BackendError, Credentials};
 use user::{UserResponse, insert};
 
 #[derive(Deserialize)]
@@ -33,12 +35,13 @@ struct LoginRequest {
     password: String,
 }
 
-pub fn routes() -> Router<AppState> {
+pub fn routes(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
+        .layer(middleware::from_fn_with_state(state, throttle::limit_by_ip))
 }
 
 async fn register(
@@ -97,6 +100,9 @@ async fn login(
     let user = match auth_session.authenticate(credentials).await {
         Ok(Some(user)) => user,
         Ok(None) => return Err(AppError::invalid_credentials()),
+        Err(axum_login::Error::Backend(BackendError::RateLimited)) => {
+            return Err(AppError::rate_limited());
+        }
         Err(error) => {
             tracing::error!(error = %error, "sign-in failed");
             return Err(AppError::internal());

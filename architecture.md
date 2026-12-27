@@ -26,7 +26,7 @@
 │   │   ├── background.rs     # Background task lifecycle and session cleanup
 │   │   └── features/
 │   │       ├── mod.rs
-│   │       ├── auth/         # Registration, sign-in, password policy, session lifetime, me, logout
+│   │       ├── auth/         # Registration, sign-in, password policy, sessions, throttling, me, logout
 │   │       └── health/       # GET /api/health and GET /api/ready
 │   └── tests/
 │       ├── common/           # Shared HTTP-seam test harness
@@ -38,6 +38,7 @@
 │       ├── session.rs        # Me, logout, session revocation
 │       ├── session_lifetime.rs # Idle/absolute expiry and cleanup task
 │       ├── security.rs       # CSRF acceptance/rejection
+│       ├── throttle.rs       # Per-IP auth throttling, per-User lockout and recovery
 │       ├── logging.rs        # Sensitive input is omitted from logs
 │       └── background.rs
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
@@ -102,14 +103,15 @@ _Avoid_: account, member.
 - Monorepo: `backend/` is one Rust package organized as `src/features/<feature>/`; `frontend/` is a React + Vite SPA.
 - Axum serves JSON under `/api`; PostgreSQL 19 stores domain data and sessions. The browser calls `/api` same-origin; Vite proxies it to the backend in development.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
-- Registration writes a User; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers. The login-throttling state is not implemented yet.
+- Registration writes a User; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
+- Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
 - `health` and `auth` are the current features; the Notes feature is a later slice.
 
 ## Decisions
 
-- **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Sessions expire after 7 days idle and 30 days absolute, both configurable. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope. Throttling is a later slice.
+- **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Sessions expire after 7 days idle and 30 days absolute, both configurable. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
-- **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and will be rate-limited per IP and per User.
+- **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
 - **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

@@ -43,12 +43,14 @@ pub fn router(state: AppState) -> Router {
         .with_expiry(Expiry::OnInactivity(to_time_duration(
             state.session_idle_timeout,
         )));
-    let auth_layer =
-        AuthManagerLayerBuilder::new(auth::AuthBackend::new(state.pool.clone()), session_layer)
-            .build();
+    let auth_layer = AuthManagerLayerBuilder::new(
+        auth::AuthBackend::new(state.pool.clone(), state.throttle.clone()),
+        session_layer,
+    )
+    .build();
 
     let session_api = Router::new()
-        .merge(auth::routes())
+        .merge(auth::routes(state.clone()))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::session::enforce_lifetime,

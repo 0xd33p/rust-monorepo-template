@@ -5,6 +5,29 @@ use url::Url;
 
 pub const DEFAULT_SESSION_IDLE_TIMEOUT_SECS: u64 = 7 * 24 * 60 * 60;
 pub const DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS: u64 = 30 * 24 * 60 * 60;
+pub const DEFAULT_AUTH_IP_MAX_REQUESTS: u32 = 10;
+pub const DEFAULT_AUTH_IP_WINDOW_SECS: u64 = 60;
+pub const DEFAULT_LOGIN_MAX_FAILURES: u32 = 5;
+pub const DEFAULT_LOGIN_LOCKOUT_SECS: u64 = 15 * 60;
+
+#[derive(Clone, Debug)]
+pub struct ThrottleConfig {
+    pub auth_ip_max_requests: u32,
+    pub auth_ip_window: Duration,
+    pub login_max_failures: u32,
+    pub login_lockout: Duration,
+}
+
+impl Default for ThrottleConfig {
+    fn default() -> Self {
+        Self {
+            auth_ip_max_requests: DEFAULT_AUTH_IP_MAX_REQUESTS,
+            auth_ip_window: Duration::from_secs(DEFAULT_AUTH_IP_WINDOW_SECS),
+            login_max_failures: DEFAULT_LOGIN_MAX_FAILURES,
+            login_lockout: Duration::from_secs(DEFAULT_LOGIN_LOCKOUT_SECS),
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -15,6 +38,7 @@ pub struct Config {
     pub log_filter: String,
     pub session_idle_timeout: Duration,
     pub session_absolute_timeout: Duration,
+    pub throttle: ThrottleConfig,
 }
 
 #[derive(Debug, Error)]
@@ -70,6 +94,19 @@ impl Config {
             DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS,
         )?;
 
+        let throttle = ThrottleConfig {
+            auth_ip_max_requests: parse_positive_u32(
+                "AUTH_IP_MAX_REQUESTS",
+                DEFAULT_AUTH_IP_MAX_REQUESTS,
+            )?,
+            auth_ip_window: parse_timeout("AUTH_IP_WINDOW_SECS", DEFAULT_AUTH_IP_WINDOW_SECS)?,
+            login_max_failures: parse_positive_u32(
+                "LOGIN_MAX_FAILURES",
+                DEFAULT_LOGIN_MAX_FAILURES,
+            )?,
+            login_lockout: parse_timeout("LOGIN_LOCKOUT_SECS", DEFAULT_LOGIN_LOCKOUT_SECS)?,
+        };
+
         Ok(Self {
             bind_addr,
             database_url,
@@ -78,8 +115,21 @@ impl Config {
             log_filter,
             session_idle_timeout,
             session_absolute_timeout,
+            throttle,
         })
     }
+}
+
+fn parse_positive_u32(name: &'static str, default: u32) -> Result<u32, ConfigError> {
+    let raw = env::var(name).unwrap_or_else(|_| default.to_string());
+    let value: u32 = raw.parse().map_err(|_| ConfigError::Invalid {
+        name,
+        value: raw.clone(),
+    })?;
+    if value == 0 {
+        return Err(ConfigError::Invalid { name, value: raw });
+    }
+    Ok(value)
 }
 
 fn parse_timeout(name: &'static str, default_secs: u64) -> Result<Duration, ConfigError> {
