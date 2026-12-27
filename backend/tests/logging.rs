@@ -53,11 +53,7 @@ impl LogBuffer {
 }
 
 fn state(pool: PgPool) -> AppState {
-    AppState {
-        pool,
-        app_origin: common::APP_ORIGIN.to_owned(),
-        cookie_secure: false,
-    }
+    common::state(pool)
 }
 
 #[tokio::test]
@@ -128,6 +124,39 @@ async fn registration_logs_omit_password_and_session_cookie(pool: PgPool) {
         logs.contains("path=/api/auth/register"),
         "logs were: {logs}"
     );
+    assert!(!logs.contains(password), "logs were: {logs}");
+    assert!(!logs.contains(session_id), "logs were: {logs}");
+    assert!(!logs.contains("cookie"), "logs were: {logs}");
+}
+
+#[sqlx::test]
+async fn sign_in_logs_omit_password_and_session_cookie(pool: PgPool) {
+    let app = common::setup(pool).await;
+    let email = "login-logs@example.com";
+    let password = "UniquePass 123!";
+    let registered = common::send(&app, common::register_request(email, password)).await;
+    assert_eq!(registered.status.as_u16(), 201);
+    let registered_cookie = registered.session_cookie_pair();
+    let _logout = common::send(&app, common::logout_request(Some(&registered_cookie))).await;
+
+    let buffer = LogBuffer::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(buffer.clone())
+        .with_ansi(false)
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let response = common::send(&app, common::login_request(email, password)).await;
+
+    assert_eq!(response.status.as_u16(), 200);
+    let cookie_pair = response.session_cookie_pair();
+    let session_id = cookie_pair
+        .strip_prefix("session=")
+        .expect("session cookie value");
+    assert!(!response.text().contains(password));
+
+    let logs = buffer.contents();
+    assert!(logs.contains("path=/api/auth/login"), "logs were: {logs}");
     assert!(!logs.contains(password), "logs were: {logs}");
     assert!(!logs.contains(session_id), "logs were: {logs}");
     assert!(!logs.contains("cookie"), "logs were: {logs}");

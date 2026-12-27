@@ -52,13 +52,16 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 ## API
 
 - `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), and starts a server-side session. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`.
+- `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`.
 - `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
 - `POST /api/auth/logout` requires a session, revokes only the current server-side session, clears the cookie, and returns `204`.
 - `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
 - Unknown API routes return `404` with code `not_found`.
 
-Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`; failures return `403` with `csrf_failed`. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development. Registration, current-User lookup, and sign-out are implemented; sign-in, session expiry, and throttling are not yet implemented.
+Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`; failures return `403` with `csrf_failed`. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development. Registration, sign-in, current-User lookup, and sign-out are implemented; throttling is not yet implemented.
+
+Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token.
 
 API errors use one JSON envelope:
 
@@ -79,6 +82,8 @@ The backend reads `backend/.env` in development. The committed template contains
 | `APP_ORIGIN`    | Public frontend origin used for request checks      | `http://localhost:5173` |
 | `COOKIE_SECURE` | Secure cookie mode; `.env.example` sets `false` for local HTTP development | `true` |
 | `LOG_FILTER`    | `tracing` filter for structured request logs        | `info`                  |
+| `SESSION_IDLE_TIMEOUT_SECS` | Session expiry after inactivity            | `604800` (7 days)       |
+| `SESSION_ABSOLUTE_TIMEOUT_SECS` | Maximum session lifetime                | `2592000` (30 days)     |
 | `SQLX_OFFLINE`  | Enables offline SQLx builds when query metadata exists | `true`                  |
 
 ## Checks

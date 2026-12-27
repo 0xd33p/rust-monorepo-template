@@ -9,6 +9,8 @@ export interface RegisterInput {
   password: string
 }
 
+export type LoginInput = RegisterInput
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -109,8 +111,11 @@ export async function fetchCurrentUser(): Promise<User | null> {
   return parseUser(await response.json(), response.status)
 }
 
-export async function register(input: RegisterInput): Promise<User> {
-  const response = await apiFetch('/api/auth/register', {
+async function submitCredentials(
+  path: string,
+  input: RegisterInput,
+): Promise<User> {
+  const response = await apiFetch(path, {
     method: 'POST',
     csrf: true,
     body: JSON.stringify({
@@ -126,13 +131,25 @@ export async function register(input: RegisterInput): Promise<User> {
   return parseUser(await response.json(), response.status)
 }
 
+export function register(input: RegisterInput): Promise<User> {
+  return submitCredentials('/api/auth/register', input)
+}
+
+export function login(input: LoginInput): Promise<User> {
+  return submitCredentials('/api/auth/login', input)
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'unauthorized'
+}
+
 export async function logout(): Promise<void> {
   const response = await apiFetch('/api/auth/logout', {
     method: 'POST',
     csrf: true,
   })
 
-  if (response.status === 204 || response.status === 401) {
+  if (response.status === 204) {
     return
   }
   if (!response.ok) {

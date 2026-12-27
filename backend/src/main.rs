@@ -1,10 +1,10 @@
-use std::time::Duration;
-
 use notes_backend::{
-    app, background::BackgroundTasks, config::Config, db, shutdown, state::AppState,
+    app,
+    background::{BackgroundTasks, SESSION_CLEANUP_INTERVAL, spawn_session_cleanup},
+    config::Config,
+    db, shutdown,
+    state::AppState,
 };
-use tower_sessions::session_store::ExpiredDeletion;
-use tower_sessions_sqlx_store::PostgresStore;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -26,15 +26,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     let mut background_tasks = BackgroundTasks::new();
-    let session_store = PostgresStore::new(pool.clone());
-    background_tasks.spawn(async move {
-        if let Err(error) = session_store
-            .continuously_delete_expired(Duration::from_secs(3600))
-            .await
-        {
-            tracing::error!(error = %error, "session cleanup task stopped");
-        }
-    });
+    spawn_session_cleanup(
+        &mut background_tasks,
+        pool.clone(),
+        SESSION_CLEANUP_INTERVAL,
+    );
 
     let app = app::router(AppState::from_config(pool, &config));
 

@@ -1,6 +1,11 @@
-use std::future::Future;
+use std::{future::Future, time::Duration};
 
+use sqlx::PgPool;
 use tokio::task::JoinSet;
+use tower_sessions::session_store::ExpiredDeletion;
+use tower_sessions_sqlx_store::PostgresStore;
+
+pub const SESSION_CLEANUP_INTERVAL: Duration = Duration::from_secs(3600);
 
 #[derive(Default)]
 pub struct BackgroundTasks {
@@ -23,4 +28,13 @@ impl BackgroundTasks {
         self.tasks.abort_all();
         while self.tasks.join_next().await.is_some() {}
     }
+}
+
+pub fn spawn_session_cleanup(tasks: &mut BackgroundTasks, pool: PgPool, interval: Duration) {
+    let session_store = PostgresStore::new(pool);
+    tasks.spawn(async move {
+        if let Err(error) = session_store.continuously_delete_expired(interval).await {
+            tracing::error!(error = %error, "session cleanup task stopped");
+        }
+    });
 }

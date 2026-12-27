@@ -2,6 +2,9 @@ import { ApiError } from '../api/auth'
 
 export type ErrorField = 'email' | 'password'
 
+export const SESSION_EXPIRED_MESSAGE =
+  'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+
 export interface UiError {
   message: string
   field?: ErrorField
@@ -21,6 +24,8 @@ export function authErrorMessage(error: unknown): UiError {
   switch (code) {
     case 'email_taken':
       return { field: 'email', message: 'Email này đã được sử dụng.' }
+    case 'invalid_credentials':
+      return { message: 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.' }
     case 'validation_error':
       if (field === 'email') {
         return {
@@ -44,7 +49,7 @@ export function authErrorMessage(error: unknown): UiError {
           'Yêu cầu không thể xác minh. Vui lòng tải lại trang và thử lại.',
       }
     case 'unauthorized':
-      return { message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }
+      return { message: SESSION_EXPIRED_MESSAGE }
     case 'internal_error':
       return { message: 'Máy chủ gặp sự cố. Vui lòng thử lại.' }
     case 'service_unavailable':
