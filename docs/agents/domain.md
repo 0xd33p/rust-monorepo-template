@@ -1,51 +1,42 @@
 # Domain Docs
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+How the engineering skills consume and update this repo's domain documentation.
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root, or
-- **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- **`architecture.md`** at the repo root: the current system shape, durable decisions, and the domain language (canonical terms and the words to avoid).
+- **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
+Do not create a separate `GLOSSARY.md`. Resolved domain terms belong in the `Domain language` section of `architecture.md`. If `docs/adr/` does not exist, proceed silently; create it only when an ADR is actually needed.
 
 ## File structure
 
-Single-context repo (most repos):
+Single-context repo:
 
 ```
 /
-├── GLOSSARY.md
-├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
-└── src/
+├── architecture.md
+├── docs/adr/                 ← only when a decision qualifies for an ADR
+├── backend/
+└── frontend/
 ```
 
-Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
+## `architecture.md` stays lean
 
-```
-/
-├── GLOSSARY-MAP.md
-├── docs/adr/                          ← system-wide decisions
-└── src/
-    ├── ordering/
-    │   ├── GLOSSARY.md
-    │   └── docs/adr/                  ← context-specific decisions
-    └── billing/
-        ├── GLOSSARY.md
-        └── docs/adr/                  ← context-specific decisions
-```
+Apply the note at the top of the file. Record only what is important, durable, and non-obvious enough to change how someone understands or changes the system. Update, merge, or delete entries as facts change; never grow it into a changelog, scratch pad, or specification. Feature behaviour belongs in issues and specs. If a fact does not change how someone understands or changes the system, leave it out.
 
-## Use the glossary's vocabulary
+- **Domain language**: when a term is resolved, add it here immediately. One or two sentences; define what the term is; list synonyms to avoid; no implementation details.
+- **System shape**: the few structural facts that are hard to infer from a quick look at the code.
+- **Decisions**: durable decisions that are not worth a separate ADR. An ADR is warranted only when a decision is hard to reverse, surprising without context, and the result of a real trade-off.
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
+## Use the domain language
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+When output names a domain concept (an issue title, a spec, a test name, an API field), use the term defined in `architecture.md`. Do not drift to synonyms the glossary explicitly avoids.
+
+If a needed concept is not in the domain language yet, either it is invented language the project does not use (reconsider) or there is a real gap to resolve with the user.
 
 ## Flag ADR conflicts
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+If output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
