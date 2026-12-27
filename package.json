@@ -3,9 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "scripts": {
+    "acceptance": "bun run acceptance/run.ts"
+  },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/types": "^21.3.0",
-    "lefthook": "^2.3.3"
+    "lefthook": "^2.3.3",
+    "playwright": "^1.66.1"
   }
 }

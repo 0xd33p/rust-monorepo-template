@@ -1,0 +1,183 @@
+import type { Page, Response } from 'playwright'
+import {
+  assertCount,
+  assertEqual,
+  assertText,
+  waitDetached,
+  waitVisible,
+} from './assertions'
+import { baseUrl, messages } from './config'
+
+export async function openApp(page: Page): Promise<void> {
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
+  await waitVisible(
+    page.getByRole('heading', { name: messages.registerHeading, exact: true }),
+    'register heading',
+  )
+}
+
+export async function fillRegisterForm(
+  page: Page,
+  email: string,
+  password: string,
+  confirmPassword = password,
+): Promise<void> {
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
+  await page.getByLabel('Xác nhận mật khẩu', { exact: true }).fill(confirmPassword)
+}
+
+export async function submitRegister(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Đăng ký', exact: true }).click()
+}
+
+export async function registerAndWait(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<void> {
+  await fillRegisterForm(page, email, password)
+  await submitRegister(page)
+  await waitForSignedIn(page, email)
+}
+
+export async function waitForSignedIn(page: Page, email: string): Promise<void> {
+  await waitVisible(
+    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
+    'notes heading',
+  )
+  await assertText(page.getByText(email, { exact: true }), email, 'signed-in email')
+}
+
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+  await waitVisible(
+    page.getByRole('heading', { name: messages.registerHeading, exact: true }),
+    'register heading after sign-out',
+  )
+  await waitDetached(
+    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
+    'notes heading after sign-out',
+  )
+}
+
+export async function switchToLogin(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await waitVisible(
+    page.getByRole('heading', { name: messages.loginHeading, exact: true }),
+    'login heading',
+  )
+}
+
+export async function fillLoginForm(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<void> {
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
+}
+
+export async function submitLogin(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+}
+
+export async function waitForAlert(page: Page, message: string, label: string) {
+  await assertText(
+    page.getByRole('alert').filter({ hasText: message }),
+    message,
+    label,
+  )
+}
+
+export function noteItem(page: Page, title: string) {
+  return page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+}
+
+export async function fillNoteForm(
+  page: Page,
+  title: string,
+  body: string,
+): Promise<void> {
+  await page.getByLabel('Tiêu đề', { exact: true }).fill(title)
+  await page.getByLabel('Nội dung', { exact: true }).fill(body)
+}
+
+export async function submitCreateNote(page: Page): Promise<Response> {
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/notes',
+  )
+  await page.getByRole('button', { name: 'Tạo ghi chú', exact: true }).click()
+  return responsePromise
+}
+
+export async function createNoteAndWait(
+  page: Page,
+  title: string,
+  body: string,
+): Promise<{ id: string }> {
+  await fillNoteForm(page, title, body)
+  const response = await submitCreateNote(page)
+  assertEqual(response.status(), 201, 'create note status')
+  const payload = (await response.json()) as { id?: unknown }
+  if (typeof payload.id !== 'string') {
+    throw new Error('create note response did not contain an id')
+  }
+  await waitVisible(
+    page.getByRole('heading', { name: title, exact: true }),
+    `note "${title}"`,
+  )
+  await waitVisible(page.getByText(body, { exact: true }), `note body "${title}"`)
+  return { id: payload.id }
+}
+
+export async function startDelete(page: Page, title: string): Promise<void> {
+  const item = noteItem(page, title)
+  await item.getByRole('button', { name: 'Xóa', exact: true }).click()
+  await waitVisible(
+    item.getByText('Xóa ghi chú này?', { exact: true }),
+    'delete confirmation',
+  )
+}
+
+export async function cancelDelete(page: Page, title: string): Promise<void> {
+  const item = noteItem(page, title)
+  await item.getByRole('button', { name: 'Hủy', exact: true }).click()
+  await item
+    .getByText('Xóa ghi chú này?', { exact: true })
+    .waitFor({ state: 'hidden' })
+  await waitVisible(
+    item.getByRole('button', { name: 'Xóa', exact: true }),
+    'delete button after cancel',
+  )
+}
+
+export async function confirmDelete(
+  page: Page,
+  title: string,
+): Promise<Response> {
+  const item = noteItem(page, title)
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      new URL(response.url()).pathname.startsWith('/api/notes/'),
+  )
+  await item.getByRole('button', { name: 'Xác nhận xóa', exact: true }).click()
+  return responsePromise
+}
+
+export async function assertEmptyNotes(page: Page): Promise<void> {
+  await waitVisible(
+    page.getByRole('heading', { name: messages.emptyNotesHeading, exact: true }),
+    'empty notes state',
+  )
+  await assertCount(page.getByRole('listitem'), 0, 'visible note count')
+}
+
+export async function assertNoteCount(page: Page, count: number): Promise<void> {
+  await assertCount(page.getByRole('listitem'), count, 'visible note count')
+}

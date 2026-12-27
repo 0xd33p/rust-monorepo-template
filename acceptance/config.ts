@@ -1,0 +1,41 @@
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const repoRoot = fileURLToPath(new URL('..', import.meta.url)).replace(
+  /\/$/,
+  '',
+)
+export const artifactsDir = join(repoRoot, 'acceptance', 'artifacts')
+export const logsDir = join(artifactsDir, 'logs')
+export const screenshotsDir = join(artifactsDir, 'screenshots')
+export const tracesDir = join(artifactsDir, 'traces')
+export const videosDir = join(artifactsDir, 'videos')
+
+export const baseUrl = 'http://127.0.0.1:5173'
+export const backendUrl = 'http://127.0.0.1:3000'
+export const databaseUrl = 'postgres://starter:starter@127.0.0.1:5432/starter'
+export const acceptancePassword = 'acceptance password 2026'
+
+export const viewports = [
+  { label: '390', width: 390, height: 844 },
+  { label: '1440', width: 1440, height: 900 },
+] as const
+
+export const messages = {
+  registerHeading: 'Đăng ký',
+  loginHeading: 'Đăng nhập',
+  notesHeading: 'Tạo ghi chú',
+  emptyNotesHeading: 'Chưa có ghi chú nào',
+  invalidEmail:
+    'Vui lòng nhập một địa chỉ email hợp lệ.',
+  invalidPassword:
+    'Mật khẩu cần từ 15 đến 128 ký tự và không nằm trong danh sách mật khẩu phổ biến.',
+  invalidCredentials:
+    'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
+  invalidTitle:
+    'Tiêu đề cần từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
+} as const
+
+export function relativeArtifact(path: string): string {
+  return path.slice(repoRoot.length + 1)
+}
