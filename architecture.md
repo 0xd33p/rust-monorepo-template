@@ -27,7 +27,8 @@
 │   │   └── features/
 │   │       ├── mod.rs
 │   │       ├── auth/         # Registration, sign-in, password policy, sessions, throttling, me, logout
-│   │       └── health/       # GET /api/health and GET /api/ready
+│   │       ├── health/       # GET /api/health and GET /api/ready
+│   │       └── notes/        # Owner-scoped Note create, list and delete
 │   └── tests/
 │       ├── common/           # Shared HTTP-seam test harness
 │       ├── api.rs            # Health, readiness, unknown route
@@ -38,15 +39,19 @@
 │       ├── session.rs        # Me, logout, session revocation
 │       ├── session_lifetime.rs # Idle/absolute expiry and cleanup task
 │       ├── security.rs       # CSRF acceptance/rejection
+│       ├── notes/            # Note create, validation, listing, deletion, CSRF and schema
 │       ├── throttle.rs       # Per-IP auth throttling, per-User lockout and recovery
 │       ├── logging.rs        # Sensitive input is omitted from logs
 │       └── background.rs
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
 │   ├── src/
-│   │   ├── main.tsx          # Bootstrap and initial session check before render
-│   │   ├── App.tsx           # Auth screen or signed-in shell
-│   │   ├── api/auth.ts       # Same-origin auth client with X-CSRF header
+│   │   ├── main.tsx          # Bootstrap session and initial Notes check before render
+│   │   ├── App.tsx           # Auth screen, signed-in shell or session error
+│   │   ├── api/client.ts     # Same-origin fetch, error envelope parsing, ApiError
+│   │   ├── api/auth.ts       # Auth client with X-CSRF header
+│   │   ├── api/notes.ts      # Notes client
 │   │   ├── auth/             # AuthScreen, SessionErrorScreen, SignedInShell, error map, styles
+│   │   ├── notes/            # NotesScreen, composer, list, delete confirmation, error map, styles
 │   │   ├── App.css
 │   │   └── index.css
 │   ├── public/favicon.svg
@@ -73,17 +78,20 @@ flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
     Vite["Vite dev server<br/>:5173 frontend + /api proxy"]
     Backend["Axum backend<br/>notes-backend :3000"]
-    Auth["Auth API<br/>register / login / me / logout<br/>CSRF middleware"]
+    Auth["Auth API<br/>register / login / me / logout"]
+    Notes["Notes API<br/>create / list / delete<br/>owner-scoped"]
     Health["GET /api/health<br/>liveness, no database"]
     Ready["GET /api/ready<br/>SELECT 1"]
-    Postgres[("PostgreSQL 19<br/>users, tower_sessions.session")]
+    Postgres[("PostgreSQL 19<br/>users, notes, tower_sessions.session")]
 
     Browser -->|"same-origin HTTP, HttpOnly cookie"| Vite
     Vite -->|"/api/* -> 127.0.0.1:3000"| Backend
     Backend --> Auth
+    Backend --> Notes
     Backend --> Health
     Backend --> Ready
     Auth -->|"SQLx queries + server-side sessions"| Postgres
+    Notes -->|"SQLx owner-scoped queries"| Postgres
     Ready -->|"runtime database check"| Postgres
     Health -.->|"does not touch"| Postgres
 ```
@@ -105,7 +113,7 @@ _Avoid_: account, member.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
 - Registration writes a User; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
 - Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
-- `health` and `auth` are the current features; the Notes feature is a later slice.
+- `health`, `auth`, and `notes` are the features. Notes are owner-scoped in SQL, and a missing or foreign Note is reported as `404`.
 
 ## Decisions
 

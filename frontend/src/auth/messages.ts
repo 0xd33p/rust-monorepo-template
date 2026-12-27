@@ -1,4 +1,4 @@
-import { ApiError } from '../api/auth'
+import { ApiError } from '../api/client'
 
 export type ErrorField = 'email' | 'password'
 

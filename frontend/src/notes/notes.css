@@ -1,0 +1,257 @@
+.notes-main {
+  flex: 1;
+  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 56px) 64px;
+}
+
+.notes-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 32px);
+  align-items: start;
+  width: min(100%, 1180px);
+  margin: 0 auto;
+}
+
+.composer-panel,
+.notes-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #dce4dd;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 14px 40px rgba(23, 33, 27, 0.06);
+}
+
+.composer-panel {
+  position: sticky;
+  top: 24px;
+}
+
+.panel-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel-heading h1 {
+  font-size: clamp(1.7rem, 4vw, 2.2rem);
+}
+
+.panel-heading h2 {
+  margin: 0;
+  color: #101812;
+  font-size: clamp(1.3rem, 3vw, 1.65rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.notes-heading {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.note-count {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: #1c6b45;
+  background: #eaf4ee;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.note-form .field input,
+.note-form .field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd6cd;
+  border-radius: 12px;
+  color: #17211b;
+  background: #ffffff;
+  font-size: 1rem;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.note-form .field textarea {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.note-form .field input:hover,
+.note-form .field textarea:hover {
+  border-color: #9fb3a5;
+}
+
+.note-form .field input:focus,
+.note-form .field textarea:focus {
+  outline: none;
+  border-color: #1c6b45;
+  box-shadow: 0 0 0 3px rgba(28, 107, 69, 0.16);
+}
+
+.note-form .field input[aria-invalid='true'],
+.note-form .field textarea[aria-invalid='true'] {
+  border-color: #b42318;
+}
+
+.field-hint {
+  color: #66766c;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px dashed #cbd6cd;
+  border-radius: 18px;
+  background: #f8faf8;
+}
+
+.empty-state h3 {
+  margin: 0;
+  color: #17211b;
+  font-size: 1.12rem;
+}
+
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(16px, 2.5vw, 22px);
+  border: 1px solid #dce4dd;
+  border-radius: 16px;
+  background: #fbfcfb;
+}
+
+.note-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.note-item h3 {
+  margin: 0;
+  color: #101812;
+  font-size: 1.08rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.note-item time {
+  color: #66766c;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.note-body {
+  margin: 0;
+  color: #35463b;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.confirm-label {
+  color: #7a2a1a;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.compact-button {
+  padding: 8px 13px;
+  font-size: 0.88rem;
+}
+
+.danger-button {
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 12px;
+  color: #ffffff;
+  background: #b42318;
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: #912018;
+}
+
+.danger-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.danger-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.danger-button:focus-visible {
+  outline: 3px solid #f2b8b2;
+  outline-offset: 2px;
+}
+
+.shell-error {
+  margin: 12px clamp(16px, 5vw, 56px) 0;
+}
+
+@media (max-width: 780px) {
+  .notes-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .composer-panel {
+    position: static;
+  }
+
+  .notes-main {
+    padding: 16px 16px 48px;
+  }
+
+  .composer-panel,
+  .notes-panel {
+    padding: 20px;
+    border-radius: 18px;
+  }
+}

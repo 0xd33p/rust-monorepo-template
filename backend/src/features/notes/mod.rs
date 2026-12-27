@@ -1,0 +1,74 @@
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::{delete, get},
+};
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::{error::AppError, extract::ApiJson, features::auth::SignedInUser, state::AppState};
+
+mod note;
+mod validation;
+
+use note::{NoteResponse, delete_for_owner, insert, list_for_owner};
+
+#[derive(Deserialize)]
+struct CreateNoteRequest {
+    title: String,
+    body: String,
+}
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/notes", get(list).post(create))
+        .route("/notes/{id}", delete(remove))
+}
+
+async fn create(
+    SignedInUser(user): SignedInUser,
+    State(state): State<AppState>,
+    ApiJson(payload): ApiJson<CreateNoteRequest>,
+) -> Result<(StatusCode, Json<NoteResponse>), AppError> {
+    let valid =
+        validation::validate(payload.title, payload.body).map_err(AppError::validation_error)?;
+    let note = insert(&state.pool, user.id, &valid.title, &valid.body)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to create note");
+            AppError::internal()
+        })?;
+    Ok((StatusCode::CREATED, Json(note.into())))
+}
+
+async fn list(
+    SignedInUser(user): SignedInUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<NoteResponse>>, AppError> {
+    let notes = list_for_owner(&state.pool, user.id)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to list notes");
+            AppError::internal()
+        })?;
+    Ok(Json(notes.into_iter().map(NoteResponse::from).collect()))
+}
+
+async fn remove(
+    SignedInUser(user): SignedInUser,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, AppError> {
+    let id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
+    let deleted = delete_for_owner(&state.pool, id, user.id)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to delete note");
+            AppError::internal()
+        })?;
+    if deleted.is_none() {
+        return Err(AppError::not_found());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}

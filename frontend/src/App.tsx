@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { fetchCurrentUser, type User } from './api/auth'
+import { fetchNotes } from './api/notes'
+import type { User } from './api/auth'
+import { isUnauthorized } from './api/client'
 import AuthScreen from './auth/AuthScreen'
 import { authErrorMessage, SESSION_EXPIRED_MESSAGE } from './auth/messages'
-import type { SessionState } from './auth/session'
+import { loadInitialSession, type SessionState } from './auth/session'
 import SessionErrorScreen from './auth/SessionErrorScreen'
 import SignedInShell from './auth/SignedInShell'
 import './App.css'
@@ -14,8 +16,24 @@ interface AppProps {
 export default function App({ initialSession }: AppProps) {
   const [session, setSession] = useState<SessionState>(initialSession)
 
-  function handleAuthenticated(user: User) {
-    setSession({ status: 'signed_in', user })
+  async function handleAuthenticated(user: User) {
+    try {
+      const notes = await fetchNotes()
+      setSession({ status: 'signed_in', user, notes })
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        setSession({
+          status: 'signed_out',
+          notice: SESSION_EXPIRED_MESSAGE,
+        })
+        return
+      }
+      setSession({
+        status: 'error',
+        message: authErrorMessage(error).message,
+        retrying: false,
+      })
+    }
   }
 
   function handleSignedOut() {
@@ -32,26 +50,17 @@ export default function App({ initialSession }: AppProps) {
     }
 
     setSession({ ...session, retrying: true })
-    try {
-      const user = await fetchCurrentUser()
-      setSession(
-        user === null
-          ? { status: 'signed_out' }
-          : { status: 'signed_in', user },
-      )
-    } catch (error) {
-      setSession({
-        status: 'error',
-        message: authErrorMessage(error).message,
-        retrying: false,
-      })
-    }
+    const next = await loadInitialSession()
+    setSession(
+      next.status === 'error' ? { ...next, retrying: false } : next,
+    )
   }
 
   if (session.status === 'signed_in') {
     return (
       <SignedInShell
         user={session.user}
+        initialNotes={session.notes}
         onSignedOut={handleSignedOut}
         onSessionExpired={handleSessionExpired}
       />
