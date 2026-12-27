@@ -1,0 +1,13 @@
+[package]
+name = "template-core"
+description = "Shared library crate for the workspace template."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
