@@ -48,6 +48,17 @@ bun run dev
 
 To apply Rust formatting, use `cargo fmt --all` without `--check`. Do not bypass `rust-toolchain.toml`.
 
+## GitHub workflow
+
+- Work on a branch and open a pull request to `main`.
+- Run the relevant checks before pushing; PRs must pass `CI` and `Commitlint`.
+- Merge with rebase so every commit keeps a compliant commitlint header. Never squash or create a merge commit with a non-compliant message, and never rewrite baseline `b64f28c`.
+- Reference `Closes #<n>` in the PR body; after merge, comment the result and verify or close the issue as described in `docs/agents/issue-tracker.md`.
+
+## Local cleanup
+
+- When you finish local work, stop anything you started: dev servers, databases, containers, watchers, and background processes. Leave shared or externally managed services alone, and confirm nothing you started is still running.
+
 ## Agent skills
 
 ### Issue tracker
