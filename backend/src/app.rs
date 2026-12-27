@@ -7,14 +7,17 @@ use axum::{
 };
 use axum_login::AuthManagerLayerBuilder;
 use tower_http::trace::{DefaultOnResponse, MakeSpan, TraceLayer};
-use tower_sessions::{SessionManagerLayer, cookie::SameSite};
+use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 use tower_sessions_sqlx_store::PostgresStore;
 use tracing::{Level, Span};
 
 use crate::{
     csrf,
     error::AppError,
-    features::{auth, health},
+    features::{
+        auth::{self, session::to_time_duration},
+        health,
+    },
     state::AppState,
 };
 
@@ -36,13 +39,20 @@ pub fn router(state: AppState) -> Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(state.cookie_secure)
-        .with_path("/");
+        .with_path("/")
+        .with_expiry(Expiry::OnInactivity(to_time_duration(
+            state.session_idle_timeout,
+        )));
     let auth_layer =
         AuthManagerLayerBuilder::new(auth::AuthBackend::new(state.pool.clone()), session_layer)
             .build();
 
     let session_api = Router::new()
         .merge(auth::routes())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::session::enforce_lifetime,
+        ))
         .layer(auth_layer)
         .layer(middleware::from_fn(auth_error_envelope));
 

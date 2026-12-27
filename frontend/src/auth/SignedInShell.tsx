@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { logout, type User } from '../api/auth'
+import { isUnauthorized, logout, type User } from '../api/auth'
 import { authErrorMessage } from './messages'
 import './shell.css'
 
 interface SignedInShellProps {
   user: User
   onSignedOut: () => void
+  onSessionExpired: () => void
 }
 
 export default function SignedInShell({
   user,
   onSignedOut,
+  onSessionExpired,
 }: SignedInShellProps) {
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -26,6 +28,10 @@ export default function SignedInShell({
       await logout()
       onSignedOut()
     } catch (failure) {
+      if (isUnauthorized(failure)) {
+        onSessionExpired()
+        return
+      }
       setError(authErrorMessage(failure).message)
       setSigningOut(false)
     }

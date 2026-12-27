@@ -1,9 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { register, type User } from '../api/auth'
+import { useState, type FormEvent } from 'react'
+import { login, register, type User } from '../api/auth'
+import AuthField from './AuthField'
 import { authErrorMessage } from './messages'
 import './auth.css'
 
+type AuthMode = 'register' | 'login'
+
 interface AuthScreenProps {
+  notice?: string
   onAuthenticated: (user: User) => void
 }
 
@@ -14,65 +18,27 @@ interface FormErrors {
   form?: string
 }
 
-interface FieldProps {
-  id: string
-  label: string
-  name: string
-  type: 'email' | 'password'
-  autoComplete: string
-  value: string
-  onChange: (value: string) => void
-  error?: string
-  describedBy?: string
-  children?: ReactNode
-}
-
-function Field({
-  id,
-  label,
-  name,
-  type,
-  autoComplete,
-  value,
-  onChange,
-  error,
-  describedBy,
-  children,
-}: FieldProps) {
-  const errorId = `${id}-error`
-  const ariaDescribedBy =
-    [describedBy, error ? errorId : null].filter(Boolean).join(' ') || undefined
-
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={ariaDescribedBy}
-        required
-      />
-      {children}
-      {error && (
-        <p id={errorId} className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
-
-export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
+export default function AuthScreen({
+  notice,
+  onAuthenticated,
+}: AuthScreenProps) {
+  const [mode, setMode] = useState<AuthMode>('register')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  const isRegister = mode === 'register'
+
+  function switchMode() {
+    if (submitting) {
+      return
+    }
+    setMode(isRegister ? 'login' : 'register')
+    setPassword('')
+    setConfirmPassword('')
+    setErrors({})
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -80,7 +46,7 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
       return
     }
 
-    if (password !== confirmPassword) {
+    if (isRegister && password !== confirmPassword) {
       setErrors({
         confirmPassword: 'Mật khẩu xác nhận không khớp. Vui lòng nhập lại.',
       })
@@ -91,7 +57,9 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
     setErrors({})
 
     try {
-      const user = await register({ email, password })
+      const user = isRegister
+        ? await register({ email, password })
+        : await login({ email, password })
       onAuthenticated(user)
     } catch (error) {
       const mapped = authErrorMessage(error)
@@ -108,13 +76,20 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
   return (
     <main className="auth-page">
-      <section className="auth-card" aria-labelledby="register-title">
+      <section className="auth-card" aria-labelledby="auth-title">
         <header className="auth-card-header">
           <p className="eyebrow">Sổ ghi chú</p>
-          <h1 id="register-title">Đăng ký</h1>
+          <h1 id="auth-title">{isRegister ? 'Đăng ký' : 'Đăng nhập'}</h1>
           <p className="lede">
-            Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.
+            {isRegister
+              ? 'Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.'
+              : 'Đăng nhập bằng email và mật khẩu để tiếp tục ghi chú của bạn.'}
           </p>
+          {notice && (
+            <p className="auth-notice" role="status">
+              {notice}
+            </p>
+          )}
         </header>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -124,7 +99,7 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             </p>
           )}
 
-          <Field
+          <AuthField
             id="email"
             label="Email"
             name="email"
@@ -135,44 +110,66 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             error={errors.email}
           />
 
-          <Field
+          <AuthField
             id="password"
             label="Mật khẩu"
             name="password"
             type="password"
-            autoComplete="new-password"
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
             value={password}
             onChange={setPassword}
             error={errors.password}
-            describedBy="password-requirements"
+            describedBy={isRegister ? 'password-requirements' : undefined}
           >
-            <ul id="password-requirements" className="requirements">
-              <li>Từ 15 đến 128 ký tự.</li>
-              <li>Khoảng trắng và mọi ký tự đều được phép.</li>
-              <li>Không yêu cầu chữ hoa, chữ số hay ký hiệu đặc biệt.</li>
-              <li>Không dùng mật khẩu phổ biến.</li>
-            </ul>
-          </Field>
+            {isRegister && (
+              <ul id="password-requirements" className="requirements">
+                <li>Từ 15 đến 128 ký tự.</li>
+                <li>Khoảng trắng và mọi ký tự đều được phép.</li>
+                <li>Không yêu cầu chữ hoa, chữ số hay ký hiệu đặc biệt.</li>
+                <li>Không dùng mật khẩu phổ biến.</li>
+              </ul>
+            )}
+          </AuthField>
 
-          <Field
-            id="confirm-password"
-            label="Xác nhận mật khẩu"
-            name="confirmPassword"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            error={errors.confirmPassword}
-          />
+          {isRegister && (
+            <AuthField
+              id="confirm-password"
+              label="Xác nhận mật khẩu"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              error={errors.confirmPassword}
+            />
+          )}
 
           <button
             className="primary-button"
             type="submit"
             disabled={submitting}
           >
-            {submitting ? 'Đang đăng ký…' : 'Đăng ký'}
+            {isRegister
+              ? submitting
+                ? 'Đang đăng ký…'
+                : 'Đăng ký'
+              : submitting
+                ? 'Đang đăng nhập…'
+                : 'Đăng nhập'}
           </button>
         </form>
+
+        <p className="auth-switch">
+          {isRegister ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={switchMode}
+            disabled={submitting}
+          >
+            {isRegister ? 'Đăng nhập' : 'Đăng ký'}
+          </button>
+        </p>
       </section>
     </main>
   )

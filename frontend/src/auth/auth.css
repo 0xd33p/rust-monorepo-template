@@ -99,6 +99,41 @@
   background: #155437;
 }
 
+.auth-notice {
+  padding: 11px 13px;
+  border: 1px solid #f0d79a;
+  border-radius: 12px;
+  color: #6b4e00;
+  background: #fff8e6;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.auth-switch {
+  margin-top: 20px;
+  color: #516057;
+  font-size: 0.94rem;
+  text-align: center;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  color: #1c6b45;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.link-button:focus-visible {
+  outline: 3px solid #9bd4b3;
+  outline-offset: 2px;
+}
+
+.link-button:disabled {
+  opacity: 0.65;
+}
+
 .session-error .lede {
   margin-bottom: 24px;
 }

@@ -57,6 +57,14 @@ impl AppError {
         )
     }
 
+    pub fn invalid_credentials() -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            "invalid_credentials",
+            "The email or password is incorrect.",
+        )
+    }
+
     pub fn csrf_failed() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,

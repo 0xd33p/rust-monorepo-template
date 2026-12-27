@@ -6,16 +6,19 @@ use axum::{
 };
 use axum_login::AuthSession;
 use serde::Deserialize;
+use tower_sessions::Session;
 
 use crate::{error::AppError, extract::ApiJson, state::AppState};
 
 mod backend;
 pub mod password;
+pub mod session;
 mod user;
 mod validation;
 
 pub use backend::AuthBackend;
 
+use backend::Credentials;
 use user::{UserResponse, insert};
 
 #[derive(Deserialize)]
@@ -24,9 +27,16 @@ struct RegisterRequest {
     password: String,
 }
 
+#[derive(Deserialize)]
+struct LoginRequest {
+    email: String,
+    password: String,
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/auth/register", post(register))
+        .route("/auth/login", post(login))
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
 }
@@ -34,6 +44,7 @@ pub fn routes() -> Router<AppState> {
 async fn register(
     State(state): State<AppState>,
     auth_session: AuthSession<AuthBackend>,
+    session: Session,
     ApiJson(payload): ApiJson<RegisterRequest>,
 ) -> Result<(StatusCode, Json<UserResponse>), AppError> {
     let email = validation::normalize_email(&payload.email)
@@ -61,12 +72,47 @@ async fn register(
         }
     };
 
-    auth_session.login(&user).await.map_err(|error| {
-        tracing::error!(error = %error, "failed to start session");
-        AppError::internal()
-    })?;
+    session::establish(
+        &auth_session,
+        &session,
+        &user,
+        state.session_idle_timeout,
+        state.session_absolute_timeout,
+    )
+    .await?;
 
     Ok((StatusCode::CREATED, Json(user.into())))
+}
+
+async fn login(
+    State(state): State<AppState>,
+    auth_session: AuthSession<AuthBackend>,
+    session: Session,
+    ApiJson(payload): ApiJson<LoginRequest>,
+) -> Result<(StatusCode, Json<UserResponse>), AppError> {
+    let credentials = Credentials {
+        email: payload.email,
+        password: payload.password,
+    };
+    let user = match auth_session.authenticate(credentials).await {
+        Ok(Some(user)) => user,
+        Ok(None) => return Err(AppError::invalid_credentials()),
+        Err(error) => {
+            tracing::error!(error = %error, "sign-in failed");
+            return Err(AppError::internal());
+        }
+    };
+
+    session::establish(
+        &auth_session,
+        &session,
+        &user,
+        state.session_idle_timeout,
+        state.session_absolute_timeout,
+    )
+    .await?;
+
+    Ok((StatusCode::OK, Json(user.into())))
 }
 
 async fn me(auth_session: AuthSession<AuthBackend>) -> Result<Json<UserResponse>, AppError> {

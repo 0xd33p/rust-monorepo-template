@@ -1,7 +1,10 @@
-use std::{env, net::SocketAddr};
+use std::{env, net::SocketAddr, time::Duration};
 
 use thiserror::Error;
 use url::Url;
+
+pub const DEFAULT_SESSION_IDLE_TIMEOUT_SECS: u64 = 7 * 24 * 60 * 60;
+pub const DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS: u64 = 30 * 24 * 60 * 60;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -10,6 +13,8 @@ pub struct Config {
     pub app_origin: String,
     pub cookie_secure: bool,
     pub log_filter: String,
+    pub session_idle_timeout: Duration,
+    pub session_absolute_timeout: Duration,
 }
 
 #[derive(Debug, Error)]
@@ -56,12 +61,35 @@ impl Config {
         })?;
         let log_filter = env::var("LOG_FILTER").unwrap_or_else(|_| "info".to_owned());
 
+        let session_idle_timeout = parse_timeout(
+            "SESSION_IDLE_TIMEOUT_SECS",
+            DEFAULT_SESSION_IDLE_TIMEOUT_SECS,
+        )?;
+        let session_absolute_timeout = parse_timeout(
+            "SESSION_ABSOLUTE_TIMEOUT_SECS",
+            DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS,
+        )?;
+
         Ok(Self {
             bind_addr,
             database_url,
             app_origin,
             cookie_secure,
             log_filter,
+            session_idle_timeout,
+            session_absolute_timeout,
         })
     }
+}
+
+fn parse_timeout(name: &'static str, default_secs: u64) -> Result<Duration, ConfigError> {
+    let raw = env::var(name).unwrap_or_else(|_| default_secs.to_string());
+    let secs: u64 = raw.parse().map_err(|_| ConfigError::Invalid {
+        name,
+        value: raw.clone(),
+    })?;
+    if secs == 0 {
+        return Err(ConfigError::Invalid { name, value: raw });
+    }
+    Ok(Duration::from_secs(secs))
 }
