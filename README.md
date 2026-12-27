@@ -6,6 +6,7 @@ Full-stack starter monorepo with a Rust/Axum backend, a React/Vite frontend, and
 
 - `backend/` — one Rust package (`notes-backend`) organized by feature under `src/features/`; shared modules handle the router, configuration, database, errors, state, and shutdown.
 - `frontend/` — React + TypeScript single-page app built with Vite and linted with Oxlint.
+- `acceptance/` — Playwright browser acceptance driver against the real PostgreSQL, Axum, and Vite stack; generated artifacts stay untracked.
 - `compose.yaml` — development PostgreSQL 19 service with a health check, loopback-only port, and named volume.
 - `backend/.env.example` — committed environment template; `backend/.env` is local and ignored.
 
@@ -13,9 +14,20 @@ Full-stack starter monorepo with a Rust/Axum backend, a React/Vite frontend, and
 
 - Rust stable with `clippy` and `rustfmt` (see `rust-toolchain.toml`; the backend requires Rust 1.94+).
 - Docker with Docker Compose.
-- Bun for the frontend and root commit tooling.
+- Bun for the frontend, commit tooling, and browser acceptance driver.
+- Playwright Chromium (`bunx playwright install chromium`) for browser acceptance.
+- `sqlx-cli` with PostgreSQL support when refreshing the committed offline query cache.
 
-## Local setup
+## Quickstart from a clean clone
+
+Install JavaScript dependencies in the repository root and frontend:
+
+```sh
+bun install
+cd frontend
+bun install
+cd ..
+```
 
 Start PostgreSQL and wait until it is healthy:
 
@@ -37,11 +49,10 @@ cd backend
 cargo run
 ```
 
-In another terminal, install and run the frontend:
+In another terminal, run the frontend:
 
 ```sh
 cd frontend
-bun install
 bun run dev
 ```
 
@@ -51,8 +62,8 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 
 ## API
 
-- `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), and starts a server-side session. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`.
-- `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`.
+- `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), and starts a server-side session. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`; throttling returns `429` with `rate_limited`.
+- `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`; per-IP throttling or a temporary lockout returns `429` with `rate_limited`.
 - `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
 - `POST /api/auth/logout` requires a session, revokes only the current server-side session, clears the cookie, and returns `204`.
 - `GET /api/notes` requires a session and returns the signed-in User's Notes newest first, or `200 []`.
@@ -62,22 +73,7 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
 - Unknown API routes return `404` with code `not_found`.
 
-The Notes feature is a disposable sample proving the full path from React through Axum and SQLx to PostgreSQL.
-
-### Removing the Notes sample
-
-Health and auth keep working after removing Notes:
-
-1. Delete `backend/src/features/notes/` and `backend/tests/notes/`, remove `pub mod notes;` from `backend/src/features/mod.rs`, and remove `.merge(notes::routes())` from `backend/src/app.rs`.
-2. Delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database volume with `docker compose down -v` so migration history matches the remaining files.
-3. Start PostgreSQL again, run the remaining migrations (`cd backend && cargo sqlx migrate run`), and regenerate the query cache with `DATABASE_URL=... cargo sqlx prepare`; remove any stale `.sqlx` query files for the deleted Notes queries.
-4. Delete `frontend/src/notes/` and `frontend/src/api/notes.ts`, then remove the Notes bootstrap, screen and Notes error messages still referenced from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, `frontend/src/auth/SignedInShell.tsx` and `frontend/src/api/messages.ts`.
-
-Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`; failures return `403` with `csrf_failed`. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
-
-Registration and sign-in are throttled per client IP (default 10 requests per 60 seconds) and return `429` with `rate_limited` when the limit is exceeded. Consecutive failed sign-ins for one User persist a temporary lockout in PostgreSQL (default 5 failures for 15 minutes); while locked, even the correct password returns `429` with `rate_limited`, and another User is unaffected. Successful sign-in clears the User's failure count. Per-IP throttling covers all `/api/auth/*` endpoints, is process-local for the single-instance MVP, resets when the process restarts, and keys on the TCP peer address (behind a reverse proxy all clients share the proxy address unless trusted client-IP forwarding is added, which is out of MVP scope).
-
-Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token.
+Unsafe API methods require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`; failures return `403` with `csrf_failed`. Malformed JSON returns `400` with `bad_request`.
 
 API errors use one JSON envelope:
 
@@ -86,6 +82,27 @@ API errors use one JSON envelope:
 ```
 
 Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
+
+## Auth limitations and security
+
+Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope.
+
+Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
+
+TLS is required before any public exposure. Keep `COOKIE_SECURE=true` in production, terminate TLS at the reverse proxy, and set `APP_ORIGIN` to the public HTTPS origin; the committed `.env.example` disables `COOKIE_SECURE` only for local HTTP development.
+
+Registration and sign-in are throttled per client IP (default 10 requests per 60 seconds) and return `429` with `rate_limited` when the limit is exceeded. Consecutive failed sign-ins for one User persist a temporary lockout in PostgreSQL (default 5 failures for 15 minutes); while locked, even the correct password returns `429` with `rate_limited`, and another User is unaffected. Successful sign-in clears the User's failure count. Per-IP throttling covers all `/api/auth/*` endpoints, is process-local for the single-instance MVP, resets when the process restarts, and keys on the TCP peer address. Behind a reverse proxy all clients share the proxy address unless trusted client-IP forwarding is added, which is out of MVP scope. Horizontal scaling would require a shared per-IP store.
+
+## Notes sample removal
+
+The Notes feature is a disposable sample proving the full path from React through Axum and SQLx to PostgreSQL. Health and auth keep working after removing Notes:
+
+1. Delete `backend/src/features/notes/` and `backend/tests/notes/`, remove `pub mod notes;` from `backend/src/features/mod.rs`, and remove `.merge(notes::routes())` from `backend/src/app.rs`.
+2. Delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database volume with `docker compose down -v` so migration history matches the remaining migration files, then start PostgreSQL again and apply the remaining migrations with `cd backend && cargo sqlx migrate run` (or let the backend startup run them).
+3. Regenerate the SQLx offline cache against the migrated database: `cd backend && DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features`. Delete any stale `backend/.sqlx/query-*.json` files that belonged only to Notes queries, then verify with `DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features` and `SQLX_OFFLINE=true cargo check`.
+4. Delete `frontend/src/notes/` and `frontend/src/api/notes.ts`, then remove the Notes bootstrap, screen, and Notes error messages still referenced from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, `frontend/src/auth/SignedInShell.tsx`, and `frontend/src/api/messages.ts`.
+5. The browser acceptance driver asserts the Notes sample; delete or adapt the Notes scenarios in `acceptance/` (`journey.ts`, `isolation.ts`, and Notes helpers in `ui.ts` and `config.ts`) and regenerate artifacts. Backend auth and health tests remain.
+6. Run the backend and frontend checks below; `/api/health`, `/api/ready`, and the auth routes remain working.
 
 ## Configuration
 
@@ -106,6 +123,33 @@ The backend reads `backend/.env` in development. The committed template contains
 | `LOGIN_LOCKOUT_SECS` | Temporary per-User lockout duration in seconds | `900` (15 minutes) |
 | `SQLX_OFFLINE`  | Enables offline SQLx builds when query metadata exists | `true`                  |
 
+## Browser acceptance
+
+From the repository root, install root and frontend dependencies and the Playwright browser once, then run the single acceptance command:
+
+```sh
+bun install
+cd frontend
+bun install
+cd ..
+bunx playwright install chromium
+bun run acceptance
+```
+
+`bun run acceptance` starts PostgreSQL through Docker Compose when it is not already running, starts the Axum backend and the Vite frontend, and drives headless Chromium against the real same-origin `/api` path with no API, database, or frontend mocks. It stops the processes it started afterward and exits non-zero on any failure. It requires ports `3000` and `5173` to be free. The run raises `AUTH_IP_MAX_REQUESTS` to `1000` because all isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
+
+The driver covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation, newest-first persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
+
+Each run clears and regenerates `acceptance/artifacts/`:
+
+- `result.json` — machine-readable pass/fail scenario and check output.
+- `screenshots/` — 390px and 1440px views including validation, created Note, login error, and isolation states.
+- `traces/` — Playwright traces for each main journey.
+- `videos/main-1440.webm` — video of the desktop main journey.
+- `logs/` — backend and frontend logs.
+
+Artifacts are untracked and excluded by `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.
+
 ## Checks
 
 Backend checks need PostgreSQL running (`docker compose up -d`) and `DATABASE_URL` available (`backend/.env` from the setup above is loaded automatically). Tests create an isolated database per test:
@@ -117,7 +161,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
 
-Feature queries for Users and Notes are compile-time checked by SQLx and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, refresh it with `DATABASE_URL=... cargo sqlx prepare`; a clean build with `SQLX_OFFLINE=true` works without a live database.
+SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, apply migrations to the `DATABASE_URL` database (`cargo sqlx migrate run`), refresh the cache with `DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features`, and verify with `DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features`. A clean build with `SQLX_OFFLINE=true` works without a live database.
 
 Frontend checks:
 
@@ -127,4 +171,4 @@ bun run lint
 bun run build
 ```
 
-CI runs the same backend checks against a PostgreSQL 19 service and the frontend lint and production build. Commit messages are checked locally by Lefthook and in CI from the repository baseline.
+Commit messages are validated locally by Lefthook and in CI from the repository baseline. CI runs the same backend checks against a PostgreSQL 19 service, the frontend lint and production build, and commitlint. Current system shape and domain language live in `architecture.md`.
