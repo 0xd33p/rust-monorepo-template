@@ -4,7 +4,7 @@ What the product does, for acceptance. Each row says what to do and what must ha
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
 
-The product is a Vietnamese Notes starter: a visitor registers or signs in, then creates, lists and deletes their own Notes. There are no roles or admin accounts yet.
+The product is a Vietnamese Notes starter: a visitor registers or signs in, then creates, lists and deletes their own Notes. Registered Users receive the built-in `member` role, and Note routes enforce the fixed permission catalogue; there is no admin onboarding or role-management UI yet.
 
 ## Sign in and account
 
@@ -48,18 +48,18 @@ Code: `notes`
 | ✅ | Confirm delete | Press "Xác nhận xóa" | The Note disappears only after the server returns `204`; a failed request keeps it visible with an error |
 | ✅ | Owner isolation | Sign in as two different Users in separate browsers | Each User sees only their own Notes; deleting the other User's Note returns `404` with `not_found` and leaves it intact |
 | ✅ | Session expiry in use | Expire the session, then submit or delete | You return to sign-in with the expiry notice; stale Notes are not left on screen as if saved |
-| ❌ | Edit a Note | None | No update endpoint or edit control is built; `notes:update` does not exist yet |
+| ❌ | Edit a Note | None | No update endpoint or edit control is built; `notes:update` is seeded for future editing |
 
 ## Onboarding and RBAC
 
-Code: `auth`, `notes`, planned `rbac` and `setup` features
+Code: `auth`, `notes`, `rbac`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ❌ | First-run admin onboarding | None | Not built |
 | ❌ | Setup token protection | None | Not built |
-| ❌ | Unlimited roles and fixed permissions | None | Not built |
-| ❌ | Permission checks on Notes | None | Not built; every signed-in User currently has full Notes access |
+| 🟡 | Unlimited roles and fixed permissions | Inspect `permissions` and `roles` after startup, then insert a custom role via SQL | The migration seeds exactly five permissions and built-in `admin`/`member` roles; custom roles can be stored, but no role-management API or UI exists yet |
+| ✅ | Permission checks on Notes | Remove a User's `user_roles` rows (or use a role without the needed `notes:*` grant), then create, list or delete | Missing permission returns `403 forbidden` before body or path validation; multi-role grants combine, revocation applies on the next request, and another User's Note still returns `404` |
 | ❌ | Admin roles and permissions UI | None | Not built |
 | ❌ | User role assignment | None | Not built |
 | ❌ | Protected owner and last-admin guard | None | Not built |
@@ -97,5 +97,6 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`
 - [ ] Create, reload, cancel-delete and confirm-delete a Note.
 - [ ] Verify Vietnamese validation errors and the generic sign-in error.
 - [ ] Verify two Users cannot see or delete each other's Notes.
+- [ ] Verify a User without a role gets `403 forbidden` on Notes while a `member` keeps access.
 - [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
 - [ ] Run backend checks, frontend checks, and browser acceptance before accepting.

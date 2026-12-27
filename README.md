@@ -62,13 +62,14 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 
 ## API
 
-- `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), and starts a server-side session. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`; throttling returns `429` with `rate_limited`.
+- `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), starts a server-side session, and assigns the built-in `member` role in the same transaction. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`; throttling returns `429` with `rate_limited`.
 - `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`; per-IP throttling or a temporary lockout returns `429` with `rate_limited`.
 - `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
 - `POST /api/auth/logout` requires a session, revokes only the current server-side session, clears the cookie, and returns `204`.
-- `GET /api/notes` requires a session and returns the signed-in User's Notes newest first, or `200 []`.
-- `POST /api/notes` accepts `{"title","body"}` and returns `201` with the created Note (`id`, `title`, `body`, `created_at`). The title is trimmed and must be 1-120 characters; the body may be empty and is at most 10,000 characters; invalid input returns `422` with `validation_error` and `field`.
-- `DELETE /api/notes/{id}` requires a session and returns `204` for the owner. A missing Note or one owned by another User returns `404` with `not_found`; an invalid UUID returns `400` with `bad_request`.
+- `GET /api/notes` requires a session and `notes:read`, and returns the signed-in User's Notes newest first, or `200 []`.
+- `POST /api/notes` requires `notes:create` and accepts `{"title","body"}`, returning `201` with the created Note (`id`, `title`, `body`, `created_at`). The title is trimmed and must be 1-120 characters; the body may be empty and is at most 10,000 characters; invalid input returns `422` with `validation_error` and `field`.
+- `DELETE /api/notes/{id}` requires `notes:delete` and returns `204` for the owner. A missing Note or one owned by another User returns `404` with `not_found`; an invalid UUID returns `400` with `bad_request`.
+- Guarded Note routes return `403` with `forbidden` when the signed-in User lacks the required permission, before parsing or validating input.
 - `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
 - Unknown API routes return `404` with code `not_found`.
@@ -83,9 +84,25 @@ API errors use one JSON envelope:
 
 `field` appears on `validation_error` and `email_taken` to identify the rejected input and is omitted from other errors. Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
 
+## Roles and permissions
+
+Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_permissions`, `user_roles`). The fixed permission catalogue is:
+
+| Permission | Purpose | Guarded route |
+| --- | --- | --- |
+| `notes:create` | Create a Note | `POST /api/notes` |
+| `notes:read` | List own Notes | `GET /api/notes` |
+| `notes:update` | Future Note editing; seeded but unused | None |
+| `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
+| `roles:manage` | RBAC administration; seeded but unused | None |
+
+The built-in `admin` role holds all five permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`. Custom roles and role assignments can be stored in the tables, but there is no role-management or assignment API/UI yet.
+
+A permission-aware extractor checks the required permission with a live SQL query before request-body or path validation, after CSRF and authentication checks. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. Permissions gate only the verb: every Note query stays owner-scoped, and another User's Note remains `404` even with all Note permissions.
+
 ## Auth limitations and security
 
-Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope.
+Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. There is no first-run admin onboarding, admin UI, or operator CLI yet; roles and assignments are currently managed in the database.
 
 Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
 

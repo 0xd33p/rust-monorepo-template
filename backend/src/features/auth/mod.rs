@@ -12,7 +12,6 @@ use tower_sessions::Session;
 use crate::{error::AppError, extract::ApiJson, state::AppState};
 
 mod backend;
-mod current;
 pub mod password;
 pub mod session;
 pub mod throttle;
@@ -20,7 +19,7 @@ mod user;
 mod validation;
 
 pub use backend::AuthBackend;
-pub use current::SignedInUser;
+pub(crate) use user::User;
 
 use backend::{BackendError, Credentials};
 use user::{UserResponse, insert};

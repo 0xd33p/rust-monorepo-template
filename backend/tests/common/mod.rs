@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod notes;
+
 use std::{
     net::{IpAddr, SocketAddr},
     sync::Arc,

@@ -83,7 +83,8 @@ pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<User>, s
 }
 
 pub async fn insert(pool: &PgPool, email: &str, password_hash: &str) -> Result<User, sqlx::Error> {
-    sqlx::query_as!(
+    let mut tx = pool.begin().await?;
+    let user = sqlx::query_as!(
         User,
         r#"
         insert into users (email, password_hash)
@@ -93,6 +94,24 @@ pub async fn insert(pool: &PgPool, email: &str, password_hash: &str) -> Result<U
         email,
         password_hash
     )
-    .fetch_one(pool)
-    .await
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let assignment = sqlx::query!(
+        r#"
+        insert into user_roles (user_id, role_id)
+        select $1, id
+        from roles
+        where key = 'member'
+        "#,
+        user.id
+    )
+    .execute(&mut *tx)
+    .await?;
+    if assignment.rows_affected() != 1 {
+        return Err(sqlx::Error::RowNotFound);
+    }
+
+    tx.commit().await?;
+    Ok(user)
 }

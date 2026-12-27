@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select exists (\n            select 1\n            from user_roles ur\n            join role_permissions rp on rp.role_id = ur.role_id\n            where ur.user_id = $1 and rp.permission_code = $2\n        ) as \"allowed!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a8f63979e87901811bc314c9505a00ed692f792ffcd188f607dac7e6dd67a76c"
+}

@@ -28,7 +28,8 @@
 │   │       ├── mod.rs
 │   │       ├── auth/         # Registration, sign-in, password policy, sessions, throttling, me, logout
 │   │       ├── health/       # GET /api/health and GET /api/ready
-│   │       └── notes/        # Owner-scoped Note create, list and delete
+│   │       ├── notes/        # Permission-gated, owner-scoped Note create, list and delete
+│   │       └── rbac/         # Permission catalogue and permission-gated User extractor
 │   └── tests/
 │       ├── common/           # Shared HTTP-seam test harness
 │       ├── api.rs            # Health, readiness, unknown route
@@ -40,6 +41,7 @@
 │       ├── session_lifetime.rs # Idle/absolute expiry and cleanup task
 │       ├── security.rs       # CSRF acceptance/rejection
 │       ├── notes/            # Note create, validation, listing, deletion, CSRF and schema
+│       ├── rbac/             # Permission catalogue, schema, backfill and route gating
 │       ├── throttle.rs       # Per-IP auth throttling, per-User lockout and recovery
 │       ├── logging.rs        # Sensitive input is omitted from logs
 │       └── background.rs
@@ -88,10 +90,10 @@ flowchart LR
     Vite["Vite dev server<br/>:5173 frontend + /api proxy"]
     Backend["Axum backend<br/>notes-backend :3000"]
     Auth["Auth API<br/>register / login / me / logout"]
-    Notes["Notes API<br/>create / list / delete<br/>owner-scoped"]
+    Notes["Notes API<br/>create / list / delete<br/>permission-gated, owner-scoped"]
     Health["GET /api/health<br/>liveness, no database"]
     Ready["GET /api/ready<br/>SELECT 1"]
-    Postgres[("PostgreSQL 19<br/>users, notes, login_throttle, tower_sessions.session")]
+    Postgres[("PostgreSQL 19<br/>users, roles, permissions, role_permissions, user_roles, notes, login_throttle, tower_sessions.session")]
 
     Browser -->|"same-origin HTTP, HttpOnly cookie"| Vite
     Vite -->|"/api/* -> 127.0.0.1:3000"| Backend
@@ -100,7 +102,7 @@ flowchart LR
     Backend --> Health
     Backend --> Ready
     Auth -->|"SQLx queries + server-side sessions"| Postgres
-    Notes -->|"SQLx owner-scoped queries"| Postgres
+    Notes -->|"SQLx permission and owner-scoped queries"| Postgres
     Ready -->|"runtime database check"| Postgres
     Health -.->|"does not touch"| Postgres
 ```
@@ -120,10 +122,11 @@ _Avoid_: account, member.
 - Monorepo: `backend/` is one Rust package organized as `src/features/<feature>/`; `frontend/` is a React + Vite SPA.
 - Axum serves JSON under `/api`; PostgreSQL 19 stores domain data and sessions. The browser calls `/api` same-origin; Vite proxies it to the backend in development.
 - SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
-- Registration writes a User; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
+- Registration writes a User and assigns the built-in `member` role in one transaction; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
 - Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
-- `health`, `auth`, and `notes` are the features. Notes are owner-scoped in SQL, and a missing or foreign Note is reported as `404`.
-- There are currently no roles, permissions, admin Users, RBAC tables, role-management routes, or admin CLI. Authorization is only signed-in User plus owner-scoped Notes.
+- `health`, `auth`, `notes`, and `rbac` are the features. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
+- The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, so revocations apply on the next request; it gates Note verbs without bypassing owner-scoped SQL. `notes:update` and `roles:manage` have no routes yet.
+- There is currently no first-run onboarding, role-management API or UI, User role-assignment API, or admin CLI.
 - `acceptance/` drives the real stack through Playwright on the same-origin `/api` path at 390px and 1440px, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
 
 ## Decisions
@@ -131,6 +134,7 @@ _Avoid_: account, member.
 - **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Sessions expire after 7 days idle and 30 days absolute, both configurable. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
-- **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`.
-- **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy.
+- **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`. Permissions gate the verb and never bypass ownership.
+- **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database.
+- **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.
