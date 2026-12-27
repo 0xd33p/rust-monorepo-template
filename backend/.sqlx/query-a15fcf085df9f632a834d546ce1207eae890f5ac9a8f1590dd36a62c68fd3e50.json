@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        insert into login_throttle (user_id, failed_attempts, locked_until)\n        values (\n            $1,\n            1,\n            case\n                when $2::integer <= 1\n                then now() + ($3::bigint::double precision * interval '1 millisecond')\n                else null\n            end\n        )\n        on conflict (user_id) do update\n        set failed_attempts = login_throttle.failed_attempts + 1,\n            locked_until = case\n                when login_throttle.failed_attempts + 1 >= $2::integer\n                then now() + ($3::bigint::double precision * interval '1 millisecond')\n                else login_throttle.locked_until\n            end\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a15fcf085df9f632a834d546ce1207eae890f5ac9a8f1590dd36a62c68fd3e50"
+}

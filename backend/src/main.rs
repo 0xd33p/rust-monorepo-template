@@ -35,9 +35,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = app::router(AppState::from_config(pool, &config));
 
     tracing::info!(address = %listener.local_addr()?, "backend listening");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown::signal())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown::signal())
+    .await?;
 
     background_tasks.abort_all().await;
     tracing::info!("backend stopped gracefully");

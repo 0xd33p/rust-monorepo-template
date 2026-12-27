@@ -1,10 +1,15 @@
 #![allow(dead_code)]
 
-use std::time::Duration;
+use std::{
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     Router,
     body::Body,
+    extract::ConnectInfo,
     http::{
         HeaderMap, Method, Request, StatusCode,
         header::{CONTENT_TYPE, COOKIE, ORIGIN},
@@ -13,8 +18,11 @@ use axum::{
 use http_body_util::BodyExt;
 use notes_backend::{
     app,
-    config::{DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS},
+    config::{
+        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, ThrottleConfig,
+    },
     db,
+    features::auth::throttle::AuthIpLimiter,
     state::AppState,
 };
 use serde_json::{Value, json};
@@ -23,6 +31,18 @@ use tower::ServiceExt;
 
 pub const APP_ORIGIN: &str = "http://localhost:5173";
 pub const VALID_PASSWORD: &str = "valid password 42";
+
+pub fn ip(last_octet: u8) -> IpAddr {
+    IpAddr::from([10, 0, 0, last_octet])
+}
+
+fn default_ip() -> IpAddr {
+    IpAddr::from([127, 0, 0, 1])
+}
+
+fn with_ip(builder: axum::http::request::Builder, ip: IpAddr) -> axum::http::request::Builder {
+    builder.extension(ConnectInfo(SocketAddr::new(ip, 5000)))
+}
 
 pub fn state(pool: PgPool) -> AppState {
     state_with(
@@ -39,12 +59,40 @@ pub fn state_with(
     session_idle_timeout: Duration,
     session_absolute_timeout: Duration,
 ) -> AppState {
+    state_with_lifetimes_and_throttle(
+        pool,
+        cookie_secure,
+        session_idle_timeout,
+        session_absolute_timeout,
+        ThrottleConfig::default(),
+    )
+}
+
+pub fn state_with_throttle(pool: PgPool, throttle: ThrottleConfig) -> AppState {
+    state_with_lifetimes_and_throttle(
+        pool,
+        false,
+        Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
+        Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
+        throttle,
+    )
+}
+
+fn state_with_lifetimes_and_throttle(
+    pool: PgPool,
+    cookie_secure: bool,
+    session_idle_timeout: Duration,
+    session_absolute_timeout: Duration,
+    throttle: ThrottleConfig,
+) -> AppState {
     AppState {
         pool,
         app_origin: APP_ORIGIN.to_owned(),
         cookie_secure,
         session_idle_timeout,
         session_absolute_timeout,
+        throttle,
+        auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
     }
 }
 
@@ -101,21 +149,30 @@ pub async fn setup_with(pool: PgPool, cookie_secure: bool) -> Router {
     .await
 }
 
+async fn setup_router(state: AppState) -> Router {
+    db::run_migrations(&state.pool)
+        .await
+        .expect("database migrations should run");
+    app::router(state)
+}
+
 pub async fn setup_with_lifetimes(
     pool: PgPool,
     cookie_secure: bool,
     session_idle_timeout: Duration,
     session_absolute_timeout: Duration,
 ) -> Router {
-    db::run_migrations(&pool)
-        .await
-        .expect("database migrations should run");
-    app::router(state_with(
+    setup_router(state_with(
         pool,
         cookie_secure,
         session_idle_timeout,
         session_absolute_timeout,
     ))
+    .await
+}
+
+pub async fn setup_with_throttle(pool: PgPool, throttle: ThrottleConfig) -> Router {
+    setup_router(state_with_throttle(pool, throttle)).await
 }
 
 pub async fn send(app: &Router, request: Request<Body>) -> TestResponse {
@@ -149,13 +206,18 @@ pub fn get(uri: &str) -> Request<Body> {
 }
 
 pub fn register_request(email: &str, password: &str) -> Request<Body> {
-    Request::builder()
+    register_request_from(default_ip(), email, password)
+}
+
+pub fn register_request_from(ip: IpAddr, email: &str, password: &str) -> Request<Body> {
+    let builder = Request::builder()
         .method(Method::POST)
         .uri("/api/auth/register")
         .header(CONTENT_TYPE, "application/json")
         .header(ORIGIN, APP_ORIGIN)
         .header("x-csrf", "1")
-        .header("sec-fetch-site", "same-origin")
+        .header("sec-fetch-site", "same-origin");
+    with_ip(builder, ip)
         .body(Body::from(
             json!({ "email": email, "password": password }).to_string(),
         ))
@@ -163,11 +225,17 @@ pub fn register_request(email: &str, password: &str) -> Request<Body> {
 }
 
 pub fn me_request(cookie: Option<&str>) -> Request<Body> {
+    me_request_from(default_ip(), cookie)
+}
+
+pub fn me_request_from(ip: IpAddr, cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::builder().method(Method::GET).uri("/api/auth/me");
     if let Some(cookie) = cookie {
         builder = builder.header(COOKIE, cookie);
     }
-    builder.body(Body::empty()).expect("valid request")
+    with_ip(builder, ip)
+        .body(Body::empty())
+        .expect("valid request")
 }
 
 pub fn logout_request(cookie: Option<&str>) -> Request<Body> {
@@ -184,10 +252,23 @@ pub fn logout_request(cookie: Option<&str>) -> Request<Body> {
 }
 
 pub fn login_request(email: &str, password: &str) -> Request<Body> {
-    login_request_with_cookie(email, password, None)
+    login_request_from(default_ip(), email, password)
+}
+
+pub fn login_request_from(ip: IpAddr, email: &str, password: &str) -> Request<Body> {
+    login_request_with(ip, email, password, None)
 }
 
 pub fn login_request_with_cookie(
+    email: &str,
+    password: &str,
+    cookie: Option<&str>,
+) -> Request<Body> {
+    login_request_with(default_ip(), email, password, cookie)
+}
+
+fn login_request_with(
+    ip: IpAddr,
     email: &str,
     password: &str,
     cookie: Option<&str>,
@@ -202,7 +283,7 @@ pub fn login_request_with_cookie(
     if let Some(cookie) = cookie {
         builder = builder.header(COOKIE, cookie);
     }
-    builder
+    with_ip(builder, ip)
         .body(Body::from(
             json!({ "email": email, "password": password }).to_string(),
         ))
