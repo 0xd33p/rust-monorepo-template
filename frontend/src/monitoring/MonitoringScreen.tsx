@@ -1,3 +1,4 @@
+import { Button } from '@0xd33p/ui'
 import { useState, useSyncExternalStore } from 'react'
 import {
   fetchMonitoringOverview,
@@ -13,7 +14,8 @@ import ResourcePanel from './resources/ResourcePanel'
 import ServiceStatus from './status/ServiceStatus'
 import AuthPanel from './telemetry/AuthPanel'
 import BackgroundTasksPanel from './telemetry/BackgroundTasksPanel'
-import './monitoring.css'
+import './styles/shell.css'
+import './styles/panels.css'
 
 const WINDOW_OPTIONS: Array<{ value: MonitoringWindow; label: string }> = [
   { value: '5m', label: '5 phút' },
@@ -58,38 +60,31 @@ export default function MonitoringScreen({
               {WINDOW_OPTIONS.map((option) => {
                 const active = snapshot.window === option.value
                 return (
-                  <button
+                  <Button
                     type="button"
                     key={option.value}
-                    className={
-                      active
-                        ? 'monitoring-window-button monitoring-window-button-active'
-                        : 'monitoring-window-button'
-                    }
+                    variant={active ? 'primary' : 'ghost'}
+                    size="sm"
                     onClick={() => poller.setWindow(option.value)}
                     aria-pressed={active}
                   >
                     {option.label}
-                  </button>
+                  </Button>
                 )
               })}
             </div>
-            <button
+            <Button
               type="button"
-              className="secondary-button"
+              variant="secondary"
               onClick={() => (snapshot.paused ? poller.resume() : poller.pause())}
             >
               {snapshot.paused
                 ? 'Tiếp tục tự động làm mới'
                 : 'Tạm dừng tự động làm mới'}
-            </button>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={poller.retry}
-            >
+            </Button>
+            <Button type="button" variant="secondary" onClick={poller.retry}>
               Làm mới ngay
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -103,9 +98,9 @@ export default function MonitoringScreen({
           <section className="monitoring-panel monitoring-state" role="alert">
             <h2>Không thể tải dữ liệu giám sát</h2>
             <p>{snapshot.error ?? 'Đã xảy ra lỗi. Vui lòng thử lại.'}</p>
-            <button type="button" className="primary-button" onClick={poller.retry}>
+            <Button type="button" onClick={poller.retry}>
               Thử lại
-            </button>
+            </Button>
           </section>
         )}
 

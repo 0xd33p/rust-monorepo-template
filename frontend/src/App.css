@@ -49,29 +49,3 @@ h1 {
   font-size: 0.9rem;
   font-weight: 700;
 }
-
-.primary-button,
-.secondary-button {
-  border-radius: 12px;
-  font-weight: 700;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    transform 120ms ease;
-}
-
-.primary-button:active:not(:disabled),
-.secondary-button:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.primary-button:disabled,
-.secondary-button:disabled {
-  opacity: 0.65;
-}
-
-.primary-button:focus-visible,
-.secondary-button:focus-visible {
-  outline: 3px solid #9bd4b3;
-  outline-offset: 2px;
-}
