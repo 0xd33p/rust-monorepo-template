@@ -34,7 +34,7 @@ export function setupErrorMessage(error: unknown): SetupUiError {
     case 'setup_unavailable':
       return {
         message:
-          'Thiết lập chưa khả dụng vì chưa cấu hình mã thiết lập. Vui lòng liên hệ quản trị viên hệ thống.',
+          'Thiết lập chưa khả dụng vì chưa có mã thiết lập. Vui lòng liên hệ quản trị viên hệ thống.',
       }
     case 'email_taken':
       return { field: 'email', message: 'Email này đã được sử dụng.' }

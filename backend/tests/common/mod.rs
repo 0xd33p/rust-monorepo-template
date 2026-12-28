@@ -121,6 +121,7 @@ fn state_with_settings(
         throttle,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
         setup_token,
+        setup_token_file: None,
         monitoring,
     }
 }

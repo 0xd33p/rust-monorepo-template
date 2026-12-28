@@ -15,7 +15,12 @@ export const baseUrl = 'http://127.0.0.1:5173'
 export const backendUrl = 'http://127.0.0.1:3000'
 export const acceptanceDatabaseName = 'starter_acceptance'
 export const databaseUrl = `postgres://starter:starter@127.0.0.1:5432/${acceptanceDatabaseName}`
-export const setupToken = 'acceptance-setup-token-2026'
+export const setupTokenFile = join(repoRoot, 'backend', '.setup-token')
+export let setupToken = ''
+
+export function setSetupToken(token: string): void {
+  setupToken = token
+}
 export const acceptancePassword = 'acceptance password 2026'
 
 export const desktopViewport = { width: 1440, height: 900 } as const
@@ -44,7 +49,7 @@ export const messages = {
   emptyNotesHeading: 'Chưa có ghi chú nào',
   setupHeading: 'Thiết lập ban đầu',
   setupDescription:
-    'Nhập mã thiết lập và tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.',
+    'Nhập mã thiết lập (tự sinh trong tệp .setup-token nếu bạn chưa đặt SETUP_TOKEN) và tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.',
   setupSubmit: 'Hoàn tất thiết lập',
   setupConfirmMismatch:
     'Mật khẩu xác nhận không khớp. Vui lòng nhập lại.',

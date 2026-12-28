@@ -86,7 +86,7 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
     let status = common::send(&app, common::setup_api::status_request()).await;
     assert_eq!(
         status.json(),
-        json!({ "required": false, "token_configured": true })
+        json!({ "required": false, "token_configured": false })
     );
 
     let grant_count: i64 = sqlx::query_scalar(

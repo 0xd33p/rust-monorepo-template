@@ -8,7 +8,6 @@ use axum::{
 };
 use axum_login::AuthSession;
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
 use tower_sessions::Session;
 
 use crate::{
@@ -17,14 +16,17 @@ use crate::{
     extract::ApiJson,
     features::{
         auth::{self, AuthBackend, UserResponse},
-        monitoring::{AuthEvent, DatabaseOperation, Monitoring},
+        monitoring::{AuthEvent, DatabaseOperation},
     },
     state::AppState,
 };
 
+mod startup;
 mod store;
 mod token;
 
+use startup::remove_token_file;
+pub use startup::{SETUP_TOKEN_FILE, prepare_startup};
 use store::CompleteSetupError;
 pub(crate) use store::{GrantAdminError, grant_admin, setup_phase};
 
@@ -52,26 +54,6 @@ pub fn routes(state: AppState) -> Router<AppState> {
         ))
 }
 
-pub async fn warn_on_startup(
-    pool: &PgPool,
-    setup_token: Option<&SetupToken>,
-    monitoring: &Monitoring,
-) -> Result<(), sqlx::Error> {
-    let completed = monitoring
-        .time_database_operation(DatabaseOperation::SetupStatus, store::completed_at(pool))
-        .await?;
-    if completed.is_none() && setup_token.is_none() {
-        tracing::warn!(
-            "setup is pending and SETUP_TOKEN is not configured; admin onboarding is unavailable"
-        );
-    } else if completed.is_some() && setup_token.is_some() {
-        tracing::warn!(
-            "setup is complete but SETUP_TOKEN is still configured; remove it from the environment"
-        );
-    }
-    Ok(())
-}
-
 async fn status(State(state): State<AppState>) -> Result<Response, AppError> {
     let completed = state
         .monitoring
@@ -86,7 +68,7 @@ async fn status(State(state): State<AppState>) -> Result<Response, AppError> {
         })?;
     let body = Json(SetupStatusResponse {
         required: completed.is_none(),
-        token_configured: state.setup_token.is_some(),
+        token_configured: completed.is_none() && state.setup_token.is_some(),
     });
     Ok(([(header::CACHE_CONTROL, "no-store")], body).into_response())
 }
@@ -148,6 +130,9 @@ async fn create_admin(
     };
 
     tracing::info!(user_id = %user.id, "setup completed");
+    if let Some(path) = state.setup_token_file.as_deref() {
+        remove_token_file(path);
+    }
 
     auth::session::establish(
         &auth_session,

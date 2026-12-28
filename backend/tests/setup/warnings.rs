@@ -1,29 +1,10 @@
-use notes_backend::config::SetupToken;
-use notes_backend::features::{monitoring::Monitoring, setup};
+use notes_backend::features::setup;
 use sqlx::PgPool;
+use uuid::Uuid;
 
 use crate::common;
 
-use common::logging::LogBuffer;
-
-#[sqlx::test]
-async fn pending_setup_without_token_logs_a_warning(pool: PgPool) {
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
-
-    let monitoring = Monitoring::with_pool(pool.clone());
-    setup::warn_on_startup(&pool, None, &monitoring)
-        .await
-        .expect("warning check");
-
-    let logs = buffer.contents();
-    assert!(logs.contains("setup is pending"), "logs were: {logs}");
-    assert!(logs.contains("SETUP_TOKEN"), "logs were: {logs}");
-}
+use common::logging::capture_logs;
 
 #[sqlx::test]
 async fn completed_setup_with_token_still_set_logs_a_removal_warning(pool: PgPool) {
@@ -40,16 +21,11 @@ async fn completed_setup_with_token_still_set_logs_a_removal_warning(pool: PgPoo
     .await;
     assert_eq!(response.status, axum::http::StatusCode::CREATED);
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
-    let token = SetupToken::parse(common::setup_api::SETUP_TOKEN.to_owned()).expect("setup token");
-    let monitoring = Monitoring::with_pool(pool.clone());
-    setup::warn_on_startup(&pool, Some(&token), &monitoring)
+    let mut state = common::state_with_setup_token(pool, Some(common::setup_api::SETUP_TOKEN));
+    let token_path = std::env::temp_dir().join(format!("notes-setup-warning-{}", Uuid::new_v4()));
+    setup::prepare_startup(&mut state, &token_path)
         .await
         .expect("warning check");
 

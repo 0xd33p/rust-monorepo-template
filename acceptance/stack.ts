@@ -8,7 +8,6 @@ import {
   databaseUrl,
   logsDir,
   repoRoot,
-  setupToken,
 } from './config'
 import {
   errorMessage,
@@ -99,7 +98,7 @@ export function createStack(): RunningStack {
         AUTH_IP_WINDOW_SECS: '60',
         LOGIN_MAX_FAILURES: '5',
         LOGIN_LOCKOUT_SECS: '900',
-        SETUP_TOKEN: setupToken,
+        SETUP_TOKEN: '',
         SQLX_OFFLINE: 'true',
       },
     )

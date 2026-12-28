@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 
@@ -17,6 +17,7 @@ pub struct AppState {
     pub throttle: ThrottleConfig,
     pub auth_ip_limiter: Arc<AuthIpLimiter>,
     pub setup_token: Option<SetupToken>,
+    pub setup_token_file: Option<PathBuf>,
     pub monitoring: Monitoring,
 }
 
@@ -32,6 +33,7 @@ impl AppState {
             throttle: config.throttle.clone(),
             auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
             setup_token: config.setup_token.clone(),
+            setup_token_file: None,
             monitoring,
         }
     }
