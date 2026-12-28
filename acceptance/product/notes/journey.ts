@@ -4,10 +4,15 @@ import {
   waitDetached,
   waitVisible,
   type Scenario,
-} from '../assertions'
-import { baseUrl, messages, type Viewport } from '../config'
+} from '../../assertions'
+import { baseUrl } from '../../config'
+import { messages, type Viewport } from '../config'
 import {
   assertDesignButton,
+  reloadSignedIn,
+  waitForAlert,
+} from '../../ui'
+import {
   assertEmptyNotes,
   assertNoteCount,
   cancelDelete,
@@ -15,11 +20,9 @@ import {
   confirmDeleteWithLoading,
   createNoteAndWait,
   noteItem,
-  reloadSignedIn,
   startDelete,
-  waitForAlert,
-  waitForSignedIn,
-} from '../ui'
+  waitForNotesSignedIn,
+} from './ui'
 import {
   assertNoteDeleteConfirmationDesignSystem,
   assertNoteItemDesignSystem,
@@ -56,7 +59,7 @@ export async function runNotesJourneySteps(
         await page.goto(`${baseUrl}${path}`, {
           waitUntil: 'domcontentloaded',
         })
-        await waitForSignedIn(page, options.email)
+        await waitForNotesSignedIn(page, options.email)
       }
     },
   )

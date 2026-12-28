@@ -39,7 +39,7 @@ async fn role_management_logs_record_role_and_permission_changes_without_secrets
         &app,
         common::management_api::create_role_request(
             Some(&cookie),
-            common::management_api::role_payload("Log role", &["notes:read"]),
+            common::management_api::role_payload("Log role", &["monitoring:read"]),
         ),
     )
     .await;
@@ -51,7 +51,7 @@ async fn role_management_logs_record_role_and_permission_changes_without_secrets
         common::management_api::update_role_request(
             Some(&cookie),
             &role_id,
-            common::management_api::role_payload("Log role", &["notes:create"]),
+            common::management_api::role_payload("Log role", &["roles:manage"]),
         ),
     )
     .await;

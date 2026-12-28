@@ -1,13 +1,13 @@
 import type { Page } from 'playwright'
-import { assertEqual } from '../assertions'
+import { assertEqual } from '../../assertions'
 import { messages } from '../config'
 import {
   assertDesignButton,
   assertDescribedByText,
   assertDesignDescription,
   assertDesignField,
-  noteItem,
-} from '../ui'
+} from '../../ui'
+import { noteItem } from './ui'
 
 export async function assertNotesShellDesignSystem(page: Page): Promise<void> {
   await assertDesignButton(

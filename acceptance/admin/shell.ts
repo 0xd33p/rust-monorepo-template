@@ -1,6 +1,7 @@
 import type { Page } from 'playwright'
 import { assertEqual, assertPath, waitDetached, waitVisible } from '../assertions'
 import { messages } from '../config'
+import { productConfig } from '../product/config'
 
 export async function signOutAdminWithLoading(page: Page): Promise<void> {
   let release: () => void = () => undefined
@@ -60,7 +61,7 @@ export async function signOutAdminWithLoading(page: Page): Promise<void> {
   )
 }
 
-export async function leaveAdminToNotesWithLoading(
+export async function leaveAdminToHomeWithLoading(
   page: Page,
 ): Promise<void> {
   let release: () => void = () => undefined
@@ -80,7 +81,10 @@ export async function leaveAdminToNotesWithLoading(
         new URL(response.url()).pathname === '/api/admin/session',
     )
     await page
-      .getByRole('button', { name: messages.adminBackToNotes, exact: true })
+      .getByRole('button', {
+        name: productConfig.homeLinkLabel,
+        exact: true,
+      })
       .click()
     const loadingButton = page.getByRole('button', {
       name: 'Đang rời…',
@@ -104,10 +108,6 @@ export async function leaveAdminToNotesWithLoading(
     release()
     await page.unroute('**/api/admin/session')
   }
-  await page.waitForURL((url) => url.pathname === '/notes')
-  assertPath(page, '/notes', 'notes path after leaving admin')
-  await waitVisible(
-    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-    'notes heading after leaving admin',
-  )
+  await page.waitForURL((url) => url.pathname === productConfig.homePath)
+  assertPath(page, productConfig.homePath, 'home path after leaving admin')
 }

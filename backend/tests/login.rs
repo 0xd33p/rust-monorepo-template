@@ -40,7 +40,7 @@ async fn sign_in_returns_the_user_and_starts_a_session(pool: PgPool) {
     let mut expected = user;
     expected.as_object_mut().expect("user object").insert(
         "permissions".to_owned(),
-        json!(["notes:create", "notes:delete", "notes:read", "notes:update"]),
+        json!(common::database::role_permission_codes(&pool, "member").await),
     );
     assert_eq!(me.json(), expected);
 

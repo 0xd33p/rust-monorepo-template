@@ -2,10 +2,34 @@ import type { Page, Response } from 'playwright'
 import {
   assertCount,
   assertEqual,
+  assertPath,
+  assertText,
   waitVisible,
-} from '../assertions'
-import { messages } from '../config'
-import { assertDesignButton, assertLoadingButton } from './design-system'
+} from '../../assertions'
+import { messages, productConfig } from '../config'
+import {
+  assertDesignButton,
+  assertLoadingButton,
+  waitForSignedIn,
+} from '../../ui'
+
+export async function waitForNotesSignedIn(
+  page: Page,
+  email: string,
+): Promise<void> {
+  await waitForSignedIn(page, email)
+  await page.waitForURL((url) => url.pathname === productConfig.homePath)
+  assertPath(page, productConfig.homePath, 'product home path after sign-in')
+  await waitVisible(
+    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
+    'notes heading',
+  )
+  await assertText(
+    page.getByText(email, { exact: true }),
+    email,
+    'signed-in email',
+  )
+}
 
 export function noteItem(page: Page, title: string) {
   return page

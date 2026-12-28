@@ -9,9 +9,8 @@ export async function runOverviewPrivacyStep(
   page: Page,
   viewport: Viewport,
   adminEmail: string,
-  secretTitle: string,
-  secretBody: string,
-  noteId: string,
+  secretRoleName: string,
+  roleId: string,
 ): Promise<void> {
   await scenario.step(
     'returns the live overview contract with no cache and no sensitive data',
@@ -23,9 +22,8 @@ export async function runOverviewPrivacyStep(
       const secrets = [
         adminEmail,
         acceptancePassword,
-        secretTitle,
-        secretBody,
-        noteId,
+        secretRoleName,
+        roleId,
       ]
       for (const secret of secrets) {
         assertEqual(
@@ -35,12 +33,7 @@ export async function runOverviewPrivacyStep(
         )
       }
       const mainText = await page.locator('main.monitoring-main').innerText()
-      for (const secret of [
-        adminEmail,
-        acceptancePassword,
-        secretTitle,
-        secretBody,
-      ]) {
+      for (const secret of [adminEmail, acceptancePassword, secretRoleName]) {
         assertEqual(
           mainText.includes(secret),
           false,

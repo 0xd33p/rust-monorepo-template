@@ -4,9 +4,9 @@ import {
   assertPath,
   waitDetached,
   waitVisible,
-} from '../assertions'
+} from '../../assertions'
 import { messages } from '../config'
-import { assertLoadingButton } from '../ui'
+import { assertLoadingButton } from '../../ui'
 
 export async function failSignOutWithLoading(page: Page): Promise<Response> {
   let release: () => void = () => undefined

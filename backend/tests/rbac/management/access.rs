@@ -25,7 +25,10 @@ async fn me_includes_sorted_effective_permission_codes(pool: PgPool) {
     assert_eq!(member.status, StatusCode::OK);
     let body = member.json();
     assert_eq!(body["email"], "permissions-me@example.com");
-    assert_eq!(body["permissions"], json!(member_permission_codes()));
+    assert_eq!(
+        body["permissions"],
+        json!(member_permission_codes(&pool).await)
+    );
     assert_eq!(
         body.as_object()
             .expect("object")

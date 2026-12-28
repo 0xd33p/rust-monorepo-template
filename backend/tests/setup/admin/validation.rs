@@ -84,10 +84,11 @@ async fn registration_stays_open_before_setup_and_keeps_member_access_afterward(
     let me = common::send(&app, common::me_request(Some(&member_cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
     assert_eq!(me.json()["email"], "member-before@example.com");
-    let notes = common::send(
-        &app,
-        common::notes::list_notes_request(Some(&member_cookie)),
-    )
-    .await;
-    assert_eq!(notes.status, StatusCode::OK);
+    assert_eq!(
+        me.json()["permissions"],
+        json!(common::database::role_permission_codes(&pool, "member").await)
+    );
+    let status_after = common::send(&app, common::setup_api::status_request()).await;
+    assert_eq!(status_after.status, StatusCode::OK);
+    assert_eq!(status_after.json(), json!({ "required": false }));
 }

@@ -1,4 +1,4 @@
-use app_backend::{features::rbac::Permission, product::ProductPermission};
+use app_backend::features::rbac::Permission;
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -34,10 +34,8 @@ pub fn permission_catalogue_codes() -> Vec<&'static str> {
     codes
 }
 
-pub fn member_permission_codes() -> Vec<&'static str> {
-    let mut codes: Vec<&'static str> = ProductPermission::ALL.iter().map(|p| p.code()).collect();
-    codes.sort_unstable();
-    codes
+pub async fn member_permission_codes(pool: &PgPool) -> Vec<String> {
+    role_permission_codes(pool, "member").await
 }
 
 pub const MEMBER_DENIED_PERMISSIONS: [&str; 2] = ["roles:manage", "monitoring:read"];

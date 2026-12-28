@@ -139,8 +139,8 @@ async fn replacing_user_roles_is_transactional_validated_and_applies_on_next_req
     assert_eq!(actual_roles, expected_roles);
 
     let me = common::send(&app, common::me_request(Some(&target.cookie))).await;
-    let mut expected_permissions = member_permission_codes();
-    expected_permissions.push("monitoring:read");
+    let mut expected_permissions = member_permission_codes(&pool).await;
+    expected_permissions.push("monitoring:read".to_owned());
     expected_permissions.sort_unstable();
     assert_eq!(me.json()["permissions"], json!(expected_permissions));
 

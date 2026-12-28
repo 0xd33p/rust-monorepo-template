@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 import { assertEqual } from '../assertions'
-import { acceptancePassword, baseUrl } from '../config'
+import { baseUrl } from '../config'
 
 export const OVERVIEW_PATH = '/api/monitoring/overview'
 export const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
@@ -93,50 +93,4 @@ export async function replaceUserRolesAsAdmin(
     { userId, roleIds },
   )
   assertEqual(status, 200, `assign roles status for ${userId}`)
-}
-
-export async function createNoteAsAdmin(
-  page: Page,
-  title: string,
-  body: string,
-): Promise<{ id: string }> {
-  return page.evaluate(
-    async ({ title, body }) => {
-      const response = await fetch('/api/notes', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF': '1',
-        },
-        body: JSON.stringify({ title, body }),
-      })
-      const payload = (await response.json()) as { id?: unknown }
-      if (response.status !== 201 || typeof payload.id !== 'string') {
-        throw new Error(`create note failed with ${response.status}`)
-      }
-      return { id: payload.id }
-    },
-    { title, body },
-  )
-}
-
-export async function registerUserViaApi(email: string): Promise<string> {
-  const response = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: baseUrl,
-      'X-CSRF': '1',
-      'Sec-Fetch-Site': 'same-origin',
-    },
-    body: JSON.stringify({ email, password: acceptancePassword }),
-  })
-  const body = (await response.json()) as { id?: unknown }
-  if (response.status !== 201 || typeof body.id !== 'string') {
-    throw new Error(
-      `register ${email} failed with ${response.status}: ${JSON.stringify(body)}`,
-    )
-  }
-  return body.id
 }

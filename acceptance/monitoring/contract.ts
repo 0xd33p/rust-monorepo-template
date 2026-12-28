@@ -120,22 +120,22 @@ export function assertOverviewContract(
   const operations = database.operations as Array<Record<string, unknown>>
   assertEqual(Array.isArray(operations), true, 'database operations array')
   assertEqual(operations.length > 0, true, 'database operations recorded')
-  const noteCreate = operations.find(
-    (operation) => operation.operation === 'notes_create',
+  const roleCreate = operations.find(
+    (operation) => operation.operation === 'rbac_role_create',
   )
   assertEqual(
-    noteCreate !== undefined,
+    roleCreate !== undefined,
     true,
-    `notes_create operation at ${viewport.label}px`,
+    `rbac_role_create operation at ${viewport.label}px`,
   )
   for (const field of ['requests', 'errors']) {
     assertEqual(
-      typeof noteCreate?.[field],
+      typeof roleCreate?.[field],
       'number',
       `database operation ${field} field`,
     )
   }
-  const operationLatency = noteCreate?.latency_ms as Record<string, unknown>
+  const operationLatency = roleCreate?.latency_ms as Record<string, unknown>
   for (const field of ['p50', 'p95', 'p99']) {
     assertEqual(
       typeof operationLatency[field] === 'number' &&
@@ -154,14 +154,14 @@ export function assertOverviewContract(
   }
   const endpoints = body.endpoints as Array<Record<string, unknown>>
   assertEqual(Array.isArray(endpoints), true, 'endpoints array')
-  const notesEndpoint = endpoints.find(
+  const rolesEndpoint = endpoints.find(
     (endpoint) =>
-      endpoint.method === 'POST' && endpoint.route === '/api/notes',
+      endpoint.method === 'POST' && endpoint.route === '/api/roles',
   )
   assertEqual(
-    notesEndpoint !== undefined,
+    rolesEndpoint !== undefined,
     true,
-    `POST /api/notes endpoint at ${viewport.label}px`,
+    `POST /api/roles endpoint at ${viewport.label}px`,
   )
   for (const field of [
     'requests',
@@ -170,7 +170,7 @@ export function assertOverviewContract(
     'count_429',
   ]) {
     assertEqual(
-      typeof notesEndpoint?.[field],
+      typeof rolesEndpoint?.[field],
       'number',
       `endpoint ${field} field`,
     )

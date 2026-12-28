@@ -11,12 +11,14 @@ import {
   messages,
   type Viewport,
 } from '../../config'
+import { registerUserViaApi } from '../../api'
 import {
   fillAdminLoginForm,
+  fillLoginForm,
   openAdminPortal,
-  openRegister,
-  registerAndWait,
+  openApp,
   submitAdminLogin,
+  submitLogin,
   waitForAlert,
   waitForSignedIn,
 } from '../../ui'
@@ -34,24 +36,11 @@ export async function runMemberGatingStep(
     'hides admin controls from a member and keeps the server authoritative',
     async () => {
       await signOutAdminWithLoading(page)
-      await openRegister(page)
-      await registerAndWait(page, memberEmail, acceptancePassword)
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.adminNavRoles,
-          exact: true,
-        }),
-        0,
-        'roles link for member in Notes',
-      )
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.monitoringNav,
-          exact: true,
-        }),
-        0,
-        'monitoring link for member in Notes',
-      )
+      await registerUserViaApi(memberEmail)
+      await openApp(page)
+      await fillLoginForm(page, memberEmail, acceptancePassword)
+      await submitLogin(page)
+      await waitForSignedIn(page, memberEmail)
       await scenario.screenshot(page, `admin-${viewport.label}-member-hidden`)
 
       await openAdminPortal(page)
@@ -150,10 +139,6 @@ export async function runMemberGatingStep(
         results.adminSession.code,
         'unauthorized',
         'member admin session code',
-      )
-      await waitVisible(
-        page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-        'member Notes after admin rejection',
       )
     },
   )

@@ -1,10 +1,5 @@
 import type { Page, Response } from 'playwright'
-import {
-  assertPath,
-  assertText,
-  waitDetached,
-  waitVisible,
-} from '../assertions'
+import { assertPath, waitVisible } from '../assertions'
 import { baseUrl, messages } from '../config'
 
 export async function openApp(page: Page): Promise<void> {
@@ -89,34 +84,36 @@ export async function registerAndWait(
 }
 
 export async function waitForSignedIn(page: Page, email: string): Promise<void> {
-  await waitVisible(
-    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-    'notes heading',
+  const deadline = Date.now() + 15_000
+  let lastEmail: string | null = null
+  while (Date.now() < deadline) {
+    try {
+      lastEmail = await page.evaluate(async () => {
+        const response = await fetch('/api/auth/me', {
+          credentials: 'same-origin',
+        })
+        if (!response.ok) {
+          return null
+        }
+        const body = (await response.json()) as { email?: unknown }
+        return typeof body.email === 'string' ? body.email : null
+      })
+    } catch {
+      lastEmail = null
+    }
+    if (lastEmail === email) {
+      return
+    }
+    await page.waitForTimeout(100)
+  }
+  throw new Error(
+    `signed-in session for ${email} did not become available (last: ${String(lastEmail)})`,
   )
-  assertPath(page, '/notes', 'notes path after sign-in')
-  await assertText(page.getByText(email, { exact: true }), email, 'signed-in email')
 }
 
 export async function reloadSignedIn(page: Page, email: string): Promise<void> {
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await waitVisible(
-    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-    'notes heading after reload',
-  )
-  await assertText(page.getByText(email, { exact: true }), email, 'reloaded email')
-}
-
-export async function signOut(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
-  await waitVisible(
-    page.getByRole('heading', { name: messages.loginHeading, exact: true }),
-    'login heading after sign-out',
-  )
-  assertPath(page, '/login', 'login path after sign-out')
-  await waitDetached(
-    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-    'notes heading after sign-out',
-  )
+  await waitForSignedIn(page, email)
 }
 
 export async function switchToLogin(page: Page): Promise<void> {

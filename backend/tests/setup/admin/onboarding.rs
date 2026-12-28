@@ -46,19 +46,10 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
     let me = common::send(&app, common::me_request(Some(&cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
     assert_eq!(me.json()["email"], "admin@example.com");
-
-    let created_note = common::send(
-        &app,
-        common::notes::create_note_request(
-            Some(&cookie),
-            common::notes::note_payload("Admin note", "body"),
-        ),
-    )
-    .await;
-    assert_eq!(created_note.status, StatusCode::CREATED);
-    let listed = common::send(&app, common::notes::list_notes_request(Some(&cookie))).await;
-    assert_eq!(listed.status, StatusCode::OK);
-    assert_eq!(listed.json().as_array().expect("notes array").len(), 1);
+    assert_eq!(
+        me.json()["permissions"],
+        json!(common::database::role_permission_codes(&pool, "admin").await)
+    );
 
     assert_eq!(user_roles(&pool, admin_id).await, vec!["admin".to_owned()]);
     assert_eq!(

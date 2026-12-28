@@ -5,17 +5,15 @@ import {
   assertText,
   waitVisible,
   type Scenario,
-} from '../assertions'
+} from '../../assertions'
 import { messages, type Viewport } from '../config'
 import {
   assertDescribedByText,
   assertDesignFieldError,
   assertLoadingButton,
-  assertNoteCount,
-  fillNoteForm,
-  submitCreateNote,
   waitForAlert,
-} from '../ui'
+} from '../../ui'
+import { assertNoteCount, fillNoteForm, submitCreateNote } from './ui'
 import {
   assertNoteComposerDesignSystem,
   assertNotesShellDesignSystem,

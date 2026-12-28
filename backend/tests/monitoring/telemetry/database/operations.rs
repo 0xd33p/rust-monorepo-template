@@ -15,8 +15,6 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
     let admin_email = "db-ops-admin@example.com";
     let password = "Database Operations Password 2026!";
     let user_email = "db-ops-user@example.com";
-    let title = "Private database title 7f3a";
-    let body_text = "Private database body 9b2c";
 
     let status = common::send(&app, common::setup_api::status_request()).await;
     assert_eq!(status.status, StatusCode::OK);
@@ -54,25 +52,6 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
     .await;
     assert_eq!(failed.status, StatusCode::UNAUTHORIZED);
 
-    let created = common::send(
-        &app,
-        common::notes::create_note_request(
-            Some(&admin_cookie),
-            common::notes::note_payload(title, body_text),
-        ),
-    )
-    .await;
-    assert_eq!(created.status, StatusCode::CREATED);
-    let note_id = created.json()["id"].as_str().expect("note id").to_owned();
-    let listed = common::send(&app, common::notes::list_notes_request(Some(&admin_cookie))).await;
-    assert_eq!(listed.status, StatusCode::OK);
-    let deleted = common::send(
-        &app,
-        common::notes::delete_note_request(Some(&admin_cookie), &note_id),
-    )
-    .await;
-    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
-
     let permissions = common::send(
         &app,
         common::management_api::permissions_request(Some(&admin_cookie)),
@@ -89,7 +68,7 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         &app,
         common::management_api::create_role_request(
             Some(&admin_cookie),
-            json!({ "name": "Database auditor", "permissions": ["notes:read"] }),
+            json!({ "name": "Database auditor", "permissions": ["monitoring:read"] }),
         ),
     )
     .await;
@@ -102,7 +81,7 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         &app,
         common::management_api::create_role_request(
             Some(&admin_cookie),
-            json!({ "name": "Database auditor", "permissions": ["notes:read"] }),
+            json!({ "name": "Database auditor", "permissions": ["monitoring:read"] }),
         ),
     )
     .await;
@@ -113,7 +92,7 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         common::management_api::update_role_request(
             Some(&admin_cookie),
             &role_id,
-            json!({ "name": "Database auditor", "permissions": ["notes:read", "notes:update"] }),
+            json!({ "name": "Database auditor", "permissions": ["monitoring:read", "roles:manage"] }),
         ),
     )
     .await;
@@ -183,9 +162,6 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         "auth_register",
         "setup_status",
         "setup_complete",
-        "notes_list",
-        "notes_create",
-        "notes_delete",
         "rbac_permission_check",
         "rbac_effective_permissions",
         "rbac_permission_list",
@@ -231,9 +207,6 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         admin_email,
         user_email,
         password,
-        title,
-        body_text,
-        note_id.as_str(),
         admin_cookie.as_str(),
         user_cookie.as_str(),
         login_cookie.as_str(),

@@ -16,7 +16,7 @@ async fn registered_cookie(app: &axum::Router) -> String {
 
 #[sqlx::test]
 async fn me_returns_the_signed_in_user_and_requires_a_session(pool: PgPool) {
-    let app = common::setup(pool).await;
+    let app = common::setup(pool.clone()).await;
     let register = common::send(
         &app,
         common::register_request("me@example.com", common::VALID_PASSWORD),
@@ -29,7 +29,7 @@ async fn me_returns_the_signed_in_user_and_requires_a_session(pool: PgPool) {
     let mut expected = user;
     expected.as_object_mut().expect("user object").insert(
         "permissions".to_owned(),
-        json!(["notes:create", "notes:delete", "notes:read", "notes:update"]),
+        json!(common::database::role_permission_codes(&pool, "member").await),
     );
 
     let first = common::send(&app, common::me_request(Some(&cookie))).await;

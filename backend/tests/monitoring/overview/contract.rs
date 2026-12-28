@@ -16,10 +16,10 @@ async fn overview_returns_live_snapshot_endpoint_breakdown_and_no_store_header(p
     let me = common::send(&app, common::me_request(Some(&admin.cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
 
-    let missing_note = Uuid::new_v4();
+    let missing_role = Uuid::new_v4();
     let deleted = common::send(
         &app,
-        common::notes::delete_note_request(Some(&admin.cookie), &missing_note.to_string()),
+        common::management_api::delete_role_request(Some(&admin.cookie), &missing_role.to_string()),
     )
     .await;
     assert_eq!(deleted.status, StatusCode::NOT_FOUND);
@@ -85,8 +85,8 @@ async fn overview_returns_live_snapshot_endpoint_breakdown_and_no_store_header(p
 
     let delete_endpoint = endpoints
         .iter()
-        .find(|endpoint| endpoint["method"] == "DELETE" && endpoint["route"] == "/api/notes/{id}")
-        .expect("template route for DELETE note");
+        .find(|endpoint| endpoint["method"] == "DELETE" && endpoint["route"] == "/api/roles/{id}")
+        .expect("template route for DELETE role");
     assert!(
         delete_endpoint["requests"]
             .as_u64()
@@ -101,8 +101,8 @@ async fn overview_returns_live_snapshot_endpoint_breakdown_and_no_store_header(p
         "overview request leaked into endpoints: {endpoints:?}"
     );
     assert!(
-        !response.text().contains(&missing_note.to_string()),
-        "raw note id leaked into overview"
+        !response.text().contains(&missing_role.to_string()),
+        "raw path id leaked into overview"
     );
 }
 

@@ -13,7 +13,6 @@ import {
 } from '../assertions'
 import { acceptancePassword, messages } from '../config'
 import {
-  assertEmptyNotes,
   clickSetupSubmit,
   fillSetupForm,
   openSetup,
@@ -22,6 +21,7 @@ import {
   waitForAlert,
   waitForSignedIn,
 } from '../ui'
+import { productConfig } from '../product/config'
 
 export async function runOnboardingJourney(
   scenario: Scenario,
@@ -194,13 +194,15 @@ export async function runOnboardingJourney(
   )
 
   await scenario.step(
-    'completes setup and signs the admin into Notes',
+    'completes setup and signs the admin into the product home',
     async () => {
       await fillSetupForm(mobilePage, adminEmail, acceptancePassword)
       const response = await submitSetup(mobilePage)
       await assertEqual(response.status(), 201, 'setup completion status')
       await waitForSignedIn(mobilePage, adminEmail)
-      await assertEmptyNotes(mobilePage)
+      await mobilePage.waitForURL(
+        (url) => url.pathname === productConfig.homePath,
+      )
       await waitDetached(
         mobilePage.getByRole('heading', {
           name: messages.setupHeading,
@@ -218,7 +220,9 @@ export async function runOnboardingJourney(
       )
       await scenario.screenshot(mobilePage, 'onboarding-390-complete')
       await reloadSignedIn(mobilePage, adminEmail)
-      await assertEmptyNotes(mobilePage)
+      await mobilePage.waitForURL(
+        (url) => url.pathname === productConfig.homePath,
+      )
     },
   )
 

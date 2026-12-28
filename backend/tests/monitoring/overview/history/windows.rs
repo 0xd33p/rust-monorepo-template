@@ -114,8 +114,8 @@ async fn injected_clock_records_bounded_history_and_filters_windows(pool: PgPool
     clock.advance(chrono::Duration::minutes(6));
     monitoring.record_sample();
 
-    let notes = common::send(&app, common::notes::list_notes_request(Some(&admin.cookie))).await;
-    assert_eq!(notes.status, StatusCode::OK);
+    let me = common::send(&app, common::me_request(Some(&admin.cookie))).await;
+    assert_eq!(me.status, StatusCode::OK);
     clock.advance(chrono::Duration::minutes(6));
     monitoring.record_sample();
 
