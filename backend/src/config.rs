@@ -64,6 +64,7 @@ pub struct Config {
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
     pub setup_token: Option<SetupToken>,
+    pub metrics_bind_addr: Option<SocketAddr>,
 }
 
 #[derive(Debug, Error)]
@@ -121,6 +122,7 @@ impl Config {
             DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS,
         )?;
         let setup_token = parse_setup_token()?;
+        let metrics_bind_addr = parse_metrics_bind_addr()?;
 
         let throttle = ThrottleConfig {
             auth_ip_max_requests: parse_positive_u32(
@@ -145,6 +147,7 @@ impl Config {
             session_absolute_timeout,
             throttle,
             setup_token,
+            metrics_bind_addr,
         })
     }
 }
@@ -179,5 +182,20 @@ fn parse_setup_token() -> Result<Option<SetupToken>, ConfigError> {
         Err(env::VarError::NotUnicode(_)) => Err(ConfigError::InvalidSetupToken),
         Ok(value) if value.is_empty() => Ok(None),
         Ok(value) => SetupToken::parse(value).map(Some),
+    }
+}
+
+fn parse_metrics_bind_addr() -> Result<Option<SocketAddr>, ConfigError> {
+    match env::var("METRICS_BIND_ADDR") {
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => Err(ConfigError::Invalid {
+            name: "METRICS_BIND_ADDR",
+            value: "<non-unicode>".to_owned(),
+        }),
+        Ok(value) if value.is_empty() => Ok(None),
+        Ok(value) => value.parse().map(Some).map_err(|_| ConfigError::Invalid {
+            name: "METRICS_BIND_ADDR",
+            value,
+        }),
     }
 }

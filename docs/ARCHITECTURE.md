@@ -32,7 +32,7 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
 │   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
 │   │   ├── cli/              # Operator CLI (`admin grant <email>`)
-│   │   └── features/         # auth, health, notes, rbac, setup
+│   │   └── features/         # auth, health, monitoring, notes, rbac, setup
 │   ├── migrations/           # SQLx migrations applied on startup
 │   ├── tests/                # HTTP-seam tests against real PostgreSQL
 │   ├── .sqlx/                # Committed SQLx offline query cache
@@ -107,6 +107,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
 | `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
 | `features/health` | `GET /api/health` and `GET /api/ready` |
+| `features/monitoring` | Per-instance Prometheus registry, HTTP request telemetry middleware, and internal `/metrics` listener router |
 | `cli` | Operator subcommands that run without the HTTP server |
 
 ### 3.3 HTTP API Contract
@@ -268,11 +269,16 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
 | CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint and production build, and commitlint; Lefthook validates commit messages locally |
-| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted) plus `GET /api/health` liveness and `GET /api/ready` readiness |
+| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, and optional internal Prometheus metrics (see [Monitoring](#monitoring)) |
 
 ### Configuration
 
-Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `SETUP_TOKEN`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `SETUP_TOKEN`, optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
+
+### Monitoring
+
+- **Internal Prometheus listener:** `METRICS_BIND_ADDR` is disabled when unset or empty. When set, the backend validates and binds it before serving, serves only `GET /metrics` with Prometheus text exposition and no session authentication, shuts it down with the main server, and fails startup on invalid configuration or bind failure. Keep it on loopback or an internal network and never proxy `/metrics` from the public origin.
+- **Instance and label safety:** each application instance owns its registry rather than using process-global state. HTTP telemetry uses matched route templates and fixed labels, excludes health, readiness, metrics, and monitoring traffic, and never places raw path parameters, query strings, PII, or Note content in labels. Feature-level expectations live in [FEATURES.md](FEATURES.md).
 
 ### First-run setup
 
@@ -566,7 +572,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 ## 9. Future Considerations / Roadmap
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
-- `monitoring:read` is seeded in the permission catalogue but has no route yet; monitoring is not built.
+- `monitoring:read` is seeded in the permission catalogue; the authenticated monitoring overview and screen are not built yet.
 - Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.

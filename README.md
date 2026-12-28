@@ -27,7 +27,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
-| 🚀 Operations | `/api/health` and `/api/ready`, migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
+| 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -117,6 +117,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `BIND_ADDR` | Backend listen address | `127.0.0.1:3000` |
+| `METRICS_BIND_ADDR` | Optional internal Prometheus metrics listener address; unset or empty disables it (see [Monitoring](docs/ARCHITECTURE.md#monitoring)) | unset |
 | `DATABASE_URL` | PostgreSQL connection URL | required |
 | `APP_ORIGIN` | Public frontend origin for request checks | `http://localhost:5173` |
 | `COOKIE_SECURE` | Secure session cookie; `.env.example` sets `false` for local HTTP | `true` |

@@ -29,7 +29,7 @@ use notes_backend::{
         ThrottleConfig,
     },
     db,
-    features::auth::throttle::AuthIpLimiter,
+    features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
     state::AppState,
 };
 use serde_json::{Value, json};
@@ -119,6 +119,7 @@ fn state_with_settings(
         throttle,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
         setup_token,
+        monitoring: Monitoring::new(),
     }
 }
 
@@ -195,6 +196,12 @@ async fn setup_router(state: AppState) -> Router {
         .await
         .expect("database migrations should run");
     app::router(state)
+}
+
+pub async fn setup_with_monitoring(pool: PgPool) -> (Router, Monitoring) {
+    let state = state(pool);
+    let monitoring = state.monitoring.clone();
+    (setup_router(state).await, monitoring)
 }
 
 pub async fn setup_with_lifetimes(

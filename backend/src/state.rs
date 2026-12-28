@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use crate::{
     config::{Config, SetupToken, ThrottleConfig},
-    features::auth::throttle::AuthIpLimiter,
+    features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
 };
 
 #[derive(Clone)]
@@ -17,6 +17,7 @@ pub struct AppState {
     pub throttle: ThrottleConfig,
     pub auth_ip_limiter: Arc<AuthIpLimiter>,
     pub setup_token: Option<SetupToken>,
+    pub monitoring: Monitoring,
 }
 
 impl AppState {
@@ -30,6 +31,7 @@ impl AppState {
             throttle: config.throttle.clone(),
             auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
             setup_token: config.setup_token.clone(),
+            monitoring: Monitoring::new(),
         }
     }
 }
