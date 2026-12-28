@@ -47,7 +47,6 @@ export default function App({ initialState }: AppProps) {
   if (state.status === 'setup') {
     return (
       <SetupScreen
-        tokenConfigured={state.tokenConfigured}
         onAuthenticated={handleAuthenticated}
         onSetupCompleted={handleSetupCompleted}
       />

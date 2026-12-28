@@ -31,7 +31,6 @@ impl BackendProcess {
             .env("COOKIE_SECURE", "false")
             .env("LOG_FILTER", "info")
             .env("SQLX_OFFLINE", "true")
-            .env_remove("SETUP_TOKEN")
             .env_remove("METRICS_BIND_ADDR")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

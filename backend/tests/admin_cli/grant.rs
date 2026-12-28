@@ -102,15 +102,10 @@ async fn granting_an_existing_admin_is_idempotent_and_keeps_setup_owner(pool: Pg
 
 #[sqlx::test]
 async fn completed_setup_recovery_grants_member_admin_without_transferring_owner(pool: PgPool) {
-    let app =
-        common::setup_with_setup_token(pool.clone(), Some(common::setup_api::SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let onboarding = common::send(
         &app,
-        common::setup_api::admin_request(
-            common::setup_api::SETUP_TOKEN,
-            "owner@example.com",
-            common::VALID_PASSWORD,
-        ),
+        common::setup_api::admin_request("owner@example.com", common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(onboarding.status, StatusCode::CREATED);

@@ -8,8 +8,7 @@ use crate::support::{self, database_url, register, run, stderr};
 
 #[sqlx::test]
 async fn cli_grant_prevents_onboarding_from_completing_setup(pool: PgPool) {
-    let app =
-        common::setup_with_setup_token(pool.clone(), Some(common::setup_api::SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let user_id = register(&app, "cli-first@example.com").await;
     let database_url = database_url(&pool).await;
 
@@ -27,11 +26,7 @@ async fn cli_grant_prevents_onboarding_from_completing_setup(pool: PgPool) {
 
     let onboarding = common::send(
         &app,
-        common::setup_api::admin_request(
-            common::setup_api::SETUP_TOKEN,
-            "onboarding@example.com",
-            common::VALID_PASSWORD,
-        ),
+        common::setup_api::admin_request("onboarding@example.com", common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(onboarding.status, StatusCode::CONFLICT);
@@ -49,8 +44,7 @@ async fn cli_grant_prevents_onboarding_from_completing_setup(pool: PgPool) {
 
 #[sqlx::test]
 async fn onboarding_completing_setup_while_cli_awaits_confirmation_wins(pool: PgPool) {
-    let app =
-        common::setup_with_setup_token(pool.clone(), Some(common::setup_api::SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let user_id = register(&app, "late-cli@example.com").await;
     let database_url = database_url(&pool).await;
 
@@ -61,11 +55,7 @@ async fn onboarding_completing_setup_while_cli_awaits_confirmation_wins(pool: Pg
 
     let onboarding = common::send(
         &app,
-        common::setup_api::admin_request(
-            common::setup_api::SETUP_TOKEN,
-            "onboarding@example.com",
-            common::VALID_PASSWORD,
-        ),
+        common::setup_api::admin_request("onboarding@example.com", common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(onboarding.status, StatusCode::CREATED);
@@ -87,8 +77,7 @@ async fn onboarding_completing_setup_while_cli_awaits_confirmation_wins(pool: Pg
 
 #[sqlx::test]
 async fn onboarding_and_cli_contend_for_setup_lock_with_one_winner(pool: PgPool) {
-    let app =
-        common::setup_with_setup_token(pool.clone(), Some(common::setup_api::SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let target_id = register(&app, "contended-cli@example.com").await;
     let database_url = database_url(&pool).await;
 
@@ -111,7 +100,6 @@ async fn onboarding_and_cli_contend_for_setup_lock_with_one_winner(pool: PgPool)
         common::send(
             &app_for_onboarding,
             common::setup_api::admin_request(
-                common::setup_api::SETUP_TOKEN,
                 "contended-onboarding@example.com",
                 common::VALID_PASSWORD,
             ),

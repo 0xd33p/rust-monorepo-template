@@ -3,11 +3,9 @@ import { ApiError, apiFetch, isRecord, readApiError } from './client'
 
 export interface SetupStatus {
   required: boolean
-  token_configured: boolean
 }
 
 export interface SetupAdminInput {
-  token: string
   email: string
   password: string
 }
@@ -20,17 +18,12 @@ export async function fetchSetupStatus(): Promise<SetupStatus> {
   }
 
   const body: unknown = await response.json()
-  if (
-    !isRecord(body) ||
-    typeof body.required !== 'boolean' ||
-    typeof body.token_configured !== 'boolean'
-  ) {
+  if (!isRecord(body) || typeof body.required !== 'boolean') {
     throw new ApiError(response.status, 'invalid_response')
   }
 
   return {
     required: body.required,
-    token_configured: body.token_configured,
   }
 }
 
@@ -39,7 +32,6 @@ export async function createFirstAdmin(input: SetupAdminInput): Promise<User> {
     method: 'POST',
     csrf: true,
     body: JSON.stringify({
-      token: input.token,
       email: input.email,
       password: input.password,
     }),

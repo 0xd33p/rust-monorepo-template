@@ -8,11 +8,7 @@ use crate::{common, telemetry::rendered_metrics};
 
 #[sqlx::test]
 async fn database_operations_record_feature_boundaries_without_sensitive_labels(pool: PgPool) {
-    let (app, monitoring) = common::setup_with_monitoring_and_setup_token(
-        pool.clone(),
-        Some(common::setup_api::SETUP_TOKEN),
-    )
-    .await;
+    let (app, monitoring) = common::setup_with_monitoring(pool.clone()).await;
     let admin_email = "db-ops-admin@example.com";
     let password = "Database Operations Password 2026!";
     let user_email = "db-ops-user@example.com";
@@ -23,7 +19,7 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
     assert_eq!(status.status, StatusCode::OK);
     let setup = common::send(
         &app,
-        common::setup_api::admin_request(common::setup_api::SETUP_TOKEN, admin_email, password),
+        common::setup_api::admin_request(admin_email, password),
     )
     .await;
     assert_eq!(setup.status, StatusCode::CREATED);

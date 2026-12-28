@@ -27,27 +27,12 @@ pub fn command(database_url: &str) -> Command {
     command.current_dir(env!("CARGO_MANIFEST_DIR"));
     command.env("DATABASE_URL", database_url);
     command.env("LOG_FILTER", "info");
-    command.env_remove("SETUP_TOKEN");
     command
 }
 
 pub fn run(database_url: &str, args: &[&str], input: &str) -> Output {
     let mut command = command(database_url);
     command.args(args);
-    run_command(command, input)
-}
-
-pub fn run_with_env(
-    database_url: &str,
-    args: &[&str],
-    input: &str,
-    envs: &[(&str, &str)],
-) -> Output {
-    let mut command = command(database_url);
-    command.args(args);
-    for (name, value) in envs {
-        command.env(name, value);
-    }
     run_command(command, input)
 }
 

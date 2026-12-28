@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use tower_sessions::Session;
 
 use crate::{
-    config::SetupToken,
     error::AppError,
     extract::ApiJson,
     features::{
@@ -21,25 +20,18 @@ use crate::{
     state::AppState,
 };
 
-mod startup;
 mod store;
-mod token;
 
-use startup::remove_token_file;
-pub use startup::{SETUP_TOKEN_FILE, prepare_startup};
 use store::CompleteSetupError;
 pub(crate) use store::{GrantAdminError, grant_admin, setup_phase};
 
 #[derive(Serialize)]
 struct SetupStatusResponse {
     required: bool,
-    token_configured: bool,
 }
 
 #[derive(Deserialize)]
 struct SetupAdminRequest {
-    #[serde(default)]
-    token: String,
     email: String,
     password: String,
 }
@@ -68,7 +60,6 @@ async fn status(State(state): State<AppState>) -> Result<Response, AppError> {
         })?;
     let body = Json(SetupStatusResponse {
         required: completed.is_none(),
-        token_configured: completed.is_none() && state.setup_token.is_some(),
     });
     Ok(([(header::CACHE_CONTROL, "no-store")], body).into_response())
 }
@@ -92,16 +83,6 @@ async fn create_admin(
         })?;
     if completed.is_some() {
         return Err(AppError::setup_completed());
-    }
-
-    let Some(expected_token) = state.setup_token.as_ref().map(SetupToken::as_str) else {
-        tracing::warn!("setup requested while unavailable");
-        return Err(AppError::setup_unavailable());
-    };
-
-    if !token::constant_time_eq(payload.token.as_bytes(), expected_token.as_bytes()) {
-        tracing::warn!("setup rejected an invalid token");
-        return Err(AppError::invalid_setup_token());
     }
 
     let email = auth::validation::normalize_email(&payload.email)
@@ -130,9 +111,6 @@ async fn create_admin(
     };
 
     tracing::info!(user_id = %user.id, "setup completed");
-    if let Some(path) = state.setup_token_file.as_deref() {
-        remove_token_file(path);
-    }
 
     auth::session::establish(
         &auth_session,

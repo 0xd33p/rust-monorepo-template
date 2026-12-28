@@ -1,9 +1,9 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 
 use crate::{
-    config::{Config, SetupToken, ThrottleConfig},
+    config::{Config, ThrottleConfig},
     features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
 };
 
@@ -16,8 +16,6 @@ pub struct AppState {
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
     pub auth_ip_limiter: Arc<AuthIpLimiter>,
-    pub setup_token: Option<SetupToken>,
-    pub setup_token_file: Option<PathBuf>,
     pub monitoring: Monitoring,
 }
 
@@ -32,8 +30,6 @@ impl AppState {
             session_absolute_timeout: config.session_absolute_timeout,
             throttle: config.throttle.clone(),
             auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
-            setup_token: config.setup_token.clone(),
-            setup_token_file: None,
             monitoring,
         }
     }

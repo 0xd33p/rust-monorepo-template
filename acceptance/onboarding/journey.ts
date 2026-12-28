@@ -8,11 +8,7 @@ import {
   waitVisible,
   type Scenario,
 } from '../assertions'
-import {
-  acceptancePassword,
-  messages,
-  setupToken,
-} from '../config'
+import { acceptancePassword, messages } from '../config'
 import {
   assertEmptyNotes,
   clickSetupSubmit,
@@ -31,7 +27,6 @@ export async function runOnboardingJourney(
   runId: string,
 ): Promise<void> {
   const adminEmail = `setup-admin-${runId}@example.com`
-  const wrongToken = 'wrong-setup-token-000000'
   const setupRequests: string[] = []
   const pages = [
     { page: mobilePage, label: '390' },
@@ -59,12 +54,12 @@ export async function runOnboardingJourney(
           messages.setupDescription,
           'setup description',
         )
-        for (const label of [
-          'Mã thiết lập',
-          'Email',
-          'Mật khẩu',
-          'Xác nhận mật khẩu',
-        ]) {
+        await assertCount(
+          page.getByLabel('Mã thiết lập', { exact: true }),
+          0,
+          'setup token input count',
+        )
+        for (const label of ['Email', 'Mật khẩu', 'Xác nhận mật khẩu']) {
           await waitVisible(
             page.getByLabel(label, { exact: true }),
             `${label} input`,
@@ -91,7 +86,6 @@ export async function runOnboardingJourney(
         const requestsBefore = setupRequests.length
         await fillSetupForm(
           page,
-          setupToken,
           adminEmail,
           acceptancePassword,
           'different password 2026',
@@ -121,12 +115,7 @@ export async function runOnboardingJourney(
     'maps setup validation errors to Vietnamese at both widths',
     async () => {
       for (const { page, label } of pages) {
-        await fillSetupForm(
-          page,
-          setupToken,
-          'not-an-email',
-          acceptancePassword,
-        )
+        await fillSetupForm(page, 'not-an-email', acceptancePassword)
         const emailResponse = await submitSetup(page)
         await assertEqual(
           emailResponse.status(),
@@ -139,7 +128,7 @@ export async function runOnboardingJourney(
           `setup email error at ${label}px`,
         )
 
-        await fillSetupForm(page, setupToken, adminEmail, 'short')
+        await fillSetupForm(page, adminEmail, 'short')
         const passwordResponse = await submitSetup(page)
         await assertEqual(
           passwordResponse.status(),
@@ -157,42 +146,9 @@ export async function runOnboardingJourney(
   )
 
   await scenario.step(
-    'rejects the wrong setup token at both widths',
-    async () => {
-      for (const { page, label } of pages) {
-        await fillSetupForm(page, wrongToken, adminEmail, acceptancePassword)
-        const response = await submitSetup(page)
-        await assertEqual(
-          response.status(),
-          403,
-          `setup wrong token status at ${label}px`,
-        )
-        await waitForAlert(
-          page,
-          messages.invalidSetupToken,
-          `setup token error at ${label}px`,
-        )
-        await waitVisible(
-          page.getByRole('heading', {
-            name: messages.setupHeading,
-            exact: true,
-          }),
-          `setup heading after wrong token at ${label}px`,
-        )
-        await scenario.screenshot(page, `onboarding-${label}-token-error`)
-      }
-    },
-  )
-
-  await scenario.step(
     'completes setup and signs the admin into Notes',
     async () => {
-      await fillSetupForm(
-        mobilePage,
-        setupToken,
-        adminEmail,
-        acceptancePassword,
-      )
+      await fillSetupForm(mobilePage, adminEmail, acceptancePassword)
       const response = await submitSetup(mobilePage)
       await assertEqual(response.status(), 201, 'setup completion status')
       await waitForSignedIn(mobilePage, adminEmail)

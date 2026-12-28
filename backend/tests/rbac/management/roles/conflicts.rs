@@ -167,15 +167,10 @@ async fn builtin_roles_are_immutable_and_assigned_roles_cannot_be_deleted(pool: 
 
 #[sqlx::test]
 async fn editing_a_role_cannot_remove_the_protected_owner_roles_manage_capability(pool: PgPool) {
-    let app =
-        common::setup_with_setup_token(pool.clone(), Some(common::setup_api::SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let owner = common::send(
         &app,
-        common::setup_api::admin_request(
-            common::setup_api::SETUP_TOKEN,
-            "role-owner@example.com",
-            common::VALID_PASSWORD,
-        ),
+        common::setup_api::admin_request("role-owner@example.com", common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(owner.status, StatusCode::CREATED);

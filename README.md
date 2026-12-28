@@ -21,7 +21,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | --- | --- |
 | 🔐 Auth & sessions | Register, sign in and sign out with email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; 7-day idle and 30-day absolute expiry; background cleanup |
 | 🛡️ Abuse protection | Per-IP throttling on `/api/auth/*`, persisted per-user lockout after repeated failed sign-ins, and generic sign-in errors that do not reveal registered emails |
-| 👑 First-run onboarding | Durable setup state, auto-generated `.setup-token` or operator-supplied `SETUP_TOKEN`, first admin creation, protected owner, and no default credentials |
+| 👑 First-run onboarding | Durable setup state, first admin creation through the UI, protected owner, and no default credentials |
 | 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screen for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
@@ -90,13 +90,7 @@ Stop PostgreSQL with `docker compose down`, or remove its data volume with `dock
 
 ## 👑 First-run admin
 
-On a fresh database, leave `SETUP_TOKEN` unset: backend startup generates a token in `.setup-token` in its working directory (`backend/.setup-token` when started with `cd backend && cargo run`) and logs only the path. Read it and enter it on the onboarding screen:
-
-```sh
-cat backend/.setup-token
-```
-
-Open <http://localhost:5173> and complete setup at `/`. You can supply your own token with `SETUP_TOKEN` (16–256 non-whitespace characters) in `backend/.env` instead. Setup is permanently disabled after completion; see [First-run setup](docs/ARCHITECTURE.md#first-run-setup) for file permissions, reuse, cleanup, and fallback behavior.
+On a fresh database, open <http://localhost:5173>, enter the first admin's email, password, and password confirmation, and complete setup at `/`. Setup is permanently disabled after completion; see [First-run setup](docs/ARCHITECTURE.md#first-run-setup) for behavior details.
 
 To recover an existing user as admin from the server:
 
@@ -105,7 +99,7 @@ cd backend
 cargo run -- admin grant user@example.com
 ```
 
-The command shows the matched user and waits for confirmation. Passwords and setup tokens are never logged.
+The command shows the matched user and waits for confirmation. Passwords are never logged.
 
 ## ⚙️ Configuration
 
@@ -125,10 +119,9 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `AUTH_IP_WINDOW_SECS` | Per-IP throttling window | `60` |
 | `LOGIN_MAX_FAILURES` | Failed sign-ins before per-user lockout | `5` |
 | `LOGIN_LOCKOUT_SECS` | Per-user lockout duration | `900` (15 minutes) |
-| `SETUP_TOKEN` | Optional first-run setup token, 16–256 non-whitespace characters; unset uses generated `.setup-token` when setup is pending (see [First-run setup](docs/ARCHITECTURE.md#first-run-setup)) | unset (auto-generated) |
 | `SQLX_OFFLINE` | Build from committed SQLx query metadata | `true` |
 
-For production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, and remove `SETUP_TOKEN` after onboarding.
+For production, terminate TLS, set `COOKIE_SECURE=true`, and point `APP_ORIGIN` at the public HTTPS origin.
 
 ### Monitoring overview
 

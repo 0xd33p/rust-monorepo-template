@@ -8,11 +8,7 @@ use crate::{
 };
 
 async fn onboard_owner(app: &axum::Router, email: &str) -> (Uuid, String) {
-    let response = common::send(
-        app,
-        setup_api::admin_request(setup_api::SETUP_TOKEN, email, common::VALID_PASSWORD),
-    )
-    .await;
+    let response = common::send(app, setup_api::admin_request(email, common::VALID_PASSWORD)).await;
     assert_eq!(response.status, StatusCode::CREATED);
     let id = Uuid::parse_str(response.json()["id"].as_str().expect("owner id")).expect("UUID");
     (id, response.session_cookie_pair())
@@ -20,7 +16,7 @@ async fn onboard_owner(app: &axum::Router, email: &str) -> (Uuid, String) {
 
 #[sqlx::test]
 async fn protected_owner_cannot_be_demoted_or_deleted(pool: PgPool) {
-    let app = common::setup_with_setup_token(pool.clone(), Some(setup_api::SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let (owner_id, owner_cookie) = onboard_owner(&app, "protected-owner@example.com").await;
     let other_admin = register_admin(&app, &pool, "other-admin@example.com").await;
     let owner_search = common::send(

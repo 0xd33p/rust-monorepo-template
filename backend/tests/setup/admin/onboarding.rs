@@ -8,11 +8,11 @@ use uuid::Uuid;
 use crate::common;
 
 use crate::common::database::{setup_row, user_roles};
-use common::setup_api::{SETUP_TOKEN, admin_request};
+use common::setup_api::admin_request;
 
 #[sqlx::test]
 async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
-    let app = common::setup_with_setup_token(pool.clone(), Some(SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let password = "setup admin password 2026";
 
     let registered = common::send(
@@ -24,11 +24,7 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
     let member_id =
         Uuid::parse_str(registered.json()["id"].as_str().expect("member id")).expect("member UUID");
 
-    let response = common::send(
-        &app,
-        admin_request(SETUP_TOKEN, "  Admin@Example.COM  ", password),
-    )
-    .await;
+    let response = common::send(&app, admin_request("  Admin@Example.COM  ", password)).await;
 
     assert_eq!(response.status, StatusCode::CREATED);
     let body = response.json();
@@ -45,7 +41,6 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
         vec!["created_at", "email", "id"]
     );
     assert!(!response.text().contains(password));
-    assert!(!response.text().contains(SETUP_TOKEN));
 
     let cookie = response.session_cookie_pair();
     let me = common::send(&app, common::me_request(Some(&cookie))).await;
@@ -84,10 +79,7 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
     assert!(!password_hash.contains(password));
 
     let status = common::send(&app, common::setup_api::status_request()).await;
-    assert_eq!(
-        status.json(),
-        json!({ "required": false, "token_configured": false })
-    );
+    assert_eq!(status.json(), json!({ "required": false }));
 
     let grant_count: i64 = sqlx::query_scalar(
         r#"
@@ -106,10 +98,10 @@ async fn successful_setup_creates_admin_owner_and_signs_in(pool: PgPool) {
 
 #[sqlx::test]
 async fn replay_after_completion_fails_even_without_remaining_admin(pool: PgPool) {
-    let app = common::setup_with_setup_token(pool.clone(), Some(SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let first = common::send(
         &app,
-        admin_request(SETUP_TOKEN, "owner@example.com", common::VALID_PASSWORD),
+        admin_request("owner@example.com", common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(first.status, StatusCode::CREATED);
@@ -123,23 +115,11 @@ async fn replay_after_completion_fails_even_without_remaining_admin(pool: PgPool
 
     let replay = common::send(
         &app,
-        admin_request(SETUP_TOKEN, "second@example.com", common::VALID_PASSWORD),
+        admin_request("second@example.com", common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(replay.status, StatusCode::CONFLICT);
     assert_eq!(replay.json()["error"]["code"], "setup_completed");
-
-    let app_without_token = common::setup_with_setup_token(pool.clone(), None).await;
-    let replay_without_configured_token = common::send(
-        &app_without_token,
-        admin_request("", "third@example.com", common::VALID_PASSWORD),
-    )
-    .await;
-    assert_eq!(replay_without_configured_token.status, StatusCode::CONFLICT);
-    assert_eq!(
-        replay_without_configured_token.json()["error"]["code"],
-        "setup_completed"
-    );
 
     let user_count: i64 = sqlx::query_scalar("select count(*) from users")
         .fetch_one(&pool)
@@ -153,18 +133,10 @@ async fn replay_after_completion_fails_even_without_remaining_admin(pool: PgPool
 
 #[sqlx::test]
 async fn concurrent_setup_requests_create_one_admin(pool: PgPool) {
-    let app = common::setup_with_setup_token(pool.clone(), Some(SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
 
-    let first_request = admin_request(
-        SETUP_TOKEN,
-        "first-admin@example.com",
-        common::VALID_PASSWORD,
-    );
-    let second_request = admin_request(
-        SETUP_TOKEN,
-        "second-admin@example.com",
-        common::VALID_PASSWORD,
-    );
+    let first_request = admin_request("first-admin@example.com", common::VALID_PASSWORD);
+    let second_request = admin_request("second-admin@example.com", common::VALID_PASSWORD);
     let (first, second) = tokio::join!(
         common::send(&app, first_request),
         common::send(&app, second_request)
