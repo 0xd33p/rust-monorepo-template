@@ -12,7 +12,7 @@ use crate::{
     error::AppError,
     extract::ApiJson,
     features::{
-        monitoring::DatabaseOperation,
+        monitoring::TemplateDatabaseOperation,
         rbac::{AdminPermissionUser, RolesManage},
     },
     state::AppState,
@@ -49,7 +49,7 @@ async fn search_users(
     let users = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::RbacUserSearch,
+            TemplateDatabaseOperation::RbacUserSearch,
             store::search_users(&state.pool, &email),
         )
         .await
@@ -69,7 +69,7 @@ async fn replace_user_roles(
     let update = state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::RbacUserRolesReplace,
+            TemplateDatabaseOperation::RbacUserRolesReplace,
             store::replace_user_roles(&state.pool, user_id, role_ids),
             UserRoleError::is_database_error,
         )
@@ -88,7 +88,7 @@ async fn delete_user(
     state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::RbacUserDeleteCheck,
+            TemplateDatabaseOperation::RbacUserDeleteCheck,
             store::reject_owner_deletion(&state.pool, user_id),
             UserRoleError::is_database_error,
         )

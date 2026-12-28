@@ -12,7 +12,7 @@ use crate::{
     error::AppError,
     features::{
         auth::{AuthBackend, User, session as auth_session_scope},
-        monitoring::DatabaseOperation,
+        monitoring::TemplateDatabaseOperation,
     },
     state::AppState,
 };
@@ -97,7 +97,7 @@ async fn authorize<M: RequiredPermission>(
     let allowed = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::RbacPermissionCheck,
+            TemplateDatabaseOperation::RbacPermissionCheck,
             has_permission(&state.pool, user.id, M::PERMISSION),
         )
         .await

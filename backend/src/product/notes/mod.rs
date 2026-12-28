@@ -10,8 +10,8 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     extract::ApiJson,
-    features::{monitoring::DatabaseOperation, rbac::PermissionUser},
-    product::{NotesCreate, NotesDelete, NotesRead},
+    features::rbac::PermissionUser,
+    product::{NotesCreate, NotesDelete, NotesRead, ProductDatabaseOperation},
     state::AppState,
 };
 
@@ -43,7 +43,7 @@ async fn create(
     let note = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::NotesCreate,
+            ProductDatabaseOperation::NotesCreate,
             insert(&state.pool, user_id, &valid.title, &valid.body),
         )
         .await
@@ -62,7 +62,7 @@ async fn list(
     let notes = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::NotesList,
+            ProductDatabaseOperation::NotesList,
             list_for_owner(&state.pool, user_id),
         )
         .await
@@ -83,7 +83,7 @@ async fn remove(
     let deleted = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::NotesDelete,
+            ProductDatabaseOperation::NotesDelete,
             delete_for_owner(&state.pool, id, user_id),
         )
         .await

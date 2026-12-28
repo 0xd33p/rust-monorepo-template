@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     config::ThrottleConfig,
-    features::monitoring::{DatabaseOperation, Monitoring},
+    features::monitoring::{Monitoring, TemplateDatabaseOperation},
 };
 
 #[derive(Clone)]
@@ -57,7 +57,7 @@ impl AuthnBackend for AuthBackend {
             Some(email) => {
                 self.monitoring
                     .time_database_operation(
-                        DatabaseOperation::AuthUserLookup,
+                        TemplateDatabaseOperation::AuthUserLookup,
                         user::find_by_email(&self.pool, &email),
                     )
                     .await?
@@ -74,7 +74,7 @@ impl AuthnBackend for AuthBackend {
         if self
             .monitoring
             .time_database_operation(
-                DatabaseOperation::AuthThrottleCheck,
+                TemplateDatabaseOperation::AuthThrottleCheck,
                 throttle::is_locked(&self.pool, user.id),
             )
             .await?
@@ -86,7 +86,7 @@ impl AuthnBackend for AuthBackend {
         if verify_off_thread(password, &password_hash).await? {
             self.monitoring
                 .time_database_operation(
-                    DatabaseOperation::AuthThrottleClear,
+                    TemplateDatabaseOperation::AuthThrottleClear,
                     throttle::clear_failures(&self.pool, user.id),
                 )
                 .await?;
@@ -94,7 +94,7 @@ impl AuthnBackend for AuthBackend {
         } else {
             self.monitoring
                 .time_database_operation(
-                    DatabaseOperation::AuthThrottleRecord,
+                    TemplateDatabaseOperation::AuthThrottleRecord,
                     throttle::record_failure(
                         &self.pool,
                         user.id,
@@ -111,7 +111,7 @@ impl AuthnBackend for AuthBackend {
         Ok(self
             .monitoring
             .time_database_operation(
-                DatabaseOperation::AuthSessionLookup,
+                TemplateDatabaseOperation::AuthSessionLookup,
                 user::find_by_id(&self.pool, *user_id),
             )
             .await?)

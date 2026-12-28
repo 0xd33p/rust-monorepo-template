@@ -2,10 +2,12 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 
+use crate::product::ProductDatabaseOperation;
+
 pub const SESSION_CLEANUP_TASK: &str = "session_cleanup";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum DatabaseOperation {
+pub enum TemplateDatabaseOperation {
     AuthUserLookup,
     AuthSessionLookup,
     AuthThrottleCheck,
@@ -14,9 +16,6 @@ pub enum DatabaseOperation {
     AuthRegister,
     SetupStatus,
     SetupComplete,
-    NotesList,
-    NotesCreate,
-    NotesDelete,
     RbacPermissionCheck,
     RbacEffectivePermissions,
     RbacPermissionList,
@@ -30,8 +29,8 @@ pub enum DatabaseOperation {
     SessionCleanup,
 }
 
-impl DatabaseOperation {
-    pub const ALL: [Self; 22] = [
+impl TemplateDatabaseOperation {
+    pub const ALL: [Self; 19] = [
         Self::AuthUserLookup,
         Self::AuthSessionLookup,
         Self::AuthThrottleCheck,
@@ -40,9 +39,6 @@ impl DatabaseOperation {
         Self::AuthRegister,
         Self::SetupStatus,
         Self::SetupComplete,
-        Self::NotesList,
-        Self::NotesCreate,
-        Self::NotesDelete,
         Self::RbacPermissionCheck,
         Self::RbacEffectivePermissions,
         Self::RbacPermissionList,
@@ -66,9 +62,6 @@ impl DatabaseOperation {
             Self::AuthRegister => "auth_register",
             Self::SetupStatus => "setup_status",
             Self::SetupComplete => "setup_complete",
-            Self::NotesList => "notes_list",
-            Self::NotesCreate => "notes_create",
-            Self::NotesDelete => "notes_delete",
             Self::RbacPermissionCheck => "rbac_permission_check",
             Self::RbacEffectivePermissions => "rbac_effective_permissions",
             Self::RbacPermissionList => "rbac_permission_list",
@@ -82,12 +75,101 @@ impl DatabaseOperation {
             Self::SessionCleanup => "session_cleanup",
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DatabaseOperation {
+    Template(TemplateDatabaseOperation),
+    Product(ProductDatabaseOperation),
+}
+
+impl DatabaseOperation {
+    pub const ALL: [Self; OPERATION_COUNT] = combine_operations();
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Template(operation) => operation.as_str(),
+            Self::Product(operation) => operation.as_str(),
+        }
+    }
 
     pub(crate) fn from_label(label: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|operation| operation.as_str() == label)
     }
+}
+
+impl From<TemplateDatabaseOperation> for DatabaseOperation {
+    fn from(operation: TemplateDatabaseOperation) -> Self {
+        Self::Template(operation)
+    }
+}
+
+impl From<ProductDatabaseOperation> for DatabaseOperation {
+    fn from(operation: ProductDatabaseOperation) -> Self {
+        Self::Product(operation)
+    }
+}
+
+const TEMPLATE_OPERATION_COUNT: usize = TemplateDatabaseOperation::ALL.len();
+const PRODUCT_OPERATION_COUNT: usize = ProductDatabaseOperation::ALL.len();
+const OPERATION_COUNT: usize = TEMPLATE_OPERATION_COUNT + PRODUCT_OPERATION_COUNT;
+
+const _: () = assert_operation_labels_are_unique();
+
+const fn assert_operation_labels_are_unique() {
+    let operations = DatabaseOperation::ALL;
+    let mut index = 0;
+    while index < OPERATION_COUNT {
+        let mut other = index + 1;
+        while other < OPERATION_COUNT {
+            if labels_equal(
+                operations[index].as_str().as_bytes(),
+                operations[other].as_str().as_bytes(),
+            ) {
+                panic!("database operation labels must be unique");
+            }
+            other += 1;
+        }
+        index += 1;
+    }
+}
+
+const fn labels_equal(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+const fn combine_operations() -> [DatabaseOperation; OPERATION_COUNT] {
+    let template = TemplateDatabaseOperation::ALL;
+    let product = ProductDatabaseOperation::ALL;
+    let mut combined =
+        [DatabaseOperation::Template(TemplateDatabaseOperation::AuthUserLookup); OPERATION_COUNT];
+
+    let mut template_index = 0;
+    while template_index < TEMPLATE_OPERATION_COUNT {
+        combined[template_index] = DatabaseOperation::Template(template[template_index]);
+        template_index += 1;
+    }
+
+    let mut product_index = 0;
+    while product_index < PRODUCT_OPERATION_COUNT {
+        combined[TEMPLATE_OPERATION_COUNT + product_index] =
+            DatabaseOperation::Product(product[product_index]);
+        product_index += 1;
+    }
+
+    combined
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

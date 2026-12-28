@@ -13,7 +13,7 @@ use crate::{
     error::AppError,
     extract::ApiJson,
     features::{
-        monitoring::{AuthEvent, DatabaseOperation},
+        monitoring::{AuthEvent, TemplateDatabaseOperation},
         rbac::{self, TemplatePermission},
     },
     state::AppState,
@@ -72,7 +72,7 @@ async fn register(
     let user = match state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::AuthRegister,
+            TemplateDatabaseOperation::AuthRegister,
             insert(&state.pool, &email, &password_hash),
             |error| !is_unique_violation(error),
         )
@@ -220,7 +220,7 @@ async fn load_permissions(state: &AppState, user_id: uuid::Uuid) -> Result<Vec<S
     state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::RbacEffectivePermissions,
+            TemplateDatabaseOperation::RbacEffectivePermissions,
             rbac::effective_permissions(&state.pool, user_id),
         )
         .await

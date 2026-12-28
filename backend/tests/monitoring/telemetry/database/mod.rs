@@ -1,3 +1,4 @@
+mod catalogue;
 mod failures;
 mod operations;
 
