@@ -63,7 +63,7 @@ async fn monitoring_read_is_manageable_and_independent_of_roles_manage(pool: PgP
     let member_me = common::send(&app, common::me_request(Some(&member.cookie))).await;
     assert_eq!(
         member_me.json()["permissions"],
-        json!(member_permission_codes())
+        json!(member_permission_codes(&pool).await)
     );
 
     let created = common::send(

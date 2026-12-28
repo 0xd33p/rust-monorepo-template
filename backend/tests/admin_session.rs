@@ -4,18 +4,9 @@ use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
-const ADMIN_PERMISSIONS: [&str; 6] = [
-    "monitoring:read",
-    "notes:create",
-    "notes:delete",
-    "notes:read",
-    "notes:update",
-    "roles:manage",
-];
-
 #[sqlx::test]
 async fn admin_area_requires_a_fresh_login_even_for_the_onboarded_admin(pool: PgPool) {
-    let app = common::setup(pool).await;
+    let app = common::setup(pool.clone()).await;
     let email = "portal-admin@example.com";
     let setup = common::send(
         &app,
@@ -23,15 +14,16 @@ async fn admin_area_requires_a_fresh_login_even_for_the_onboarded_admin(pool: Pg
     )
     .await;
     assert_eq!(setup.status, StatusCode::CREATED);
-    let notes_cookie = setup.session_cookie_pair();
+    let user_cookie = setup.session_cookie_pair();
+    let admin_permissions = common::database::role_permission_codes(&pool, "admin").await;
 
-    let me = common::send(&app, common::me_request(Some(&notes_cookie))).await;
+    let me = common::send(&app, common::me_request(Some(&user_cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
-    assert_eq!(me.json()["permissions"], json!(ADMIN_PERMISSIONS));
+    assert_eq!(me.json()["permissions"], json!(admin_permissions));
 
     let roles = common::send(
         &app,
-        common::management_api::roles_request(Some(&notes_cookie)),
+        common::management_api::roles_request(Some(&user_cookie)),
     )
     .await;
     assert_eq!(roles.status, StatusCode::UNAUTHORIZED);
@@ -39,48 +31,44 @@ async fn admin_area_requires_a_fresh_login_even_for_the_onboarded_admin(pool: Pg
 
     let overview = common::send(
         &app,
-        common::monitoring::overview_request(Some(&notes_cookie)),
+        common::monitoring::overview_request(Some(&user_cookie)),
     )
     .await;
     assert_eq!(overview.status, StatusCode::UNAUTHORIZED);
     assert_eq!(overview.json()["error"]["code"], "unauthorized");
 
-    let session = common::send(&app, common::admin_session_request(Some(&notes_cookie))).await;
+    let session = common::send(&app, common::admin_session_request(Some(&user_cookie))).await;
     assert_eq!(session.status, StatusCode::UNAUTHORIZED);
     assert_eq!(session.json()["error"]["code"], "unauthorized");
 
     let wrong = common::send(
         &app,
-        common::admin_login_request_with_cookie(
-            email,
-            "wrong password 123456",
-            Some(&notes_cookie),
-        ),
+        common::admin_login_request_with_cookie(email, "wrong password 123456", Some(&user_cookie)),
     )
     .await;
     assert_eq!(wrong.status, StatusCode::UNAUTHORIZED);
     assert_eq!(wrong.json()["error"]["code"], "invalid_credentials");
-    let still_signed_in = common::send(&app, common::me_request(Some(&notes_cookie))).await;
+    let still_signed_in = common::send(&app, common::me_request(Some(&user_cookie))).await;
     assert_eq!(still_signed_in.status, StatusCode::OK);
 
     let login = common::send(
         &app,
-        common::admin_login_request_with_cookie(email, common::VALID_PASSWORD, Some(&notes_cookie)),
+        common::admin_login_request_with_cookie(email, common::VALID_PASSWORD, Some(&user_cookie)),
     )
     .await;
     assert_eq!(login.status, StatusCode::OK);
     assert_eq!(login.json()["email"], email);
-    assert_eq!(login.json()["permissions"], json!(ADMIN_PERMISSIONS));
+    assert_eq!(login.json()["permissions"], json!(admin_permissions));
     let admin_cookie = login.session_cookie_pair();
-    assert_ne!(admin_cookie, notes_cookie);
+    assert_ne!(admin_cookie, user_cookie);
     assert!(!login.text().contains(common::VALID_PASSWORD));
 
-    let replaced = common::send(&app, common::me_request(Some(&notes_cookie))).await;
+    let replaced = common::send(&app, common::me_request(Some(&user_cookie))).await;
     assert_eq!(replaced.status, StatusCode::UNAUTHORIZED);
 
     let session = common::send(&app, common::admin_session_request(Some(&admin_cookie))).await;
     assert_eq!(session.status, StatusCode::OK);
-    assert_eq!(session.json()["permissions"], json!(ADMIN_PERMISSIONS));
+    assert_eq!(session.json()["permissions"], json!(admin_permissions));
 
     let roles = common::send(
         &app,
@@ -98,7 +86,7 @@ async fn admin_area_requires_a_fresh_login_even_for_the_onboarded_admin(pool: Pg
 }
 
 #[sqlx::test]
-async fn admin_login_rejects_members_without_replacing_their_notes_session(pool: PgPool) {
+async fn admin_login_rejects_members_without_replacing_their_session(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let member = common::send(
         &app,
@@ -106,28 +94,28 @@ async fn admin_login_rejects_members_without_replacing_their_notes_session(pool:
     )
     .await;
     assert_eq!(member.status, StatusCode::CREATED);
-    let notes_cookie = member.session_cookie_pair();
+    let user_cookie = member.session_cookie_pair();
 
     let rejected = common::send(
         &app,
         common::admin_login_request_with_cookie(
             "portal-member@example.com",
             common::VALID_PASSWORD,
-            Some(&notes_cookie),
+            Some(&user_cookie),
         ),
     )
     .await;
     assert_eq!(rejected.status, StatusCode::FORBIDDEN);
     assert_eq!(rejected.json()["error"]["code"], "forbidden");
 
-    let me = common::send(&app, common::me_request(Some(&notes_cookie))).await;
+    let me = common::send(&app, common::me_request(Some(&user_cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
     assert_eq!(
         me.json()["permissions"],
-        json!(["notes:create", "notes:delete", "notes:read", "notes:update"])
+        json!(common::database::role_permission_codes(&pool, "member").await)
     );
 
-    let session = common::send(&app, common::admin_session_request(Some(&notes_cookie))).await;
+    let session = common::send(&app, common::admin_session_request(Some(&user_cookie))).await;
     assert_eq!(session.status, StatusCode::UNAUTHORIZED);
 }
 
@@ -141,7 +129,7 @@ async fn monitoring_only_users_can_start_and_clear_an_admin_session(pool: PgPool
     .await;
     assert_eq!(member.status, StatusCode::CREATED);
     let member_id = member.json()["id"].as_str().expect("member id").to_owned();
-    let notes_cookie = member.session_cookie_pair();
+    let user_cookie = member.session_cookie_pair();
 
     let role_id: uuid::Uuid =
         sqlx::query_scalar("insert into roles (name) values ('Portal monitor') returning id")
@@ -172,7 +160,7 @@ async fn monitoring_only_users_can_start_and_clear_an_admin_session(pool: PgPool
         common::admin_login_request_with_cookie(
             "portal-monitor@example.com",
             common::VALID_PASSWORD,
-            Some(&notes_cookie),
+            Some(&user_cookie),
         ),
     )
     .await;

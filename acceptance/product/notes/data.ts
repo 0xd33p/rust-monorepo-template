@@ -4,15 +4,16 @@ import {
   assertPath,
   waitVisible,
   type Scenario,
-} from '../assertions'
-import { acceptancePassword, messages, type Viewport } from '../config'
+} from '../../assertions'
+import { acceptancePassword } from '../../config'
+import { messages, productConfig, type Viewport } from '../config'
 import {
-  assertEmptyNotes,
   fillLoginForm,
   submitLogin,
   waitForAlert,
   waitForSignedIn,
-} from '../ui'
+} from '../../ui'
+import { assertEmptyNotes } from './ui'
 
 export async function runNotesDataJourneySteps(
   scenario: Scenario,
@@ -111,7 +112,7 @@ export async function runNotesDataJourneySteps(
       const expiredUrl = new URL(page.url())
       assertEqual(
         expiredUrl.searchParams.get('next'),
-        '/notes?from=guard',
+        `${productConfig.homePath}?from=guard`,
         'expired notes next path',
       )
       await waitVisible(

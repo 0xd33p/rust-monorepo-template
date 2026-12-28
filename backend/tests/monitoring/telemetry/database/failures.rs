@@ -15,33 +15,22 @@ async fn failed_database_operations_increment_error_counters(pool: PgPool) {
     let admin_email = "db-ops-failure-admin@example.com";
     let admin_cookie = register_admin(&app, &pool, admin_email).await;
 
-    sqlx::query("drop table notes")
-        .execute(&pool)
-        .await
-        .expect("drop notes table");
     sqlx::query("drop table instance_setup")
         .execute(&pool)
         .await
         .expect("drop instance setup table");
+    sqlx::query("drop table roles cascade")
+        .execute(&pool)
+        .await
+        .expect("drop roles table");
 
     let setup = common::send(&app, common::setup_api::status_request()).await;
     assert_eq!(setup.status, StatusCode::INTERNAL_SERVER_ERROR);
-    let title = "Failing private title a1b2";
-    let body_text = "Failing private body c3d4";
-    let note = common::send(
-        &app,
-        common::notes::create_note_request(
-            Some(&admin_cookie),
-            common::notes::note_payload(title, body_text),
-        ),
-    )
-    .await;
-    assert_eq!(note.status, StatusCode::INTERNAL_SERVER_ERROR);
     let role = common::send(
         &app,
         common::management_api::create_role_request(
             Some(&admin_cookie),
-            json!({ "name": "Failing private role", "permissions": ["notes:read"] }),
+            json!({ "name": "Failing private role", "permissions": ["monitoring:read"] }),
         ),
     )
     .await;
@@ -54,7 +43,7 @@ async fn failed_database_operations_increment_error_counters(pool: PgPool) {
     .await;
     assert_eq!(overview.status, StatusCode::OK);
     let body = overview.json();
-    for name in ["setup_status", "notes_create", "rbac_role_create"] {
+    for name in ["setup_status", "rbac_role_create"] {
         let entry = operation(&body, name);
         assert!(
             entry["requests"].as_u64().is_some_and(|count| count >= 1),
@@ -64,7 +53,7 @@ async fn failed_database_operations_increment_error_counters(pool: PgPool) {
     }
 
     let metrics = rendered_metrics(&monitoring);
-    for name in ["setup_status", "notes_create", "rbac_role_create"] {
+    for name in ["setup_status", "rbac_role_create"] {
         let prefix = format!("database_operation_errors_total{{operation=\"{name}\"}} ");
         assert_eq!(
             metric_value(&metrics, &prefix),
@@ -75,8 +64,6 @@ async fn failed_database_operations_increment_error_counters(pool: PgPool) {
     let overview_text = overview.text();
     for secret in [
         admin_email,
-        title,
-        body_text,
         admin_cookie.as_str(),
         "Failing private role",
         "drop table",

@@ -8,7 +8,8 @@ import {
   type Scenario,
 } from '../assertions'
 import { acceptancePassword, messages, type Viewport } from '../config'
-import { leaveAdminToNotesWithLoading } from '../admin/shell'
+import { leaveAdminToHomeWithLoading } from '../admin/shell'
+import { productConfig } from '../product/config'
 import {
   fillAdminLoginForm,
   openAdminPortal,
@@ -107,7 +108,7 @@ export async function runScreenStates(
   )
 
   await scenario.step(
-    'does not poll while another admin view or Notes is active',
+    'does not poll while another admin view or the product page is active',
     async () => {
       await openAdminRolesView(page)
       const countWhileAdmin = overviewRequests.length
@@ -118,13 +119,18 @@ export async function runScreenStates(
         'overview requests while Admin roles is active',
       )
 
-      await leaveAdminToNotesWithLoading(page)
-      const countWhileNotes = overviewRequests.length
+      await leaveAdminToHomeWithLoading(page)
+      assertEqual(
+        new URL(page.url()).pathname,
+        productConfig.homePath,
+        'left admin to product home',
+      )
+      const countWhileProduct = overviewRequests.length
       await page.waitForTimeout(5_600)
       assertEqual(
         overviewRequests.length,
-        countWhileNotes,
-        'overview requests while Notes is active',
+        countWhileProduct,
+        'overview requests while product page is active',
       )
 
       await openAdminPortal(page)

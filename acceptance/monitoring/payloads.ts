@@ -105,13 +105,13 @@ export function windowedOverviewPayload(window: keyof typeof WINDOW_RATES) {
       pool: { size: 2, idle: 1, active: 1, max: 10 },
       operations: [
         {
-          operation: 'notes_list',
+          operation: 'rbac_role_list',
           requests: 4,
           latency_ms: { p50: 1.5, p95: 2.5, p99: 3.5 },
           errors: 0,
         },
         {
-          operation: 'notes_create',
+          operation: 'rbac_role_create',
           requests: 2,
           latency_ms: { p50: 2.5, p95: 4.5, p99: 6.5 },
           errors: 0,

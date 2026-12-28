@@ -49,7 +49,10 @@ async fn lists_permission_catalogue_and_builtin_roles_with_their_permissions(poo
     );
     let member_role = role_by_name(&body, "Member");
     assert_eq!(member_role["key"], "member");
-    assert_eq!(member_role["permissions"], json!(member_permission_codes()));
+    assert_eq!(
+        member_role["permissions"],
+        json!(member_permission_codes(&pool).await)
+    );
 }
 
 #[sqlx::test]

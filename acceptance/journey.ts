@@ -2,10 +2,6 @@ import type { Browser, Page } from 'playwright'
 import { AcceptanceRun, errorMessage, type Scenario } from './assertions'
 import { viewports, type Viewport } from './config'
 import { runAuthJourneySteps } from './main/auth'
-import { runNotesDataJourneySteps } from './main/notes-data'
-import { runSessionJourneySteps } from './main/session'
-import { runNoteComposerSteps } from './notes/composer'
-import { runNotesJourneySteps } from './notes/journey'
 import { closeRecordedPage, openRecordedPage } from './recording'
 
 export async function runMainJourneys(
@@ -28,7 +24,7 @@ async function runMainJourney(
   viewport: Viewport,
   runId: string,
 ): Promise<void> {
-  const scenarioName = `main-${viewport.label}`
+  const scenarioName = `auth-${viewport.label}`
   await run.runScenario(scenarioName, async (scenario) => {
     const recorded = await openRecordedPage(browser, viewport, scenarioName)
     try {
@@ -54,25 +50,7 @@ async function journey(
   viewport: Viewport,
   runId: string,
 ): Promise<void> {
-  const email = `main-${viewport.label}-${runId}@example.com`
-  const noteTitle = `Ghi chú ${viewport.label} ${runId}`
-  const noteBody = `Nội dung ghi chú ${viewport.label}`
-  const survivorTitle = `Ghi chú còn lại ${viewport.label} ${runId}`
-  const survivorBody = 'Nội dung còn lại sau đăng nhập lại.'
+  const email = `auth-${viewport.label}-${runId}@example.com`
 
   await runAuthJourneySteps(scenario, page, viewport, email)
-  await runNotesDataJourneySteps(scenario, page, viewport, email)
-  await runNoteComposerSteps(scenario, page, viewport, noteTitle, noteBody)
-  await runNotesJourneySteps(scenario, page, viewport, {
-    email,
-    noteTitle,
-    noteBody,
-    survivorTitle,
-    survivorBody,
-  })
-  await runSessionJourneySteps(scenario, page, viewport, {
-    email,
-    survivorTitle,
-    survivorBody,
-  })
 }

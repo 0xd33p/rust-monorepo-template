@@ -141,32 +141,25 @@ async fn overview_warns_when_live_p95_latency_exceeds_one_second(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let admin = register_admin(&app, &pool, "alerts-p95@example.com").await;
 
-    let mut lock = pool.begin().await.expect("begin notes lock transaction");
-    sqlx::query("lock table notes in access exclusive mode")
+    let mut lock = pool.begin().await.expect("begin roles lock transaction");
+    sqlx::query("lock table roles in access exclusive mode")
         .execute(&mut *lock)
         .await
-        .expect("lock notes table");
+        .expect("lock roles table");
     let mut tasks = tokio::task::JoinSet::new();
-    for index in 0..20 {
+    for _ in 0..20 {
         let app = app.clone();
         let cookie = admin.cookie.clone();
         tasks.spawn(async move {
-            let title = format!("P95 note {index}");
-            common::send(
-                &app,
-                common::notes::create_note_request(
-                    Some(&cookie),
-                    common::notes::note_payload(&title, "body"),
-                ),
-            )
-            .await
-            .status
+            common::send(&app, common::management_api::roles_request(Some(&cookie)))
+                .await
+                .status
         });
     }
     tokio::time::sleep(Duration::from_millis(1100)).await;
-    lock.rollback().await.expect("release notes lock");
+    lock.rollback().await.expect("release roles lock");
     while let Some(result) = tasks.join_next().await {
-        assert_eq!(result.expect("request task"), StatusCode::CREATED);
+        assert_eq!(result.expect("request task"), StatusCode::OK);
     }
 
     let body = overview_by_admin(&app, &admin.cookie).await.json();
@@ -188,22 +181,15 @@ async fn overview_warns_when_live_p95_latency_exceeds_one_second(pool: PgPool) {
 async fn overview_warns_when_live_5xx_rate_exceeds_five_percent(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let admin = register_admin(&app, &pool, "alerts-5xx@example.com").await;
-    let secret_title = "Alert private title 7f42";
-    let secret_body = "Alert private body 9c81";
 
-    sqlx::query("drop table notes")
+    sqlx::query("drop table instance_setup")
         .execute(&pool)
         .await
-        .expect("drop notes table");
-    let failed = common::send(
-        &app,
-        common::notes::create_note_request(
-            Some(&admin.cookie),
-            common::notes::note_payload(secret_title, secret_body),
-        ),
-    )
-    .await;
-    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+        .expect("drop instance setup table");
+    for _ in 0..3 {
+        let failed = common::send(&app, common::setup_api::status_request()).await;
+        assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    }
 
     let response = overview_by_admin(&app, &admin.cookie).await;
     let body = response.json();
@@ -213,12 +199,7 @@ async fn overview_warns_when_live_5xx_rate_exceeds_five_percent(pool: PgPool) {
         body["alerts"]
     );
     let text = response.text();
-    for secret in [
-        "alerts-5xx@example.com",
-        admin.cookie.as_str(),
-        secret_title,
-        secret_body,
-    ] {
+    for secret in ["alerts-5xx@example.com", admin.cookie.as_str()] {
         assert!(
             !text.contains(secret),
             "sensitive value {secret:?} leaked into alerts overview: {text}"

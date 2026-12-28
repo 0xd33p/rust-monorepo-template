@@ -5,18 +5,19 @@ import {
   assertPath,
   waitVisible,
   type Scenario,
-} from '../assertions'
-import { acceptancePassword, baseUrl, messages, type Viewport } from '../config'
+} from '../../assertions'
+import { acceptancePassword, baseUrl } from '../../config'
+import { messages, productConfig, type Viewport } from '../config'
 import {
   failSignOutWithLoading,
   signOutNotesWithLoading,
-} from '../notes/shell'
+} from './shell'
 import {
   fillLoginForm,
   submitLogin,
   waitForAlert,
-  waitForSignedIn,
-} from '../ui'
+} from '../../ui'
+import { waitForNotesSignedIn } from './ui'
 
 interface SessionJourneyOptions {
   email: string
@@ -50,7 +51,11 @@ export async function runSessionJourneySteps(
         null,
         'sign out aria-busy cleared after failure',
       )
-      assertPath(page, '/notes', 'notes path after sign out failure')
+      assertPath(
+        page,
+        productConfig.homePath,
+        'product home path after sign out failure',
+      )
     },
   )
 
@@ -133,7 +138,7 @@ export async function runSessionJourneySteps(
   await scenario.step('signs in again and loads the saved Note', async () => {
     await fillLoginForm(page, options.email, acceptancePassword)
     await submitLogin(page)
-    await waitForSignedIn(page, options.email)
+    await waitForNotesSignedIn(page, options.email)
     assertEqual(new URL(page.url()).search, '', 'unsafe next ignored')
     await waitVisible(
       page.getByRole('heading', { name: options.survivorTitle, exact: true }),

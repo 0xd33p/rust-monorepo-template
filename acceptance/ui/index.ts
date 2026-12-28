@@ -8,7 +8,6 @@ export {
   openSetup,
   registerAndWait,
   reloadSignedIn,
-  signOut,
   submitLogin,
   submitRegister,
   submitSetup,
@@ -24,18 +23,6 @@ export {
   submitAdminLogin,
   waitForAdminArea,
 } from './admin'
-export {
-  assertEmptyNotes,
-  assertNoteCount,
-  cancelDelete,
-  confirmDelete,
-  confirmDeleteWithLoading,
-  createNoteAndWait,
-  fillNoteForm,
-  noteItem,
-  startDelete,
-  submitCreateNote,
-} from './notes'
 export { waitForAlert } from './feedback'
 export {
   assertDescribedByText,

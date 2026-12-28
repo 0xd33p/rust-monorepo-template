@@ -13,10 +13,10 @@ import {
   videosDir,
 } from './config'
 import { runAdmin } from './admin'
-import { runIsolation } from './isolation'
 import { runMainJourneys } from './journey'
 import { runMonitoring } from './monitoring'
 import { runOnboarding } from './onboarding'
+import { runProductAcceptance } from './product'
 import { createStack } from './stack'
 
 async function main(): Promise<void> {
@@ -90,7 +90,7 @@ async function main(): Promise<void> {
     if (shuttingDown) {
       throw new Error('acceptance interrupted')
     }
-    await runIsolation(run, browser, runId)
+    await runProductAcceptance(run, browser, runId, abortController.signal)
   } catch (error) {
     if (!shuttingDown) {
       run.recordFatal(error)

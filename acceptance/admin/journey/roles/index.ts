@@ -89,8 +89,6 @@ export async function runRoleManagementSteps(
       .getByLabel(messages.adminRoleNameLabel, { exact: true })
       .fill(`  ${originalName}  `)
     await togglePermission(page, 'monitoring:read', true)
-    await togglePermission(page, 'notes:read', true)
-    await togglePermission(page, 'notes:update', true)
     const response = await submitRoleCreateWithLoading(page)
     await assertEqual(response.status(), 201, 'create role status')
     const item = roleItem(page, originalName)
@@ -107,13 +105,10 @@ export async function runRoleManagementSteps(
       item.getByText('monitoring:read', { exact: true }),
       'created role monitoring permission',
     )
-    await waitVisible(
-      item.getByText('notes:read', { exact: true }),
-      'created role read permission',
-    )
-    await waitVisible(
-      item.getByText('notes:update', { exact: true }),
-      'created role update permission',
+    await assertCount(
+      item.getByText('roles:manage', { exact: true }),
+      0,
+      'created role does not include roles manage',
     )
     await assertDesignButton(
       item.getByRole('button', { name: 'Sửa', exact: true }),
@@ -143,8 +138,8 @@ export async function runRoleManagementSteps(
     await page
       .getByLabel(messages.adminRoleNameLabel, { exact: true })
       .fill(updatedName)
-    await togglePermission(page, 'notes:create', true)
-    await togglePermission(page, 'notes:update', false)
+    await togglePermission(page, 'roles:manage', true)
+    await togglePermission(page, 'monitoring:read', false)
     const response = await submitRoleForm(
       page,
       'PUT',
@@ -162,21 +157,13 @@ export async function runRoleManagementSteps(
       'updated role heading',
     )
     await waitVisible(
-      updated.getByText('notes:create', { exact: true }),
-      'updated role create permission',
-    )
-    await waitVisible(
-      updated.getByText('monitoring:read', { exact: true }),
-      'updated role monitoring permission',
-    )
-    await waitVisible(
-      updated.getByText('notes:read', { exact: true }),
-      'updated role read permission',
+      updated.getByText('roles:manage', { exact: true }),
+      'updated role roles manage permission',
     )
     await assertCount(
-      updated.getByText('notes:update', { exact: true }),
+      updated.getByText('monitoring:read', { exact: true }),
       0,
-      'updated role removed update permission',
+      'updated role removed monitoring permission',
     )
     await scenario.screenshot(page, `admin-${viewport.label}-role-edited`)
   })

@@ -2,14 +2,13 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertText,
   waitVisible,
   type Scenario,
 } from '../assertions'
 import { acceptancePassword, messages, type Viewport } from '../config'
+import { productConfig } from '../product/config'
 import {
   adminSignOut,
-  assertDesignButton,
   fillAdminLoginForm,
   fillLoginForm,
   openAdminPortal,
@@ -20,11 +19,11 @@ import {
   waitForAlert,
   waitForSignedIn,
 } from '../ui'
+import { registerUserViaApi } from '../api'
 import {
   createRoleAsAdmin,
   fetchOverviewFromPage,
   fetchAnonymousOverviewStatus,
-  registerUserViaApi,
   replaceUserRolesAsAdmin,
 } from './api'
 
@@ -35,26 +34,18 @@ async function assertForbiddenOverview(page: Page): Promise<void> {
   assertEqual(body.error?.code, 'forbidden', 'forbidden overview code')
 }
 
-async function assertNoAdminNavigation(page: Page): Promise<void> {
-  await assertCount(
-    page.getByRole('navigation', {
-      name: messages.adminNavLabel,
-      exact: true,
-    }),
-    0,
-    'admin navigation',
-  )
-  await assertCount(
-    page.getByRole('link', { name: messages.monitoringNav, exact: true }),
-    0,
-    'monitoring admin link',
-  )
+async function assertUnauthorizedOverview(page: Page): Promise<void> {
+  const response = await fetchOverviewFromPage(page)
+  assertEqual(response.status, 401, 'unauthorized overview status')
+  const body = response.body as { error?: { code?: string } }
+  assertEqual(body.error?.code, 'unauthorized', 'unauthorized overview code')
 }
 
-async function signInAtNotes(page: Page, email: string): Promise<void> {
+async function signInAtLogin(page: Page, email: string): Promise<void> {
   await openApp(page)
   await fillLoginForm(page, email, acceptancePassword)
   await submitLogin(page)
+  await waitForSignedIn(page, email)
 }
 
 export async function runAccessMatrix(
@@ -120,13 +111,12 @@ export async function runAccessMatrix(
         0,
         'users nav for monitoring-only role',
       )
-      await assertCount(
+      await waitVisible(
         page.getByRole('button', {
-          name: messages.adminBackToNotes,
+          name: productConfig.homeLinkLabel,
           exact: true,
         }),
-        1,
-        'home back link for monitoring-only role',
+        'home link for monitoring-only role',
       )
       const allowed = await fetchOverviewFromPage(page)
       assertEqual(allowed.status, 200, 'monitoring-only overview status')
@@ -142,50 +132,8 @@ export async function runAccessMatrix(
       )
       await adminSignOut(page)
 
-      await signInAtNotes(page, monitorEmail)
-      await waitVisible(
-        page.getByRole('heading', {
-          name: messages.adminNoAccessHeading,
-          exact: true,
-        }),
-        'no Notes access heading for monitoring-only role',
-      )
-      await assertText(
-        page.getByText(monitorEmail, { exact: true }),
-        monitorEmail,
-        'monitoring-only email in Notes',
-      )
-      await assertText(
-        page.getByText(messages.notesNoAccessCopy, { exact: true }),
-        messages.notesNoAccessCopy,
-        'no Notes access copy for monitoring-only role',
-      )
-      await assertCount(
-        page.getByRole('heading', {
-          name: messages.notesHeading,
-          exact: true,
-        }),
-        0,
-        'note composer heading for monitoring-only role',
-      )
-      const noAccessSignOut = page.getByRole('button', {
-        name: messages.signOut,
-        exact: true,
-      })
-      await assertDesignButton(noAccessSignOut, 'no-access notes sign out')
-      await scenario.screenshot(
-        page,
-        `monitoring-${viewport.label}-notes-no-access`,
-      )
-      await assertNoAdminNavigation(page)
-      await noAccessSignOut.click()
-      await waitVisible(
-        page.getByRole('heading', {
-          name: messages.loginHeading,
-          exact: true,
-        }),
-        'login heading after monitoring-only Notes sign-out',
-      )
+      await signInAtLogin(page, monitorEmail)
+      await assertUnauthorizedOverview(page)
 
       await signInAtAdminPortal(page, managerEmail, acceptancePassword)
       await page.waitForURL('**/admin/roles')
@@ -211,9 +159,7 @@ export async function runAccessMatrix(
       await assertForbiddenOverview(page)
       await adminSignOut(page)
 
-      await signInAtNotes(page, memberEmail)
-      await waitForSignedIn(page, memberEmail)
-      await assertNoAdminNavigation(page)
+      await signInAtLogin(page, memberEmail)
       await assertForbiddenOverview(page)
 
       await openAdminPortal(page)
@@ -225,7 +171,14 @@ export async function runAccessMatrix(
         messages.adminForbidden,
         'member admin login error',
       )
-      await assertNoAdminNavigation(page)
+      await assertCount(
+        page.getByRole('navigation', {
+          name: messages.adminNavLabel,
+          exact: true,
+        }),
+        0,
+        'admin navigation for rejected member',
+      )
     },
   )
 }

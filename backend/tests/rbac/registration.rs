@@ -54,6 +54,8 @@ async fn member_product_permission_applies_to_existing_and_new_users_on_next_req
         .await
         .expect("grant product permission to member");
 
+    let expected = member_permission_codes(&pool).await;
+    assert!(expected.contains(&"products:read".to_owned()));
     for cookie in [
         existing_cookie,
         common::send(
@@ -65,9 +67,6 @@ async fn member_product_permission_applies_to_existing_and_new_users_on_next_req
     ] {
         let me = common::send(&app, common::me_request(Some(&cookie))).await;
         assert_eq!(me.status, StatusCode::OK);
-        let mut expected = member_permission_codes();
-        expected.push("products:read");
-        expected.sort_unstable();
         assert_eq!(me.json()["permissions"], json!(expected));
     }
 }

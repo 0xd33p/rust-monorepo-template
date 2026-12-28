@@ -9,19 +9,17 @@ import {
 } from '../../../assertions'
 import { acceptancePassword, messages, type Viewport } from '../../../config'
 import { removeOwnerRoles, restoreOwnerAdminRole } from '../../../database'
+import { registerUserViaApi } from '../../../api'
 import {
   adminSignOut,
   assertDescribedByText,
   assertDesignButton,
   assertDesignCheckboxLabel,
   assertDesignField,
-  openRegister,
-  registerAndWait,
-  signOut,
   signInAtAdminPortal,
   waitForAlert,
 } from '../../../ui'
-import { openAdminUsers, signInAs, userItem } from '../session'
+import { openAdminUsers, userItem } from '../session'
 import {
   findUser,
   findUserWithLoading,
@@ -38,11 +36,7 @@ export async function runUserAssignmentSteps(
   targetEmail: string,
 ): Promise<void> {
   await scenario.step('prepares a member User and returns to admin', async () => {
-    await adminSignOut(page)
-    await openRegister(page)
-    await registerAndWait(page, targetEmail, acceptancePassword)
-    await signOut(page)
-    await signInAtAdminPortal(page, adminEmail, acceptancePassword)
+    await registerUserViaApi(targetEmail)
     await openAdminUsers(page)
   })
 
@@ -138,16 +132,6 @@ export async function runUserAssignmentSteps(
 
   await scenario.step('applies the assigned role on the target User next request', async () => {
     await adminSignOut(page)
-    await signInAs(page, targetEmail)
-    await assertCount(
-      page.getByRole('link', {
-        name: messages.adminNavRoles,
-        exact: true,
-      }),
-      0,
-      'admin link for promoted member in Notes',
-    )
-
     await signInAtAdminPortal(page, targetEmail, acceptancePassword)
     await page.waitForURL('**/admin/roles')
     await waitVisible(

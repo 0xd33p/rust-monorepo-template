@@ -9,9 +9,10 @@ import {
 } from '../../../assertions'
 import {
   messages,
-  permissionCatalogueCodes,
+  templatePermissionCodes,
   type Viewport,
 } from '../../../config'
+import { productConfig } from '../../../product/config'
 import {
   assertDescribedByText,
   assertDesignButton,
@@ -31,7 +32,7 @@ export async function openAdminScreen(
       await openAdminPanel(page)
       await assertDesignButton(
         page.getByRole('button', {
-          name: messages.adminBackToNotes,
+          name: productConfig.homeLinkLabel,
           exact: true,
         }),
         'leave admin button',
@@ -110,7 +111,10 @@ export async function openAdminPanel(page: Page): Promise<void> {
     }),
     'admin permissions heading',
   )
-  for (const code of permissionCatalogueCodes) {
+  for (const code of [
+    ...templatePermissionCodes,
+    ...productConfig.permissionCodes,
+  ]) {
     await waitVisible(
       page.getByText(code, { exact: true }).first(),
       `permission ${code}`,
@@ -122,10 +126,7 @@ export async function openAdminPanel(page: Page): Promise<void> {
   )
   for (const label of [
     'Quản lý vai trò và quyền',
-    'Tạo ghi chú',
-    'Xem ghi chú',
-    'Sửa ghi chú',
-    'Xóa ghi chú',
+    ...Object.values(productConfig.permissionLabels),
   ]) {
     await waitVisible(
       page.getByText(label, { exact: true }).first(),

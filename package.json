@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "acceptance": "bun run acceptance/run.ts",
+    "sample-product": "bun run acceptance/sample-product/run.ts",
     "test": "bun test acceptance"
   },
   "devDependencies": {

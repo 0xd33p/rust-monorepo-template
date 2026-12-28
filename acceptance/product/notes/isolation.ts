@@ -6,15 +6,17 @@ import {
   assertText,
   waitVisible,
   type Scenario,
-} from './assertions'
-import { acceptancePassword, baseUrl, desktopViewport } from './config'
+} from '../../assertions'
+import { acceptancePassword, baseUrl, desktopViewport } from '../config'
+import {
+  openRegister,
+  registerAndWait,
+  reloadSignedIn,
+} from '../../ui'
 import {
   assertEmptyNotes,
   assertNoteCount,
   createNoteAndWait,
-  openRegister,
-  registerAndWait,
-  reloadSignedIn,
 } from './ui'
 
 export async function runIsolation(

@@ -18,7 +18,7 @@ async fn overview_reports_process_and_live_pool_telemetry_within_pool_bounds(poo
         let app = app.clone();
         let cookie = admin.cookie.clone();
         tasks.spawn(async move {
-            common::send(&app, common::notes::list_notes_request(Some(&cookie)))
+            common::send(&app, common::me_request(Some(&cookie)))
                 .await
                 .status
         });

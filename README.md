@@ -52,7 +52,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 - Docker with Docker Compose
 - Bun
 - Playwright Chromium (only for browser acceptance: `bunx playwright install chromium`)
-- `sqlx-cli` (only when refreshing the offline query cache)
+- `sqlx-cli` (when refreshing the offline query cache or running `bun run sample-product`)
 
 ### 1. Install dependencies
 
@@ -152,15 +152,16 @@ bun run lint
 bun run build
 ```
 
-Root harness and browser acceptance:
+Root harness, browser acceptance, and sample product check:
 
 ```sh
 bun run test
 bunx playwright install chromium
 bun run acceptance
+bun run sample-product
 ```
 
-`bun run acceptance` starts the real PostgreSQL, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser.
+`bun run acceptance` starts the real PostgreSQL, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree.
 
 ## 📚 Documentation
 

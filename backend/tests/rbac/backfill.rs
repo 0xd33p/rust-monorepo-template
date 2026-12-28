@@ -111,10 +111,12 @@ async fn member_grant_migration_preserves_existing_users_and_grants(pool: PgPool
         vec!["Legacy custom".to_owned(), "member".to_owned()]
     );
 
-    for (role, expected) in [
-        ("admin", permission_catalogue_codes()),
-        ("member", member_permission_codes()),
-    ] {
+    let admin_expected: Vec<String> = permission_catalogue_codes()
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let member_expected = member_permission_codes(&pool).await;
+    for (role, expected) in [("admin", admin_expected), ("member", member_expected)] {
         let granted = role_permission_codes(&pool, role).await;
         assert_eq!(granted, expected, "{role}");
     }
@@ -162,10 +164,12 @@ async fn monitoring_read_migration_grants_only_builtin_admin(pool: PgPool) {
 
     migrator.run(&pool).await.expect("monitoring migration");
 
-    for (role, expected) in [
-        ("admin", permission_catalogue_codes()),
-        ("member", member_permission_codes()),
-    ] {
+    let admin_expected: Vec<String> = permission_catalogue_codes()
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let member_expected = member_permission_codes(&pool).await;
+    for (role, expected) in [("admin", admin_expected), ("member", member_expected)] {
         let granted = role_permission_codes(&pool, role).await;
         assert_eq!(granted, expected, "{role}");
     }

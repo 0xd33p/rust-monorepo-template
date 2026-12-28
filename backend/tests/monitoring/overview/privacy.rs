@@ -5,14 +5,13 @@ use super::register_admin;
 use crate::common;
 
 #[sqlx::test]
-async fn overview_omits_credentials_sessions_queries_and_note_content(pool: PgPool) {
+async fn overview_omits_credentials_sessions_queries_and_sensitive_data(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let admin = register_admin(&app, &pool, "overview-secret-admin@example.com").await;
 
     let email = "secret-overview-user@example.com";
     let password = "Overview Secret Password 2026!";
-    let title = "Private overview title 91bc";
-    let body = "Private overview body 42de";
+    let role_name = "Private overview role 91bc";
 
     let registered = common::send(&app, common::register_request(email, password)).await;
     assert_eq!(registered.status, StatusCode::CREATED);
@@ -25,20 +24,17 @@ async fn overview_omits_credentials_sessions_queries_and_note_content(pool: PgPo
 
     let created = common::send(
         &app,
-        common::notes::create_note_request(Some(&cookie), common::notes::note_payload(title, body)),
+        common::management_api::create_role_request(
+            Some(&admin.cookie),
+            common::management_api::role_payload(role_name, &["monitoring:read"]),
+        ),
     )
     .await;
     assert_eq!(created.status, StatusCode::CREATED);
-    let note_id = created.json()["id"].as_str().expect("note id").to_owned();
+    let role_id = created.json()["id"].as_str().expect("role id").to_owned();
 
-    let listed = common::send(&app, common::notes::list_notes_request(Some(&cookie))).await;
-    assert_eq!(listed.status, StatusCode::OK);
-    let deleted = common::send(
-        &app,
-        common::notes::delete_note_request(Some(&cookie), &note_id),
-    )
-    .await;
-    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    let me = common::send(&app, common::me_request(Some(&cookie))).await;
+    assert_eq!(me.status, StatusCode::OK);
 
     let query = common::send(
         &app,
@@ -57,9 +53,8 @@ async fn overview_omits_credentials_sessions_queries_and_note_content(pool: PgPo
     for secret in [
         email,
         password,
-        title,
-        body,
-        note_id.as_str(),
+        role_name,
+        role_id.as_str(),
         cookie.as_str(),
         session_cookie.as_str(),
         session_id.as_str(),
@@ -76,7 +71,7 @@ async fn overview_omits_credentials_sessions_queries_and_note_content(pool: PgPo
     assert!(
         endpoints
             .iter()
-            .any(|endpoint| endpoint["route"] == "/api/notes"),
-        "missing notes endpoint: {endpoints:?}"
+            .any(|endpoint| endpoint["route"] == "/api/roles"),
+        "missing roles endpoint: {endpoints:?}"
     );
 }

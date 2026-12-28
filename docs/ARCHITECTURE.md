@@ -35,7 +35,7 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── features/         # Template features: auth, health, monitoring, rbac, setup
 │   │   └── product/          # Product-owned module: routes, permissions, Notes sample
 │   ├── migrations/           # SQLx migrations applied on startup
-│   ├── tests/                # HTTP-seam tests against real PostgreSQL
+│   ├── tests/                # HTTP-seam tests against real PostgreSQL; product sample tests under tests/product/
 │   ├── .sqlx/                # Committed SQLx offline query cache
 │   ├── .env.example          # Committed environment template
 │   └── Cargo.toml, Cargo.lock
@@ -53,21 +53,22 @@ This section maps the repository by architectural layer and major functional are
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
-├── acceptance/               # Playwright browser journeys against the real stack
+├── acceptance/               # Playwright browser journeys and sample-product check
 │   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts
-│   ├── recording.ts, assertions.ts, config.ts, database.ts
+│   ├── sample-product/      # Temporary-copy sample product generator, boundary check, and runner
+│   ├── recording.ts, assertions.ts, api.ts, config.ts, database.ts
 │   ├── onboarding.ts, onboarding/
 │   ├── admin.ts, admin/
 │   ├── monitoring.ts, monitoring/
-│   ├── journey.ts, main/, notes/, ui/
-│   ├── isolation.ts
+│   ├── journey.ts, main/, ui/
+│   ├── product/              # Product-owned acceptance config and sample Notes journeys
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, and domain workflow docs
 ├── compose.yaml              # PostgreSQL 19 development service
-├── .github/workflows/        # Backend, frontend, and commitlint CI
+├── .github/workflows/        # Backend, frontend, sample product, and commitlint CI
 ├── package.json, bun.lock    # Root commit tooling and acceptance driver
 ├── lefthook.yml, commitlint.config.ts
 ├── AGENTS.md
@@ -300,7 +301,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | --- | --- |
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
-| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, production build, root harness checks, and commitlint; Lefthook validates commit messages locally |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, production build, root harness checks, sample product check, and commitlint; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
@@ -488,7 +489,7 @@ The closed permission catalogue is mirrored by `rbac::Permission`, which combine
 
 | Field | Value |
 | --- | --- |
-| Local Setup Instructions | See [README.md quick start](../README.md#-quick-start). Requires Rust 1.94+ with `clippy`/`rustfmt`, Docker Compose, Bun, and Playwright Chromium for acceptance; `sqlx-cli` only for refreshing the offline cache |
+| Local Setup Instructions | See [README.md quick start](../README.md#-quick-start). Requires Rust 1.94+ with `clippy`/`rustfmt`, Docker Compose, Bun, Playwright Chromium for acceptance, and `sqlx-cli` for refreshing the offline cache and the sample-product check |
 | Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), Bun test harness (`bun run test`), Playwright browser acceptance at 390px and 1440px |
 | Code Quality Tools | `rustfmt`, Clippy with warnings denied, Oxlint, `tsc -b` + Vite production build, Lefthook, Commitlint |
 
@@ -532,12 +533,13 @@ bun run acceptance
 
 | Area | What is covered |
 | --- | --- |
-| Onboarding | Vietnamese setup screen at `/setup` after `/` redirect at 390px/1440px, validation errors, admin creation with automatic sign-in to `/notes`, setup hidden after completion |
-| Design system | `.tdb-root` token font, color, and background; computed typography for buttons, fields, checkboxes, descriptions, and errors; field error `role="alert"` and `aria-describedby` wiring; loading/`aria-busy` states across auth, setup, admin, Notes, and monitoring at 390px/1440px |
-| Admin | No admin entry in Notes; `/admin` requires a fresh admin sign-in; notes-session admin APIs return `401`; permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, URL navigation between roles and users, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, member admin-login `403 forbidden`, server `403 forbidden` |
-| Monitoring | "Giám sát" inside `/admin/monitoring` with permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop while another admin section or Notes is active, loading/empty/error/stale states, re-login after leaving admin, no sensitive data |
-| Auth & Notes | `/` redirect gate to `/setup`, `/login`, or `/notes`; `/login` and `/register` routes with mode switch; protected `/notes` redirect with validated internal `next` and ignored external `next`; registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
-| Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
+| Onboarding | Vietnamese setup screen at `/setup` after `/` redirect at 390px/1440px, validation errors, admin creation with automatic sign-in to the configured product home, setup hidden after completion |
+| Design system | `.tdb-root` token font, color, and background; computed typography for buttons, fields, checkboxes, descriptions, and errors; field error `role="alert"` and `aria-describedby` wiring; loading/`aria-busy` states across auth, setup, admin, product, and monitoring at 390px/1440px |
+| Admin | Normal product session cannot call admin APIs; `/admin` requires a fresh admin sign-in; permission catalogue, built-in roles, role-name validation, create/edit/delete custom role using template permissions, URL navigation between roles and users, User search, role assignment, protected-owner/last-admin rejection, member admin-login `403 forbidden`, server `403 forbidden` |
+| Monitoring | "Giám sát" inside `/admin/monitoring` with permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a role create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop while another admin section or the product page is active, loading/empty/error/stale states, re-login after leaving admin, no sensitive data |
+| Auth | `/` redirect gate to `/setup`, `/login`, or the configured product home; `/login` and `/register` routes with mode switch; guarded product home redirect with validated internal `next` and ignored external `next`; registration with automatic sign-in and Vietnamese validation, generic session/auth error handling |
+| Product sample (product-owned) | Notes sample journeys under `acceptance/product/notes/` cover no admin entry, no-access panel without `notes:read`, session bootstrap isolation, loading/error/expiry, create/list/delete, sign-out/sign-in, and two-user isolation at 390px/1440px |
+| Isolation | Two isolated browser contexts: each User sees only their own product data and cannot delete the other User's Note |
 
 **Artifacts:** each run clears and regenerates `acceptance/artifacts/`:
 
@@ -545,8 +547,8 @@ bun run acceptance
 | --- | --- |
 | `result.json` | Machine-readable pass/fail scenario and check output |
 | `screenshots/` | 390px and 1440px views: onboarding, admin login, admin roles, admin users, admin permission denials, monitoring, rejections, hidden controls, validation, Notes, login error, isolation |
-| `traces/` | Playwright traces for onboarding, admin, monitoring, main, and isolation runs |
-| `videos/` | `onboarding-1440.webm`, `admin-1440.webm`, `monitoring-1440.webm`, `main-1440.webm` |
+| `traces/` | Playwright traces for onboarding, admin, monitoring, auth, product main, and isolation runs |
+| `videos/` | `onboarding-1440.webm`, `admin-1440.webm`, `monitoring-1440.webm`, `auth-1440.webm`, `main-1440.webm` |
 | `logs/` | Backend and frontend logs |
 
 Artifacts are ignored in `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.
@@ -623,27 +625,45 @@ bun run build
 bun run test
 ```
 
+**Sample product check:**
+
+```sh
+bun run sample-product
+```
+
+The check copies the current files to a temporary directory, applies the documented forward-only Notes removal, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend, frontend, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; the check asserts the source repository's git status is unchanged and removes the temporary copy and throwaway database. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19.
+
 ### Removing the Notes sample
 
-Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Health and auth keep working after removing Notes.
+Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Remove it forward-only: keep every published migration, including `backend/migrations/20261227000003_create_notes.sql`, and never reset a deployed database to match a shortened history.
 
-1. **Backend code:** delete `backend/src/product/notes/` and `backend/tests/notes/`; remove the Notes feature declaration, route registration, permissions, and guards from `backend/src/product/`.
-2. **Migration:** delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database so migration history matches:
-   ```sh
-   docker compose down -v
-   docker compose up -d
-   cd backend && cargo sqlx migrate run
+Add product migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_description.sql`), not sequence-style suffixes, so template and product migrations rarely collide. SQLx 0.9 applies unapplied migrations even when their version is lower than the latest applied one, so template migrations must never assume a product migration has not run and must not reference product tables.
+
+1. **Backend product module:** delete `backend/src/product/notes/` and `backend/tests/product/`; remove Notes routes, permissions, guards, and database operations from `backend/src/product/`, and add the replacement feature and its tests under those product-owned paths. Template feature code and template tests need no edits.
+2. **Forward migration:** add `backend/migrations/<UTC timestamp>_remove_notes.sql` using this SQL, which SQLx executes in the migration transaction:
+   ```sql
+   alter table role_permissions disable trigger role_permissions_protect_builtin;
+
+   delete from role_permissions
+   where permission_code like 'notes:%';
+
+   delete from permissions
+   where code like 'notes:%';
+
+   drop table notes;
+
+   alter table role_permissions enable trigger role_permissions_protect_builtin;
    ```
-3. **SQLx cache:** regenerate the cache, delete any `backend/.sqlx/query-*.json` files that belonged only to Notes, then verify:
+   The trigger is disabled only inside the migration transaction and restored before commit, so the application gains no reusable bypass. Fresh databases apply the original Notes migration and then this removal; existing databases apply only the removal, preserving Users, custom Roles, and unrelated grants while removing built-in and custom `notes:*` grants, `notes:*` permissions, and the `notes` table. Built-in Role protection is active again immediately after the transaction.
+3. **Feature permission and UI:** add any new product permission in another product migration (insert into `permissions`, grant `admin`, and grant `member` only for ordinary permissions), register its backend route and guard in `backend/src/product/`, and configure its route, home path, permission labels, auth copy, branding, and public assets under `frontend/src/product/` and `frontend/public/`. Delete `frontend/src/product/notes/` and replace product-owned acceptance files under `acceptance/product/`.
+4. **SQLx cache:** after deleting Notes queries, regenerate the offline cache instead of editing generated files by hand:
    ```sh
    cd backend
    DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features
    DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
    SQLX_OFFLINE=true cargo check
    ```
-4. **Frontend:** delete `frontend/src/product/notes/` and remove the Notes route, product permission labels, and Notes-specific branding or copy from `frontend/src/product/`; configure the replacement route, home path, branding, and labels in `frontend/src/product/`.
-5. **Acceptance:** delete or adapt the Notes scenarios in `acceptance/` (`journey.ts`, `isolation.ts`, helpers in `ui.ts` and `config.ts`) and regenerate artifacts. Backend auth and health tests remain.
-6. **Verify:** run the checks above; `/api/health`, `/api/ready`, and the auth routes remain working.
+5. **Verify:** run the backend and frontend checks above; `/api/health`, `/api/ready`, auth, RBAC, admin, and monitoring remain working. From the repository root, `bun run sample-product` repeats this procedure in a temporary copy, regenerates the SQLx cache, and runs the sample product's backend, frontend, and root checks without touching the working tree.
 
 ## 9. Future Considerations / Roadmap
 

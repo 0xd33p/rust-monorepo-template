@@ -14,6 +14,7 @@ import {
   messages,
   type Viewport,
 } from '../../../config'
+import { productConfig } from '../../../product/config'
 import {
   fillAdminLoginForm,
   fillLoginForm,
@@ -40,41 +41,9 @@ export async function signInAsAdmin(
   adminEmail: string,
 ): Promise<void> {
   await scenario.step(
-    'signs in to Notes without exposing an admin entry',
+    'signs in without exposing admin APIs to a normal session',
     async () => {
       await signInAs(page, adminEmail)
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.adminNavRoles,
-          exact: true,
-        }),
-        0,
-        'roles link in Notes',
-      )
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.adminNavUsers,
-          exact: true,
-        }),
-        0,
-        'users link in Notes',
-      )
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.monitoringNav,
-          exact: true,
-        }),
-        0,
-        'monitoring link in Notes',
-      )
-      await assertCount(
-        page.getByRole('button', {
-          name: messages.adminNavRoles,
-          exact: true,
-        }),
-        0,
-        'admin button in Notes',
-      )
       const statuses = await page.evaluate(async () => {
         const roles = await fetch('/api/roles', { credentials: 'same-origin' })
         const overview = await fetch('/api/monitoring/overview', {
@@ -85,9 +54,9 @@ export async function signInAsAdmin(
         })
         return [roles.status, overview.status, session.status]
       })
-      assertEqual(statuses[0], 401, 'roles request from Notes session')
-      assertEqual(statuses[1], 401, 'overview request from Notes session')
-      assertEqual(statuses[2], 401, 'admin session request from Notes session')
+      assertEqual(statuses[0], 401, 'roles request from normal session')
+      assertEqual(statuses[1], 401, 'overview request from normal session')
+      assertEqual(statuses[2], 401, 'admin session request from normal session')
     },
   )
 
@@ -96,13 +65,13 @@ export async function signInAsAdmin(
     async () => {
       await openAdminPortal(page)
       const backLink = page.getByRole('link', {
-        name: messages.adminBackToNotes,
+        name: productConfig.homeLinkLabel,
         exact: true,
       })
       await waitVisible(backLink, 'admin login home link')
       assertEqual(
         await backLink.getAttribute('href'),
-        '/notes',
+        productConfig.homePath,
         'admin login home link href',
       )
       const loginButton = page.getByRole('button', {

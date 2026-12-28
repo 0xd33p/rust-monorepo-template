@@ -7,7 +7,7 @@ import {
   type Scenario,
 } from '../assertions'
 import { messages, type Viewport } from '../config'
-import { createNoteAsAdmin, isOverviewRequestUrl } from './api'
+import { createRoleAsAdmin, isOverviewRequestUrl } from './api'
 import { runOverviewPrivacyStep } from './privacy'
 import {
   runAuthCounterUpdateStep,
@@ -22,15 +22,13 @@ export async function openMonitoringForAdmin(
   adminEmail: string,
   runId: string,
 ): Promise<void> {
-  const secretTitle = `Giám sát bí mật ${viewport.label} ${runId}`
-  const secretBody = `Nội dung bí mật ${viewport.label} ${runId}`
-  let noteId = ''
+  const secretRoleName = `Giám sát bí mật ${viewport.label} ${runId}`
+  let roleId = ''
 
   await scenario.step(
     'opens Giám sát inside the admin area and renders the overview',
     async () => {
-      const created = await createNoteAsAdmin(page, secretTitle, secretBody)
-      noteId = created.id
+      roleId = await createRoleAsAdmin(page, secretRoleName, ['monitoring:read'])
       await waitVisible(
         page.getByRole('link', {
           name: messages.adminNavRoles,
@@ -224,7 +222,7 @@ export async function openMonitoringForAdmin(
         'monitoring database operations heading',
       )
       await waitVisible(
-        page.locator('[data-database-operation="notes_create"]'),
+        page.locator('[data-database-operation="rbac_role_create"]'),
         'database operations table row',
       )
       await assertText(
@@ -251,9 +249,8 @@ export async function openMonitoringForAdmin(
     page,
     viewport,
     adminEmail,
-    secretTitle,
-    secretBody,
-    noteId,
+    secretRoleName,
+    roleId,
   )
   await runAuthCounterUpdateStep(scenario, page, viewport, runId)
   await runDatabaseOperationUpdateStep(scenario, page, viewport, runId)

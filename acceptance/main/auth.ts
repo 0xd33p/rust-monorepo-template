@@ -15,12 +15,11 @@ import {
   messages,
   type Viewport,
 } from '../config'
+import { productConfig } from '../product/config'
 import {
   assertDesignRoot,
-  assertEmptyNotes,
   fillRegisterForm,
   openApp,
-  registerAndWait,
   submitRegister,
   switchToRegister,
   waitForAlert,
@@ -51,7 +50,7 @@ export async function runAuthJourneySteps(
         }),
         'session error heading',
       )
-      await assertDesignRoot(page, `main-${viewport.label}`)
+      await assertDesignRoot(page, `auth-${viewport.label}`)
       const retryButton = page.getByRole('button', {
         name: 'Thử lại',
         exact: true,
@@ -66,7 +65,7 @@ export async function runAuthJourneySteps(
         '700',
         'session error retry design-system weight',
       )
-      await scenario.screenshot(page, `main-${viewport.label}-session-error`)
+      await scenario.screenshot(page, `auth-${viewport.label}-session-error`)
       await page.unroute('**/api/setup/status')
       await retryButton.click()
       await waitVisible(
@@ -77,21 +76,21 @@ export async function runAuthJourneySteps(
   )
 
   await scenario.step(
-    'routes the root and guards Notes with a safe return path',
+    'routes the root and guards the product home with a safe return path',
     async () => {
       await openApp(page)
-      assertEqual(await page.title(), 'Sổ ghi chú', 'document page title')
+      assertEqual(await page.title(), productConfig.pageTitle, 'document page title')
       const faviconPath = await page.evaluate(() => {
         const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
         return icon?.href ?? ''
       })
       assertEqual(
         new URL(faviconPath).pathname,
-        '/logo-square-light.svg',
+        productConfig.logo,
         'favicon logo path',
       )
       await waitVisible(
-        page.getByText('Sổ ghi chú', { exact: true }),
+        page.getByText(productConfig.name, { exact: true }),
         'product name on auth screen',
       )
       await assertFontSize(
@@ -109,30 +108,29 @@ export async function runAuthJourneySteps(
         '700',
         'login submit design-system weight',
       )
-      await page.goto(`${baseUrl}/notes?from=guard`, {
+      const homeWithQuery = `${productConfig.homePath}?from=guard`
+      await page.goto(`${baseUrl}${homeWithQuery}`, {
         waitUntil: 'domcontentloaded',
       })
       await waitVisible(
         page.getByRole('heading', { name: messages.loginHeading, exact: true }),
-        'login heading for guarded Notes',
+        'login heading for guarded product home',
       )
       const guarded = new URL(page.url())
-      assertEqual(guarded.pathname, '/login', 'guarded Notes redirect pathname')
+      assertEqual(guarded.pathname, '/login', 'guarded home redirect pathname')
       assertEqual(
         guarded.searchParams.get('next'),
-        '/notes?from=guard',
-        'guarded Notes redirect next',
+        homeWithQuery,
+        'guarded home redirect next',
       )
       await switchToRegister(page)
       assertEqual(
         new URL(page.url()).searchParams.get('next'),
-        '/notes?from=guard',
+        homeWithQuery,
         'register preserves next',
       )
       await waitVisible(
-        page.getByText(
-          'Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.',
-        ),
+        page.getByText(productConfig.authCopy.registerDescription),
         'registration description',
       )
       await assertCount(
@@ -180,7 +178,10 @@ export async function runAuthJourneySteps(
         '13px',
         'register email error design-system size',
       )
-      await scenario.screenshot(page, `main-${viewport.label}-register-validation`)
+      await scenario.screenshot(
+        page,
+        `auth-${viewport.label}-register-validation`,
+      )
 
       await fillRegisterForm(page, email, 'short')
       await submitRegister(page)
@@ -209,13 +210,21 @@ export async function runAuthJourneySteps(
     await fillRegisterForm(page, email, acceptancePassword)
     await submitRegister(page)
     await waitForSignedIn(page, email)
+    await page.waitForURL(
+      (url) =>
+        url.pathname === productConfig.homePath &&
+        url.searchParams.get('from') === 'guard',
+    )
     const landed = new URL(page.url())
-    assertEqual(landed.pathname, '/notes', 'register landing path')
+    assertEqual(
+      landed.pathname,
+      productConfig.homePath,
+      'register landing path',
+    )
     assertEqual(
       landed.searchParams.get('from'),
       'guard',
       'safe next used after registration',
     )
-    await assertEmptyNotes(page)
   })
 }

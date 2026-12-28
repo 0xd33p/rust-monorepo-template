@@ -8,7 +8,7 @@ import {
 import { messages, type Viewport } from '../config'
 import {
   OVERVIEW_ROUTE,
-  createNoteAsAdmin,
+  createRoleAsAdmin,
   fetchOverviewFromPage,
   isOverviewRequestUrl,
 } from './api'
@@ -86,10 +86,10 @@ interface DatabaseOperationBody {
   }
 }
 
-function notesCreateCount(body: unknown): number {
+function roleCreateCount(body: unknown): number {
   const operations = (body as DatabaseOperationBody).database.operations
   return (
-    operations.find((operation) => operation.operation === 'notes_create')
+    operations.find((operation) => operation.operation === 'rbac_role_create')
       ?.requests ?? 0
   )
 }
@@ -101,15 +101,12 @@ export async function runDatabaseOperationUpdateStep(
   runId: string,
 ): Promise<void> {
   await scenario.step(
-    'updates database operation telemetry after a Notes create',
+    'updates database operation telemetry after a role create',
     async () => {
       const before = await fetchOverviewFromPage(page)
-      const beforeCount = notesCreateCount(before.body)
-      await createNoteAsAdmin(
-        page,
-        `DB ops note ${viewport.label} ${runId}`,
-        `DB ops body ${viewport.label} ${runId}`,
-      )
+      const beforeCount = roleCreateCount(before.body)
+      const roleName = `DB ops role ${viewport.label} ${runId}`
+      await createRoleAsAdmin(page, roleName, ['monitoring:read'])
       const refreshed = page.waitForResponse(isOverviewResponse)
       await page
         .getByRole('button', {
@@ -119,22 +116,22 @@ export async function runDatabaseOperationUpdateStep(
         .click()
       assertEqual((await refreshed).status(), 200, 'refreshed overview status')
       const after = await fetchOverviewFromPage(page)
-      const afterCount = notesCreateCount(after.body)
+      const afterCount = roleCreateCount(after.body)
       assertEqual(
         afterCount,
         beforeCount + 1,
-        'notes_create operation request increment',
+        'rbac_role_create operation request increment',
       )
       await assertText(
-        page.locator('[data-database-operation="notes_create"] td').nth(1),
+        page.locator('[data-database-operation="rbac_role_create"] td').nth(1),
         String(afterCount),
-        'displayed notes_create request count',
+        'displayed rbac_role_create request count',
       )
       const screenText = await page.locator('main.monitoring-main').innerText()
       assertEqual(
-        screenText.includes(`DB ops note ${viewport.label} ${runId}`),
+        screenText.includes(roleName),
         false,
-        'created note title leaked onto monitoring screen',
+        'created role name leaked onto monitoring screen',
       )
     },
   )

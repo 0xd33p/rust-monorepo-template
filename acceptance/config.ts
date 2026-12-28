@@ -27,27 +27,14 @@ export const viewports = [
 
 export type Viewport = (typeof viewports)[number]
 
-export const permissionCatalogueCodes = [
+export const templatePermissionCodes = [
   'monitoring:read',
-  'notes:create',
-  'notes:delete',
-  'notes:read',
-  'notes:update',
   'roles:manage',
 ] as const
 
 export const messages = {
   registerHeading: 'Đăng ký',
   loginHeading: 'Đăng nhập',
-  notesHeading: 'Tạo ghi chú',
-  notesTitleLabel: 'Tiêu đề',
-  notesTitleHint:
-    'Từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
-  notesBodyLabel: 'Nội dung',
-  notesBodyHint: 'Tối đa 10.000 ký tự. Nội dung có thể để trống.',
-  notesCreateSubmit: 'Tạo ghi chú',
-  notesCreateLoading: 'Đang lưu…',
-  emptyNotesHeading: 'Chưa có ghi chú nào',
   setupHeading: 'Thiết lập ban đầu',
   setupDescription:
     'Tạo tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.',
@@ -60,14 +47,9 @@ export const messages = {
     'Mật khẩu cần từ 15 đến 128 ký tự và không nằm trong danh sách mật khẩu phổ biến.',
   invalidCredentials:
     'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
-  invalidTitle:
-    'Tiêu đề cần từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
-  invalidBody: 'Nội dung không được vượt quá 10.000 ký tự.',
   serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
   signOut: 'Đăng xuất',
   signOutLoading: 'Đang đăng xuất…',
-  notesNoAccessCopy:
-    'Hãy liên hệ quản trị viên để được cấp quyền ghi chú phù hợp.',
   adminLoginHeading: 'Đăng nhập quản trị',
   adminLoginSubmit: 'Đăng nhập quản trị',
   adminLoginDescription:
@@ -75,11 +57,8 @@ export const messages = {
   adminNavLabel: 'Khu vực quản trị',
   adminNavRoles: 'Vai trò & quyền',
   adminNavUsers: 'Người dùng',
-  adminBackToNotes: 'Về Sổ ghi chú',
   adminForbidden:
     'Tài khoản này không có quyền truy cập khu vực quản trị.',
-  adminNoAccessHeading:
-    'Tài khoản của bạn không có quyền sử dụng Sổ ghi chú',
   adminRolesPageHeading: 'Vai trò & quyền',
   adminUsersPageHeading: 'Người dùng',
   monitoringNav: 'Giám sát',
