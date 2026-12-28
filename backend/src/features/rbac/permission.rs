@@ -1,5 +1,6 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Permission {
+    MonitoringRead,
     NotesCreate,
     NotesRead,
     NotesUpdate,
@@ -8,7 +9,8 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
+        Self::MonitoringRead,
         Self::NotesCreate,
         Self::NotesRead,
         Self::NotesUpdate,
@@ -18,6 +20,7 @@ impl Permission {
 
     pub const fn code(self) -> &'static str {
         match self {
+            Self::MonitoringRead => "monitoring:read",
             Self::NotesCreate => "notes:create",
             Self::NotesRead => "notes:read",
             Self::NotesUpdate => "notes:update",

@@ -439,10 +439,11 @@ Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_p
 | `notes:update` | Future Note editing; seeded but unused | None |
 | `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
 | `roles:manage` | RBAC administration | `/api/permissions`, `/api/roles`, `/api/users` |
+| `monitoring:read` | Future monitoring access; seeded but unused | None |
 
-The built-in `admin` role holds all five permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
+The built-in `admin` role holds all six permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
 
-`roles:manage` is a normal permission grantable to any role. Built-in roles stay immutable in both the API and database, and assigned roles cannot be deleted. User search matches normalized email substrings and returns current role IDs plus owner status. Role and User-role mutations run under the singleton `instance_setup` row lock: changes that would leave no User with `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected owner's `roles:manage` capability or deleting the owner returns `409 protected_owner`; concurrent changes cannot remove the final capability. Role and permission changes, User role changes, and rejected guard events are logged without secrets.
+`roles:manage` is a normal permission grantable to any role; `monitoring:read` is independent of `roles:manage`, so holding one never grants the other. Built-in roles stay immutable in both the API and database, and assigned roles cannot be deleted. User search matches normalized email substrings and returns current role IDs plus owner status. Role and User-role mutations run under the singleton `instance_setup` row lock: changes that would leave no User with `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected owner's `roles:manage` capability or deleting the owner returns `409 protected_owner`; concurrent changes cannot remove the final capability. Role and permission changes, User role changes, and rejected guard events are logged without secrets.
 
 The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
 
@@ -565,6 +566,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 ## 9. Future Considerations / Roadmap
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
+- `monitoring:read` is seeded in the permission catalogue but has no route yet; monitoring is not built.
 - Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.

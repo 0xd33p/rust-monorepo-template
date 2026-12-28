@@ -1,6 +1,8 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use crate::support::{member_permission_codes, permission_catalogue_codes, role_permission_codes};
+
 async fn execute(pool: &PgPool, sql: &'static str, key: &str) -> Result<(), sqlx::Error> {
     sqlx::query(sql).bind(key).execute(pool).await.map(|_| ())
 }
@@ -88,34 +90,10 @@ async fn seeded_roles_grant_admin_all_permissions_and_member_only_notes_permissi
     );
 
     for (key, expected) in [
-        (
-            "admin",
-            vec![
-                "notes:create",
-                "notes:delete",
-                "notes:read",
-                "notes:update",
-                "roles:manage",
-            ],
-        ),
-        (
-            "member",
-            vec!["notes:create", "notes:delete", "notes:read", "notes:update"],
-        ),
+        ("admin", permission_catalogue_codes()),
+        ("member", member_permission_codes()),
     ] {
-        let granted: Vec<String> = sqlx::query_scalar(
-            r#"
-            select rp.permission_code
-            from role_permissions rp
-            join roles r on r.id = rp.role_id
-            where r.key = $1
-            order by rp.permission_code
-            "#,
-        )
-        .bind(key)
-        .fetch_all(&pool)
-        .await
-        .expect("role permissions");
+        let granted = role_permission_codes(&pool, key).await;
         assert_eq!(granted, expected, "{key}");
     }
 }

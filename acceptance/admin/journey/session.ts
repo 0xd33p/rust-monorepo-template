@@ -8,6 +8,7 @@ import {
 import {
   acceptancePassword,
   messages,
+  permissionCatalogueCodes,
   type Viewport,
 } from '../../config'
 import {
@@ -72,18 +73,16 @@ export async function openAdminPanel(page: Page): Promise<void> {
     }),
     'admin permissions heading',
   )
-  for (const code of [
-    'notes:create',
-    'notes:read',
-    'notes:update',
-    'notes:delete',
-    'roles:manage',
-  ]) {
+  for (const code of permissionCatalogueCodes) {
     await waitVisible(
       page.getByText(code, { exact: true }).first(),
       `permission ${code}`,
     )
   }
+  await waitVisible(
+    page.getByText(messages.adminMonitoringReadLabel, { exact: true }),
+    'monitoring read label',
+  )
   for (const name of ['Admin', 'Member']) {
     const item = roleItem(page, name)
     await waitVisible(
