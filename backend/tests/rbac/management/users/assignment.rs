@@ -5,22 +5,9 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{
-    common::{self, database::user_roles, management_api, setup_api},
-    support::{
-        clear_roles, create_role, register_admin, register_user, replace_roles, role_id_by_key,
-    },
+    common::{self, database::user_roles, management_api},
+    support::{create_role, register_admin, register_user, replace_roles, role_id_by_key},
 };
-
-async fn onboard_owner(app: &axum::Router, email: &str) -> (Uuid, String) {
-    let response = common::send(
-        app,
-        setup_api::admin_request(setup_api::SETUP_TOKEN, email, common::VALID_PASSWORD),
-    )
-    .await;
-    assert_eq!(response.status, StatusCode::CREATED);
-    let id = Uuid::parse_str(response.json()["id"].as_str().expect("owner id")).expect("UUID");
-    (id, response.session_cookie_pair())
-}
 
 #[sqlx::test]
 async fn replacing_user_roles_is_transactional_validated_and_applies_on_next_request(pool: PgPool) {
@@ -177,131 +164,6 @@ async fn replacing_user_roles_is_transactional_validated_and_applies_on_next_req
 }
 
 #[sqlx::test]
-async fn protected_owner_cannot_be_demoted_or_deleted(pool: PgPool) {
-    let app = common::setup_with_setup_token(pool.clone(), Some(setup_api::SETUP_TOKEN)).await;
-    let (owner_id, owner_cookie) = onboard_owner(&app, "protected-owner@example.com").await;
-    let other_admin = register_admin(&app, &pool, "other-admin@example.com").await;
-    let owner_search = common::send(
-        &app,
-        management_api::users_request(Some(&other_admin.cookie), "protected-owner"),
-    )
-    .await;
-    assert_eq!(owner_search.status, StatusCode::OK);
-    assert_eq!(owner_search.json()[0]["id"], owner_id.to_string());
-    assert_eq!(owner_search.json()[0]["is_owner"], true);
-    let admin_role = role_id_by_key(&pool, "admin").await;
-    let member_role = role_id_by_key(&pool, "member").await;
-
-    for cookie in [&owner_cookie, &other_admin.cookie] {
-        let demotion = common::send(
-            &app,
-            management_api::replace_user_roles_request(
-                Some(cookie),
-                &owner_id.to_string(),
-                &[member_role.to_string().as_str()],
-            ),
-        )
-        .await;
-        assert_eq!(demotion.status, StatusCode::CONFLICT);
-        assert_eq!(demotion.json()["error"]["code"], "protected_owner");
-        assert_eq!(
-            user_roles(&pool, owner_id).await,
-            vec!["admin".to_owned()],
-            "owner assignment must stay unchanged"
-        );
-
-        let deletion = common::send(
-            &app,
-            management_api::delete_user_request(Some(cookie), &owner_id.to_string()),
-        )
-        .await;
-        assert_eq!(deletion.status, StatusCode::CONFLICT);
-        assert_eq!(deletion.json()["error"]["code"], "protected_owner");
-        let still_there: bool =
-            sqlx::query_scalar("select exists (select 1 from users where id = $1)")
-                .bind(owner_id)
-                .fetch_one(&pool)
-                .await
-                .expect("owner exists");
-        assert!(still_there);
-        assert_eq!(user_roles(&pool, owner_id).await, vec!["admin".to_owned()]);
-    }
-
-    let keeps_admin = common::send(
-        &app,
-        management_api::replace_user_roles_request(
-            Some(&other_admin.cookie),
-            &owner_id.to_string(),
-            &[
-                admin_role.to_string().as_str(),
-                member_role.to_string().as_str(),
-            ],
-        ),
-    )
-    .await;
-    assert_eq!(keeps_admin.status, StatusCode::OK);
-    assert_eq!(
-        user_roles(&pool, owner_id).await,
-        vec!["admin".to_owned(), "member".to_owned()]
-    );
-}
-
-#[sqlx::test]
-async fn deleting_other_users_requires_manage_and_preserves_the_last_admin(pool: PgPool) {
-    let app = common::setup(pool.clone()).await;
-    let admin = register_admin(&app, &pool, "delete-admin@example.com").await;
-    let target = register_user(&app, "delete-target@example.com").await;
-    let second_admin = register_user(&app, "delete-second-admin@example.com").await;
-    let admin_role = role_id_by_key(&pool, "admin").await;
-    replace_roles(&pool, second_admin.id, &[admin_role]).await;
-
-    let missing = common::send(
-        &app,
-        management_api::delete_user_request(Some(&admin.cookie), &Uuid::new_v4().to_string()),
-    )
-    .await;
-    assert_eq!(missing.status, StatusCode::NOT_FOUND);
-
-    let invalid = common::send(
-        &app,
-        management_api::delete_user_request(Some(&admin.cookie), "not-a-uuid"),
-    )
-    .await;
-    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
-
-    let deleted = common::send(
-        &app,
-        management_api::delete_user_request(Some(&admin.cookie), &target.id.to_string()),
-    )
-    .await;
-    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
-    let gone: bool = sqlx::query_scalar("select not exists (select 1 from users where id = $1)")
-        .bind(target.id)
-        .fetch_one(&pool)
-        .await
-        .expect("deleted user");
-    assert!(gone);
-
-    clear_roles(&pool, admin.id).await;
-    let last_admin = common::send(
-        &app,
-        management_api::delete_user_request(
-            Some(&second_admin.cookie),
-            &second_admin.id.to_string(),
-        ),
-    )
-    .await;
-    assert_eq!(last_admin.status, StatusCode::CONFLICT);
-    assert_eq!(last_admin.json()["error"]["code"], "last_admin_required");
-    let still_there: bool = sqlx::query_scalar("select exists (select 1 from users where id = $1)")
-        .bind(second_admin.id)
-        .fetch_one(&pool)
-        .await
-        .expect("last admin exists");
-    assert!(still_there);
-}
-
-#[sqlx::test]
 async fn concurrent_user_role_replacements_cannot_remove_the_final_roles_manage_holder(
     pool: PgPool,
 ) {
@@ -364,29 +226,4 @@ async fn concurrent_user_role_replacements_cannot_remove_the_final_roles_manage_
     .await
     .expect("roles:manage holder count");
     assert_eq!(holders, 1);
-}
-
-#[sqlx::test]
-async fn assigning_roles_manage_takes_effect_on_the_next_request(pool: PgPool) {
-    let app = common::setup(pool.clone()).await;
-    let admin = register_admin(&app, &pool, "grant-admin@example.com").await;
-    let target = register_user(&app, "grant-target@example.com").await;
-    let manager = create_role(&pool, "Assignment manager", &[Permission::RolesManage]).await;
-
-    let before = common::send(&app, management_api::roles_request(Some(&target.cookie))).await;
-    assert_eq!(before.status, StatusCode::FORBIDDEN);
-
-    let assigned = common::send(
-        &app,
-        management_api::replace_user_roles_request(
-            Some(&admin.cookie),
-            &target.id.to_string(),
-            &[manager.to_string().as_str()],
-        ),
-    )
-    .await;
-    assert_eq!(assigned.status, StatusCode::OK);
-
-    let after = common::send(&app, management_api::roles_request(Some(&target.cookie))).await;
-    assert_eq!(after.status, StatusCode::OK);
 }

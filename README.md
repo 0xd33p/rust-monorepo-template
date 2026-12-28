@@ -78,8 +78,8 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 - `PUT /api/roles/{id}` replaces a custom role's name and permissions and returns `200` with the role. Unknown roles return `404 not_found`, invalid UUIDs return `400 bad_request`, built-in roles return `409 builtin_role_immutable`, duplicate names return `409 role_name_taken`, and an edit that would remove the final `roles:manage` assignment returns `409 last_admin_required`.
 - `DELETE /api/roles/{id}` deletes an unassigned custom role and returns `204`. Built-in roles return `409 builtin_role_immutable`; roles still assigned to a User return `409 role_in_use`; unknown roles return `404 not_found`.
 - `GET /api/users?email=` searches Users by case-insensitive email substring (1-254 characters after trimming) and returns `200` with `{id, email, created_at, role_ids, is_owner}`. A blank query returns `422 validation_error` with `field: "email"`; unknown matches return `200 []`.
-- `PUT /api/users/{id}/roles` accepts `{"role_ids": [uuid, ...]}` (an alias `roles` is also accepted), validates the User and every role identifier, and replaces the User's assignments in one transaction. Unknown Users or roles return `404 not_found`; invalid path UUIDs return `400 bad_request`; invalid role identifiers return `422 validation_error` with `field: "role_ids"`; demoting the protected owner below `roles:manage` returns `409 protected_owner`; and a change that would remove the final `roles:manage` holder returns `409 last_admin_required`. Success returns `200` with the updated User summary.
-- `DELETE /api/users/{id}` deletes a User and their sessions/assignments and returns `204`. The protected owner returns `409 protected_owner`, the final `roles:manage` holder returns `409 last_admin_required`, unknown Users return `404 not_found`, and invalid UUIDs return `400 bad_request`.
+- `PUT /api/users/{id}/roles` accepts `{"role_ids": [uuid, ...]}`, validates the User and every role identifier, and replaces the User's assignments in one transaction. Unknown Users or roles return `404 not_found`; invalid path UUIDs return `400 bad_request`; invalid role identifiers return `422 validation_error` with `field: "role_ids"`; demoting the protected owner below `roles:manage` returns `409 protected_owner`; and a change that would remove the final `roles:manage` holder returns `409 last_admin_required`. Success returns `200` with the updated User summary.
+- `DELETE /api/users/{id}` rejects attempts to delete the protected owner with `409 protected_owner` and leaves assignments unchanged; every other target returns `404 not_found` because User deletion is not exposed through the API. Invalid UUIDs return `400 bad_request`.
 - Management endpoints require a session and `roles:manage`: unauthenticated requests return `401 unauthorized` and Users without the permission return `403 forbidden` before input or path validation. Unsafe management requests also require the normal CSRF checks.
 - `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
@@ -111,7 +111,27 @@ The built-in `admin` role holds all five permissions and the built-in `member` r
 
 Users with `roles:manage` can manage custom roles and User role assignments through the API and the Vietnamese admin screen: list the permission catalogue and roles, create custom roles, edit their names and permissions, delete unassigned custom roles, search Users by email, show the protected-owner badge, and replace a User's role assignments. Built-in roles stay immutable in both the API and the database. Role and User-role mutations run under the singleton `instance_setup` row lock: changes that would leave no User with `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected owner's `roles:manage` capability or deleting the owner returns `409 protected_owner`; concurrent changes cannot remove the final capability. Role create/update/delete, permission grant/revoke, User role grant/revoke, and rejected guard events are logged without secrets. The header shows the "Quản trị" navigation only when `GET /api/auth/me` includes `roles:manage`; the server remains authoritative for every management request.
 
-The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API never demotes the owner below `roles:manage` or deletes the owner, and `user_roles`/`instance_setup` foreign keys keep the owner protected at the schema level. Transferring ownership remains an operator CLI/SQL action; there is no ownership-transfer API.
+The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
+
+Transferring ownership remains an operator CLI/SQL action with no API endpoint. An operator with database access should grant the new owner the `admin` role if needed and then update the singleton owner under the same row lock, for example:
+
+```sql
+begin;
+select singleton from instance_setup where singleton = true for update;
+insert into user_roles (user_id, role_id)
+select u.id, r.id
+from users u
+cross join roles r
+where u.email = 'new-owner@example.com'
+  and r.key = 'admin'
+on conflict (user_id, role_id) do nothing;
+update instance_setup
+set owner_user_id = (select id from users where email = 'new-owner@example.com')
+where singleton = true;
+commit;
+```
+
+Verify the new owner's email exists and has `roles:manage` before committing; the old owner keeps their existing role assignments unless the operator changes them separately.
 
 A permission-aware extractor checks the required permission with a live SQL query before request-body or path validation, after CSRF and authentication checks. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. Permissions gate only the verb: every Note query stays owner-scoped, and another User's Note remains `404` even with all Note permissions.
 

@@ -44,6 +44,7 @@ pub enum RoleError {
     BuiltinRole,
     InUse,
     NameTaken,
+    ProtectedOwner,
     LastAdminRequired,
 }
 

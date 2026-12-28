@@ -35,13 +35,13 @@ export async function runUserAssignmentSteps(
   })
 
   await scenario.step('searches Users by email and assigns the Admin role', async () => {
-    const searchResponse = await searchUser(page, targetEmail.toUpperCase())
-    await assertEqual(searchResponse.status(), 200, 'user search status')
-    const item = userItem(page, targetEmail)
-    await waitVisible(
-      item.getByRole('heading', { name: targetEmail, exact: true }),
+    const { response: searchResponse, item } = await findUser(
+      page,
+      targetEmail.toUpperCase(),
+      targetEmail,
       'searched user heading',
     )
+    await assertEqual(searchResponse.status(), 200, 'user search status')
     const member = item.getByRole('checkbox', { name: /Member/ })
     const admin = item.getByRole('checkbox', { name: /Admin/ })
     await assertEqual(await member.isChecked(), true, 'member role checked')
@@ -75,13 +75,13 @@ export async function runUserAssignmentSteps(
   })
 
   await scenario.step('rejects removing the protected owner Admin role', async () => {
-    const searchResponse = await searchUser(page, adminEmail)
-    await assertEqual(searchResponse.status(), 200, 'owner search status')
-    const item = userItem(page, adminEmail)
-    await waitVisible(
-      item.getByRole('heading', { name: adminEmail, exact: true }),
+    const { response: searchResponse, item } = await findUser(
+      page,
+      adminEmail,
+      adminEmail,
       'owner user heading',
     )
+    await assertEqual(searchResponse.status(), 200, 'owner search status')
     await assertText(
       item.getByText(messages.adminOwnerBadge, { exact: true }),
       messages.adminOwnerBadge,
@@ -105,13 +105,13 @@ export async function runUserAssignmentSteps(
       await signOut(page)
       await signInAs(page, targetEmail)
       await openAdminPanel(page)
-      const searchResponse = await searchUser(page, targetEmail)
-      await assertEqual(searchResponse.status(), 200, 'last-admin search status')
-      const item = userItem(page, targetEmail)
-      await waitVisible(
-        item.getByRole('heading', { name: targetEmail, exact: true }),
+      const { response: searchResponse, item } = await findUser(
+        page,
+        targetEmail,
+        targetEmail,
         'last-admin user heading',
       )
+      await assertEqual(searchResponse.status(), 200, 'last-admin search status')
       const admin = item.getByRole('checkbox', { name: /Admin/ })
       await assertEqual(await admin.isChecked(), true, 'last-admin role checked')
       await admin.uncheck()
@@ -134,6 +134,21 @@ export async function runUserAssignmentSteps(
       'revoked user roles status',
     )
   })
+}
+
+async function findUser(
+  page: Page,
+  email: string,
+  expectedEmail: string,
+  headingLabel: string,
+): Promise<{ response: Response; item: ReturnType<typeof userItem> }> {
+  const response = await searchUser(page, email)
+  const item = userItem(page, expectedEmail)
+  await waitVisible(
+    item.getByRole('heading', { name: expectedEmail, exact: true }),
+    headingLabel,
+  )
+  return { response, item }
 }
 
 async function searchUser(page: Page, email: string): Promise<Response> {

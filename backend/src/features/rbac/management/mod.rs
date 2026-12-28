@@ -167,6 +167,10 @@ fn role_error(error: RoleError) -> AppError {
             AppError::role_in_use()
         }
         RoleError::NameTaken => AppError::role_name_taken(),
+        RoleError::ProtectedOwner => {
+            tracing::warn!("role mutation rejected for the protected owner");
+            AppError::protected_owner()
+        }
         RoleError::LastAdminRequired => {
             tracing::warn!(
                 "role mutation rejected because it would remove the last roles:manage holder"

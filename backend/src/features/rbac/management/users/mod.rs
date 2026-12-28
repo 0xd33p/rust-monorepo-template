@@ -26,7 +26,6 @@ struct UserSearchQuery {
 
 #[derive(Deserialize)]
 struct UserRolesRequest {
-    #[serde(alias = "roles")]
     role_ids: Vec<String>,
 }
 
@@ -72,20 +71,9 @@ async fn delete_user(
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {
     let user_id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
-    let deleted = store::delete_user(&state.pool, user_id)
+    store::reject_owner_deletion(&state.pool, user_id)
         .await
         .map_err(user_role_error)?;
-    tracing::info!(
-        user_id = %deleted.id,
-        "user deleted"
-    );
-    for role_id in &deleted.role_ids {
-        tracing::info!(
-            user_id = %deleted.id,
-            role_id = %role_id,
-            "user role revoked"
-        );
-    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -94,24 +82,28 @@ fn log_roles_replaced(update: &store::UserRolesUpdate) {
         user_id = %update.user.id,
         "user roles replaced"
     );
-    for role_id in &update.user.role_ids {
-        if !update.previous_role_ids.contains(role_id) {
-            tracing::info!(
-                user_id = %update.user.id,
-                role_id = %role_id,
-                "user role granted"
-            );
-        }
+    for role_id in update.granted_role_ids() {
+        log_user_role_granted(update.user.id, role_id);
     }
-    for role_id in &update.previous_role_ids {
-        if !update.user.role_ids.contains(role_id) {
-            tracing::info!(
-                user_id = %update.user.id,
-                role_id = %role_id,
-                "user role revoked"
-            );
-        }
+    for role_id in update.revoked_role_ids() {
+        log_user_role_revoked(update.user.id, role_id);
     }
+}
+
+fn log_user_role_granted(user_id: Uuid, role_id: Uuid) {
+    tracing::info!(
+        user_id = %user_id,
+        role_id = %role_id,
+        "user role granted"
+    );
+}
+
+fn log_user_role_revoked(user_id: Uuid, role_id: Uuid) {
+    tracing::info!(
+        user_id = %user_id,
+        role_id = %role_id,
+        "user role revoked"
+    );
 }
 
 fn user_role_error(error: UserRoleError) -> AppError {

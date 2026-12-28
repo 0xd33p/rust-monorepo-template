@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select (\n            s.owner_user_id is null\n            or exists (\n                select 1\n                from user_roles ur\n                join role_permissions rp on rp.role_id = ur.role_id\n                where ur.user_id = s.owner_user_id\n                  and rp.permission_code = 'roles:manage'\n            )\n        ) as \"keeps!\"\n        from instance_setup s\n        where s.singleton = true\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "keeps!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9eeba54a0ecc981ce589554c2b543038f7eed315927777aad3d1eca3617c6dc1"
+}

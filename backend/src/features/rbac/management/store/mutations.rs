@@ -84,6 +84,9 @@ pub async fn update_role(
     let row = map_unique_conflict(updated)?;
 
     replace_permissions(&mut transaction, id, &draft.permissions).await?;
+    if !owner_keeps_roles_manage(&mut transaction).await? {
+        return Err(RoleError::ProtectedOwner);
+    }
     if !roles_manage_holder_exists(&mut transaction).await? {
         return Err(RoleError::LastAdminRequired);
     }
@@ -194,6 +197,29 @@ async fn replace_permissions(
         .await?;
     }
     Ok(())
+}
+
+async fn owner_keeps_roles_manage(
+    transaction: &mut Transaction<'_, Postgres>,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"
+        select (
+            s.owner_user_id is null
+            or exists (
+                select 1
+                from user_roles ur
+                join role_permissions rp on rp.role_id = ur.role_id
+                where ur.user_id = s.owner_user_id
+                  and rp.permission_code = 'roles:manage'
+            )
+        ) as "keeps!"
+        from instance_setup s
+        where s.singleton = true
+        "#
+    )
+    .fetch_one(&mut **transaction)
+    .await
 }
 
 async fn roles_manage_holder_exists(

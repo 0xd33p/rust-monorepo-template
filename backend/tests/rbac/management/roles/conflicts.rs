@@ -164,3 +164,65 @@ async fn builtin_roles_are_immutable_and_assigned_roles_cannot_be_deleted(pool: 
     assert_eq!(delete.status, StatusCode::CONFLICT);
     assert_eq!(delete.json()["error"]["code"], "role_in_use");
 }
+
+#[sqlx::test]
+async fn editing_a_role_cannot_remove_the_protected_owner_roles_manage_capability(pool: PgPool) {
+    let app =
+        common::setup_with_setup_token(pool.clone(), Some(common::setup_api::SETUP_TOKEN)).await;
+    let owner = common::send(
+        &app,
+        common::setup_api::admin_request(
+            common::setup_api::SETUP_TOKEN,
+            "role-owner@example.com",
+            common::VALID_PASSWORD,
+        ),
+    )
+    .await;
+    assert_eq!(owner.status, StatusCode::CREATED);
+    let owner_cookie = owner.session_cookie_pair();
+    let owner_id = Uuid::parse_str(owner.json()["id"].as_str().expect("owner id")).expect("UUID");
+    let backup_admin = register_admin(&app, &pool, "role-backup-admin@example.com").await;
+
+    let created = common::send(
+        &app,
+        management_api::create_role_request(
+            Some(&owner_cookie),
+            json!({"name": "Owner manager", "permissions": ["roles:manage"]}),
+        ),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let role_id = created.json()["id"].as_str().expect("role id").to_owned();
+
+    let assigned = common::send(
+        &app,
+        management_api::replace_user_roles_request(
+            Some(&backup_admin.cookie),
+            &owner_id.to_string(),
+            &[role_id.as_str()],
+        ),
+    )
+    .await;
+    assert_eq!(assigned.status, StatusCode::OK);
+
+    let rejected = common::send(
+        &app,
+        management_api::update_role_request(
+            Some(&backup_admin.cookie),
+            &role_id,
+            json!({"name": "Owner manager", "permissions": ["notes:read"]}),
+        ),
+    )
+    .await;
+    assert_eq!(rejected.status, StatusCode::CONFLICT);
+    assert_eq!(rejected.json()["error"]["code"], "protected_owner");
+
+    let permissions: Vec<String> = sqlx::query_scalar(
+        "select permission_code from role_permissions where role_id = $1 order by permission_code",
+    )
+    .bind(Uuid::parse_str(&role_id).expect("role UUID"))
+    .fetch_all(&pool)
+    .await
+    .expect("role permissions");
+    assert_eq!(permissions, vec!["roles:manage".to_owned()]);
+}

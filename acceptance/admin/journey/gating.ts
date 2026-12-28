@@ -39,6 +39,29 @@ export async function runMemberGatingStep(
           },
           body: JSON.stringify({ name: 'Forbidden role', permissions: [] }),
         })
+        const users = await fetch('/api/users?email=admin', {
+          credentials: 'same-origin',
+        })
+        const assign = await fetch(
+          '/api/users/00000000-0000-0000-0000-000000000000/roles',
+          {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF': '1',
+            },
+            body: JSON.stringify({ role_ids: [] }),
+          },
+        )
+        const removeUser = await fetch(
+          '/api/users/00000000-0000-0000-0000-000000000000',
+          {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { 'X-CSRF': '1' },
+          },
+        )
         const readError = async (response: Response) => {
           const body = (await response.json()) as {
             error?: { code?: string }
@@ -49,6 +72,9 @@ export async function runMemberGatingStep(
           await readError(roles),
           await readError(permissions),
           await readError(create),
+          await readError(users),
+          await readError(assign),
+          await readError(removeUser),
         ]
       })
       for (const result of results) {
