@@ -30,7 +30,7 @@ pub use overview::router as routes;
 pub use resources::ProcessSample;
 pub use telemetry::{
     AuthEvent, BackgroundTaskSnapshot, BackgroundTaskStatus, DatabaseOperation,
-    SESSION_CLEANUP_TASK,
+    SESSION_CLEANUP_TASK, TemplateDatabaseOperation,
 };
 
 use database_metrics::DatabaseOperationSnapshot;
@@ -119,16 +119,16 @@ impl Monitoring {
 
     pub async fn time_database_operation<T, E>(
         &self,
-        operation: DatabaseOperation,
+        operation: impl Into<DatabaseOperation>,
         future: impl Future<Output = Result<T, E>>,
     ) -> Result<T, E> {
-        self.time_database_operation_with_error_check(operation, future, |_| true)
+        self.time_database_operation_with_error_check(operation.into(), future, |_| true)
             .await
     }
 
     pub async fn time_database_operation_with_error_check<T, E>(
         &self,
-        operation: DatabaseOperation,
+        operation: impl Into<DatabaseOperation>,
         future: impl Future<Output = Result<T, E>>,
         is_error: impl FnOnce(&E) -> bool,
     ) -> Result<T, E> {
@@ -136,7 +136,7 @@ impl Monitoring {
         let result = future.await;
         let failed = result.as_ref().err().is_some_and(is_error);
         self.inner
-            .observe_database_operation(operation, started.elapsed(), failed);
+            .observe_database_operation(operation.into(), started.elapsed(), failed);
         result
     }
 

@@ -1,10 +1,13 @@
-use app_backend::features::monitoring::DatabaseOperation;
+use app_backend::{features::monitoring::DatabaseOperation, product::ProductDatabaseOperation};
 use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
 use super::{assert_operation_entry, metric_value, operation};
-use crate::{common, telemetry::rendered_metrics};
+use crate::{
+    common,
+    telemetry::{register_admin, rendered_metrics},
+};
 
 #[sqlx::test]
 async fn database_operations_record_feature_boundaries_without_sensitive_labels(pool: PgPool) {
@@ -244,6 +247,43 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         assert!(
             !overview_text.contains(secret),
             "sensitive value {secret:?} leaked into overview:\n{overview_text}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn product_operations_are_visible_before_any_use(pool: PgPool) {
+    let (app, monitoring) = common::setup_with_monitoring(pool.clone()).await;
+    let admin_cookie = register_admin(&app, &pool, "db-ops-product@example.com").await;
+
+    let overview = common::send(
+        &app,
+        common::monitoring::overview_request(Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(overview.status, StatusCode::OK);
+    let body = overview.json();
+    let metrics = rendered_metrics(&monitoring);
+
+    for operation_kind in ProductDatabaseOperation::ALL {
+        let name = operation_kind.as_str();
+        let entry = operation(&body, name);
+        assert_operation_entry(entry);
+        assert_eq!(entry["requests"], 0, "operation {name}: {entry}");
+        assert_eq!(entry["errors"], 0, "operation {name}: {entry}");
+
+        let count_prefix =
+            format!("database_operation_duration_seconds_count{{operation=\"{name}\"}} ");
+        assert_eq!(
+            metric_value(&metrics, &count_prefix),
+            0.0,
+            "unexpected duration for {name} in:\n{metrics}"
+        );
+        let error_prefix = format!("database_operation_errors_total{{operation=\"{name}\"}} ");
+        assert_eq!(
+            metric_value(&metrics, &error_prefix),
+            0.0,
+            "unexpected errors for {name} in:\n{metrics}"
         );
     }
 }

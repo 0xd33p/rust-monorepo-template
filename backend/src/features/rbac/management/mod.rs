@@ -9,7 +9,8 @@ use uuid::Uuid;
 
 use super::{AdminPermissionUser, RolesManage};
 use crate::{
-    error::AppError, extract::ApiJson, features::monitoring::DatabaseOperation, state::AppState,
+    error::AppError, extract::ApiJson, features::monitoring::TemplateDatabaseOperation,
+    state::AppState,
 };
 
 mod store;
@@ -39,7 +40,7 @@ async fn list_permissions(
     let permissions = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::RbacPermissionList,
+            TemplateDatabaseOperation::RbacPermissionList,
             store::list_permissions(&state.pool),
         )
         .await
@@ -54,7 +55,7 @@ async fn list_roles(
     let roles = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::RbacRoleList,
+            TemplateDatabaseOperation::RbacRoleList,
             store::list_roles(&state.pool),
         )
         .await
@@ -72,7 +73,7 @@ async fn create_role(
     let role = state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::RbacRoleCreate,
+            TemplateDatabaseOperation::RbacRoleCreate,
             store::create_role(&state.pool, valid),
             RoleError::is_database_error,
         )
@@ -94,7 +95,7 @@ async fn update_role(
     let update = state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::RbacRoleUpdate,
+            TemplateDatabaseOperation::RbacRoleUpdate,
             store::update_role(&state.pool, id, valid),
             RoleError::is_database_error,
         )
@@ -113,7 +114,7 @@ async fn remove_role(
     let deleted = state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::RbacRoleDelete,
+            TemplateDatabaseOperation::RbacRoleDelete,
             store::delete_role(&state.pool, id),
             RoleError::is_database_error,
         )

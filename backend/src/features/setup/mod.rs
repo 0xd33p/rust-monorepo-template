@@ -15,7 +15,7 @@ use crate::{
     extract::ApiJson,
     features::{
         auth::{self, AuthBackend, UserResponse},
-        monitoring::{AuthEvent, DatabaseOperation},
+        monitoring::{AuthEvent, TemplateDatabaseOperation},
     },
     state::AppState,
 };
@@ -50,7 +50,7 @@ async fn status(State(state): State<AppState>) -> Result<Response, AppError> {
     let completed = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::SetupStatus,
+            TemplateDatabaseOperation::SetupStatus,
             store::completed_at(&state.pool),
         )
         .await
@@ -73,7 +73,7 @@ async fn create_admin(
     let completed = state
         .monitoring
         .time_database_operation(
-            DatabaseOperation::SetupStatus,
+            TemplateDatabaseOperation::SetupStatus,
             store::completed_at(&state.pool),
         )
         .await
@@ -95,7 +95,7 @@ async fn create_admin(
     let user = match state
         .monitoring
         .time_database_operation_with_error_check(
-            DatabaseOperation::SetupComplete,
+            TemplateDatabaseOperation::SetupComplete,
             store::complete(&state.pool, &email, &password_hash),
             CompleteSetupError::is_database_error,
         )
