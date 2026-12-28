@@ -1,158 +1,614 @@
-# Architecture
+# Architecture Overview
 
-> **Keep this file lean.** Record only what is important, durable, and non-obvious enough to change how someone understands or changes the system. This is a living map, not a changelog or a specification: write the fewest words that carry the decision, merge or rewrite entries as the system changes, and delete anything that is no longer true. Feature behaviour belongs in issues and specs; hard-to-reverse trade-offs and rejected alternatives belong in `docs/adr/`. When in doubt, leave it out.
+Notes Starter is a full-stack monorepo with a Rust/Axum API, a React/TypeScript Vite SPA, and PostgreSQL 19. This document is a living map that gives agents and contributors a quick, comprehensive understanding of the codebase for navigation and effective contribution; update it as the system evolves.
 
-## Project Structure
+> **Maintenance:** Keep this file lean and current. Record only what is important, durable, and non-obvious enough to change how someone understands or changes the system; merge or rewrite entries as facts change and delete stale content. Feature behaviour belongs in issues, specs, and [FEATURES.md](FEATURES.md); hard-to-reverse trade-offs belong in `docs/adr/`. When in doubt, leave it out.
+
+## Contents
+
+| Section | What it covers |
+| --- | --- |
+| [1. Project Structure](#1-project-structure) | Repository layout and modules |
+| [2. High-Level System Diagram](#2-high-level-system-diagram) | Components and data flow |
+| [3. Core Components](#3-core-components) | Frontend, backend, HTTP API contract and errors |
+| [4. Data Stores](#4-data-stores) | PostgreSQL schema and migrations |
+| [5. External Integrations](#5-external-integrations--apis) | Third-party dependencies |
+| [6. Deployment & Infrastructure](#6-deployment--infrastructure) | Configuration, setup, recovery, ownership transfer, CI |
+| [7. Security Considerations](#7-security-considerations) | Auth, sessions, CSRF, throttling, RBAC, ownership |
+| [8. Development & Testing](#8-development--testing-environment) | Local setup, SQLx cache, acceptance, checks, Notes removal |
+| [9. Future Considerations](#9-future-considerations--roadmap) | Known gaps and planned work |
+| [10. Project Identification](#10-project-identification) | Project metadata |
+| [11. Glossary / Acronyms](#11-glossary--acronyms) | Canonical terms and acronyms |
+| [12. Architectural Decisions](#12-architectural-decisions) | Durable trade-offs |
+
+## 1. Project Structure
+
+This section maps the repository by architectural layer and major functional area to make navigation and locating relevant files fast.
 
 ```text
 .
 ├── backend/                  # Rust/Axum API package (notes-backend)
-│   ├── Cargo.toml
-│   ├── Cargo.lock
-│   ├── .env.example
-│   ├── .sqlx/                # Committed SQLx offline query cache
-│   ├── migrations/           # SQLx migrations applied on startup
 │   ├── src/
-│   │   ├── main.rs           # Process startup, cleanup task, server, shutdown
-│   │   ├── lib.rs
-│   │   ├── app.rs            # Router composition, session/auth layers, tracing
-│   │   ├── config.rs         # Environment configuration
+│   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
+│   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
 │   │   ├── cli/              # Operator CLI (`admin grant <email>`)
-│   │   ├── db.rs             # PostgreSQL pool, SQLx and session-store migrations
-│   │   ├── csrf.rs           # Same-origin and X-CSRF protection for unsafe /api
-│   │   ├── error.rs          # Shared JSON error envelope
-│   │   ├── extract.rs        # ApiJson wrapper mapping malformed JSON to bad_request
-│   │   ├── state.rs          # Shared application state
-│   │   ├── shutdown.rs       # Ctrl+C and SIGTERM handling
-│   │   ├── background.rs     # Background task lifecycle and session cleanup
-│   │   └── features/
-│   │       ├── mod.rs
-│   │       ├── auth/         # Registration, sign-in, password policy, sessions, throttling, me, logout
-│   │       ├── health/       # GET /api/health and GET /api/ready
-│   │       ├── notes/        # Permission-gated, owner-scoped Note create, list and delete
-│   │       ├── rbac/         # Permission catalogue, extractor, effective permissions, role and user-role management API
-│   │       └── setup/        # First-run setup status, token validation and admin onboarding
-│   └── tests/
-│       ├── common/           # Shared HTTP-seam test harness
-│       ├── api.rs            # Health, readiness, unknown route
-│       ├── register.rs       # Registration, email/cookie/storage checks
-│       ├── login.rs          # Sign-in, generic failure, rotation, concurrent sessions
-│       ├── password_policy.rs
-│       ├── password_rules.rs # DB-free password-policy tests
-│       ├── session.rs        # Me, logout, session revocation
-│       ├── session_lifetime.rs # Idle/absolute expiry and cleanup task
-│       ├── security.rs       # CSRF acceptance/rejection
-│       ├── notes/            # Note create, validation, listing, deletion, CSRF and schema
-│       ├── rbac/             # Permission catalogue, schema, backfill and route gating
-│       ├── setup/            # Onboarding HTTP flow, migration, config and startup warnings
-│       ├── admin_cli/        # Operator CLI process tests against real PostgreSQL
-│       ├── throttle.rs       # Per-IP auth throttling, per-User lockout and recovery
-│       ├── logging.rs        # Sensitive input is omitted from logs
-│       └── background.rs
+│   │   └── features/         # auth, health, notes, rbac, setup
+│   ├── migrations/           # SQLx migrations applied on startup
+│   ├── tests/                # HTTP-seam tests against real PostgreSQL
+│   ├── .sqlx/                # Committed SQLx offline query cache
+│   ├── .env.example          # Committed environment template
+│   └── Cargo.toml, Cargo.lock
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
 │   ├── src/
-│   │   ├── main.tsx          # Bootstrap session and initial Notes check before render
-│   │   ├── App.tsx           # Auth screen, signed-in shell or session error
-│   │   ├── api/client.ts     # Same-origin fetch, error envelope parsing, ApiError
-│   │   ├── api/auth.ts       # Auth client with X-CSRF header
-│   │   ├── api/notes.ts      # Notes client
-│   │   ├── auth/             # AuthScreen, SessionErrorScreen, SignedInShell, error map, styles
-│   │   ├── setup/            # Vietnamese first-run SetupScreen and error map
-│   │   ├── notes/            # NotesScreen, composer, list, delete confirmation, error map, styles
-│   │   ├── admin/            # Vietnamese role and user-role management screen, permission catalogue, error map
-│   │   ├── App.css
-│   │   └── index.css
-│   ├── public/favicon.svg
-│   ├── index.html
+│   │   ├── api/              # Same-origin fetch, CSRF header, error parsing
+│   │   ├── auth/             # Auth screen, session shell, error mapping
+│   │   ├── setup/            # Vietnamese first-run onboarding screen
+│   │   ├── notes/            # Notes composer, list, delete confirmation
+│   │   ├── admin/            # Roles and user-role management screen
+│   │   ├── App.tsx, main.tsx, styles
+│   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
-│   ├── package.json
-│   └── tsconfig*.json
-├── acceptance/                # Playwright browser acceptance against the real stack
-│   ├── run.ts                # Single-command stack + scenario orchestration
-│   ├── stack.ts, process.ts  # Starts and stops PostgreSQL, backend, frontend
-│   ├── journey.ts, recording.ts # 390px and 1440px journeys, trace/video capture
-│   ├── onboarding.ts         # First-run setup journey at 390px and 1440px on a clean database
-│   ├── admin.ts, admin/      # Role, user-role and permission-gating journeys at 390px and 1440px
-│   ├── isolation.ts          # Two isolated contexts and ownership checks
+│   └── package.json, tsconfig*.json
+├── acceptance/               # Playwright browser journeys against the real stack
+│   ├── run.ts, stack.ts, process.ts
+│   ├── onboarding.ts, journey.ts, admin.ts, admin/, isolation.ts, recording.ts
 │   ├── ui.ts, assertions.ts, config.ts
-│   └── artifacts/            # Ignored result.json, screenshots, traces, video, logs
-├── compose.yaml              # PostgreSQL 19 development service
+│   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
-│   ├── FEATURES.md           # Manual acceptance checklist of product features
+│   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, and domain workflow docs
+├── compose.yaml              # PostgreSQL 19 development service
 ├── .github/workflows/        # Backend, frontend, and commitlint CI
+├── package.json, bun.lock    # Root commit tooling and acceptance driver
+├── lefthook.yml, commitlint.config.ts
 ├── AGENTS.md
-├── README.md
-├── package.json              # Root commit tooling and `bun run acceptance`
-├── bun.lock
-├── lefthook.yml
-└── commitlint.config.ts
+└── README.md
 ```
 
-## High-Level System Diagram
+## 2. High-Level System Diagram
 
 ```mermaid
 flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
-    Vite["Vite dev server<br/>:5173 frontend + /api proxy"]
+    Proxy["Vite dev server :5173<br/>or production reverse proxy<br/>same-origin /api"]
     Backend["Axum backend<br/>notes-backend :3000"]
-    Auth["Auth API<br/>register / login / me / logout"]
-    Setup["Setup API<br/>status / admin onboarding"]
-    Notes["Notes API<br/>create / list / delete<br/>permission-gated, owner-scoped"]
-    Admin["Admin API<br/>permissions / roles CRUD<br/>users search and role assignment<br/>roles:manage gated"]
-    Health["GET /api/health<br/>liveness, no database"]
-    Ready["GET /api/ready<br/>SELECT 1"]
-    Postgres[("PostgreSQL 19<br/>users, instance_setup, roles, permissions, role_permissions, user_roles, notes, login_throttle, tower_sessions.session")]
+    Features["Feature modules<br/>auth • setup • notes • rbac • health"]
+    Postgres[("PostgreSQL 19<br/>users, setup, RBAC, notes, sessions, throttle")]
 
-    Browser -->|"same-origin HTTP, HttpOnly cookie"| Vite
-    Vite -->|"/api/* -> 127.0.0.1:3000"| Backend
-    Backend --> Auth
-    Backend --> Setup
-    Backend --> Notes
-    Backend --> Admin
-    Backend --> Health
-    Backend --> Ready
-    Auth -->|"SQLx queries + server-side sessions"| Postgres
-    Setup -->|"SQLx setup state, User and role transaction"| Postgres
-    Notes -->|"SQLx permission and owner-scoped queries"| Postgres
-    Admin -->|"SQLx catalogue, role CRUD, user assignment, row-locked guards"| Postgres
-    Ready -->|"runtime database check"| Postgres
-    Health -.->|"does not touch"| Postgres
+    Browser -->|"same-origin HTTP + HttpOnly cookie"| Proxy
+    Proxy -->|"/api/*"| Backend
+    Backend --> Features
+    Features -->|"SQLx queries + sessions"| Postgres
 ```
 
-In development the browser only calls the Vite origin, and Vite proxies `/api` to the backend. In production the frontend and API share one origin behind a reverse proxy. Unknown API routes return the shared `not_found` JSON error envelope.
+In development the browser only calls the Vite origin, and Vite proxies `/api` to the backend. In production the frontend and API share one origin behind a reverse proxy.
 
-## Domain language
+## 3. Core Components
+
+### 3.1 Frontend
+
+- **Name:** Notes Starter web app
+- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, and the admin screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows the "Quản trị" navigation only when `GET /api/auth/me` includes `roles:manage`, and lazily loads the admin screen for role and user-role management.
+- **Technologies:** React 19, TypeScript, Vite 8, Oxlint, plain CSS
+- **Deployment:** static production build served same-origin with the API behind a reverse proxy
+
+### 3.2 Backend API
+
+- **Name:** `notes-backend`
+- **Description:** Axum JSON API under `/api`. Hands requests through CSRF, session/auth, rate limiting, and permission extraction before feature handlers. Unknown routes return the shared error envelope; unsupported methods return `405 method_not_allowed`.
+- **Technologies:** Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, `axum-login`, `tower-sessions`, Argon2id, tracing
+- **Deployment:** single backend process with PostgreSQL; TLS terminated at the reverse proxy
+
+| Module | Responsibility |
+| --- | --- |
+| `features/auth` | Registration, sign-in, password policy, sessions, throttling, `me`, logout |
+| `features/setup` | Setup status, token validation, admin onboarding |
+| `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
+| `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
+| `features/health` | `GET /api/health` and `GET /api/ready` |
+| `cli` | Operator subcommands that run without the HTTP server |
+
+### 3.3 HTTP API Contract
+
+All endpoints live under `/api`. The browser calls the API same-origin with the session cookie; Vite proxies `/api` to the backend in development.
+
+#### Conventions
+
+- **Resources:** collections use plural nouns (`/notes`, `/roles`, `/users`); HTTP verbs carry the action. JSON fields use `snake_case`.
+- **Authentication:** opaque server-side session cookie. `GET /api/auth/me` returns the signed-in User and effective permissions.
+- **Authorization:** permission checks run before body or path validation. Permissions gate the verb only; every Note query remains owner-scoped.
+- **CSRF:** unsafe methods (`POST`, `PUT`, `DELETE`, …) require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`. Failure returns `403 csrf_failed`.
+- **Rate limiting:** all `/api/auth/*` and `/api/setup/*` routes are throttled per client IP and may return `429 rate_limited`. Consecutive failed sign-ins also trigger a persisted per-User lockout.
+- **Content type:** requests and responses are JSON. Malformed or unreadable JSON returns `400 bad_request`.
+- **Routing metadata:** unknown API routes return `404 not_found`; unsupported methods on known routes return `405 method_not_allowed`.
+
+#### Error contract
+
+All errors use one envelope:
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "The request contains invalid fields.",
+    "field": "email"
+  }
+}
+```
+
+| Field | Presence | Meaning |
+| --- | --- | --- |
+| `error.code` | Always | Stable machine-readable `snake_case` identifier from the error catalogue. Clients branch on this value, not on `message`. |
+| `error.message` | Always | Stable English developer-facing summary. The Vietnamese UI maps codes to interface copy. |
+| `error.field` | Only on field-level errors | Rejected input identifier (`email`, `password`, `title`, `body`, `name`, `permissions`, `role_ids`). |
+
+Error responses never return `200`, never expose stack traces or database details, and keep internal failures behind `500 internal_error`. The envelope follows common API error practice (RFC 9457 / Google AIP-193 / Stripe-style errors): correct HTTP status semantics, one response shape across every endpoint, a stable machine code, a human-readable message, and a structured field locator. It intentionally keeps the project's `{ "error": ... }` envelope instead of `application/problem+json` so the frontend and API share one contract.
+
+Validation precedence is fixed: CSRF (`csrf_failed`) → session (`unauthorized`) → permission (`forbidden`) → request parsing (`bad_request` / `validation_error`) → resource existence and business guards (`not_found` / conflicts).
+
+#### Endpoints
+
+**Health**
+
+| Method | Path | Access | Request → Success | Notes and errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | — → `200 {"status":"ok"}` | Liveness check; never touches PostgreSQL |
+| `GET` | `/api/ready` | Public | — → `200 {"status":"ok"}` | Reads PostgreSQL; `503 service_unavailable` when the check fails |
+
+**Setup**
+
+| Method | Path | Access | Request → Success | Notes and errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/setup/status` | Public, rate-limited | — → `200 {"required":bool,"token_configured":bool}` | Always `Cache-Control: no-store`; `429 rate_limited` |
+| `POST` | `/api/setup/admin` | Public, rate-limited, setup token in body | `{"token","email","password"}` → `201 User` | Creates the first admin with the built-in `admin` role, records the protected owner, completes setup and signs the admin in. `403 invalid_setup_token`, `409 setup_completed`, `409 email_taken` (`field: "email"`), `422 validation_error` (`field: "email"` or `"password"`), `429 rate_limited`, `503 setup_unavailable` |
+
+**Auth**
+
+| Method | Path | Access | Request → Success | Notes and errors |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | Public, rate-limited | `{"email","password"}` → `201 User` | Starts a session and assigns the built-in `member` role in one transaction. `409 email_taken` (`field: "email"`), `422 validation_error` (`field: "email"` or `"password"`), `429 rate_limited` |
+| `POST` | `/api/auth/login` | Public, rate-limited | `{"email","password"}` → `200 User` | Starts a new session with a rotated id. Unknown email and wrong password both return `401 invalid_credentials`; throttling or lockout returns `429 rate_limited` |
+| `GET` | `/api/auth/me` | Signed-in | — → `200 {"id","email","created_at","permissions":[...]}` | `permissions` is sorted effective permission codes; `401 unauthorized` |
+| `POST` | `/api/auth/logout` | Signed-in | — → `204` | Revokes only the current server-side session and clears the cookie; `401 unauthorized` |
+
+**Notes**
+
+| Method | Path | Access | Request → Success | Notes and errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/notes` | Signed-in + `notes:read` | — → `200 [Note, ...]` | Own Notes newest first; empty list is `[]` |
+| `POST` | `/api/notes` | Signed-in + `notes:create` | `{"title","body"}` → `201 Note` | Title is trimmed to 1–120 characters; body may be empty and is at most 10,000 characters. `422 validation_error` (`field: "title"` or `"body"`) |
+| `DELETE` | `/api/notes/{id}` | Signed-in + `notes:delete` | — → `204` | Missing Note or another User's Note returns `404 not_found`; invalid UUID returns `400 bad_request` |
+
+`Note` is `{id, title, body, created_at}`. Guarded routes add `401 unauthorized` and `403 forbidden`.
+
+**RBAC**
+
+All RBAC endpoints require a signed-in User with `roles:manage`; anonymous callers get `401 unauthorized`, callers without the permission get `403 forbidden` before input or path validation.
+
+| Method | Path | Request → Success | Notes and errors |
+| --- | --- | --- | --- |
+| `GET` | `/api/permissions` | — → `200 [{"code","description"}, ...]` | Fixed catalogue, sorted |
+| `GET` | `/api/roles` | — → `200 [Role, ...]` | Built-in roles have `key` `admin` or `member`; custom roles have `key: null`; permissions are sorted |
+| `POST` | `/api/roles` | `{"name","permissions"}` → `201 Role` | Trimmed, case-insensitively unique name 1–64 characters; catalogue-only permissions. `422 validation_error` (`field: "name"` or `"permissions"`), `409 role_name_taken` (`field: "name"`) |
+| `PUT` | `/api/roles/{id}` | `{"name","permissions"}` → `200 Role` | Replaces a custom role. `400 bad_request`, `404 not_found`, `409 builtin_role_immutable`, `409 role_name_taken`, `409 protected_owner`, `409 last_admin_required`, `422 validation_error` |
+| `DELETE` | `/api/roles/{id}` | — → `204` | Deletes an unassigned custom role. `400 bad_request`, `404 not_found`, `409 builtin_role_immutable`, `409 role_in_use` |
+| `GET` | `/api/users?email=` | Query `email` (1–254 characters after trim) → `200 [UserSummary, ...]` | Case-insensitive substring search; `422 validation_error` (`field: "email"`); no matches is `[]` |
+| `PUT` | `/api/users/{id}/roles` | `{"role_ids":[uuid, ...]}` → `200 UserSummary` | Replaces assignments transactionally. `400 bad_request`, `404 not_found`, `409 protected_owner`, `409 last_admin_required`, `422 validation_error` (`field: "role_ids"`) |
+| `DELETE` | `/api/users/{id}` | — → no success response | User deletion is not exposed. Owner returns `409 protected_owner`; every other User returns `404 not_found`; invalid UUID returns `400 bad_request` |
+
+`Role` is `{id, key, name, permissions, created_at}` and `UserSummary` is `{id, email, created_at, role_ids, is_owner}`.
+
+#### Error catalogue
+
+Every value returned in `error.code` is listed here. Any endpoint can return `500 internal_error` for an unexpected server failure; unsafe endpoints can also return `400 bad_request` for malformed JSON and `403 csrf_failed`; guarded endpoints can also return `401 unauthorized` and `403 forbidden`.
+
+| HTTP | `code` | `message` | `field` | When returned |
+| --- | --- | --- | --- | --- |
+| 400 | `bad_request` | The request is invalid. | — | Malformed JSON or an invalid path UUID |
+| 401 | `invalid_credentials` | The email or password is incorrect. | — | Unknown email or wrong password on sign-in (same response for both) |
+| 401 | `unauthorized` | Authentication is required. | — | Missing, expired, revoked or invalid session |
+| 403 | `csrf_failed` | The request could not be verified. | — | Unsafe request fails origin, `Sec-Fetch-Site` or `X-CSRF: 1` checks |
+| 403 | `forbidden` | You do not have permission to perform this action. | — | Signed-in User lacks the required `notes:*` or `roles:manage` permission |
+| 403 | `invalid_setup_token` | The setup token is invalid. | — | Setup request has a missing or wrong token |
+| 404 | `not_found` | The requested resource was not found. | — | Unknown route, missing resource, another User's Note, or non-owner User deletion target |
+| 405 | `method_not_allowed` | The request method is not supported for this route. | — | Known route called with an unsupported HTTP method |
+| 409 | `builtin_role_immutable` | Built-in roles cannot be modified or deleted. | — | Update or delete targets the built-in `admin` or `member` role |
+| 409 | `email_taken` | A user with this email already exists. | `email` | Registration or setup email already exists after normalization |
+| 409 | `last_admin_required` | At least one user must retain roles:manage. | — | Role edit or User role replacement would remove the final `roles:manage` holder |
+| 409 | `protected_owner` | The protected owner cannot be demoted or deleted. | — | Owner role replacement or role edit drops the owner's final `roles:manage`; or deletion targets the owner |
+| 409 | `role_in_use` | The role is still assigned to a user. | — | Deleting a role still assigned to a User |
+| 409 | `role_name_taken` | A role with this name already exists. | `name` | Custom role name conflicts case-insensitively |
+| 409 | `setup_completed` | Setup has already been completed. | — | Replayed setup request or concurrent setup already won |
+| 422 | `validation_error` | The request contains invalid fields. | input field | Invalid registration/setup email or password, Note title/body, role name/permissions, User search query, or role ids |
+| 429 | `rate_limited` | Too many attempts. Please try again later. | — | Per-IP throttle or per-User sign-in lockout |
+| 500 | `internal_error` | An unexpected error occurred. | — | Unexpected database, hashing, session or other server failure |
+| 503 | `service_unavailable` | The service is temporarily unavailable. | — | `GET /api/ready` database check fails |
+| 503 | `setup_unavailable` | Setup is unavailable. | — | `POST /api/setup/admin` when `SETUP_TOKEN` is not configured |
+
+#### Validation fields
+
+| `field` | Endpoints | Meaning |
+| --- | --- | --- |
+| `email` | `POST /api/auth/register`, `POST /api/setup/admin`, `GET /api/users`, `409 email_taken` | Invalid email or blank/overlong User search query |
+| `password` | `POST /api/auth/register`, `POST /api/setup/admin` | Password fails the 15–128 character policy or common-password check |
+| `title` | `POST /api/notes` | Title is empty after trim or longer than 120 characters |
+| `body` | `POST /api/notes` | Body is longer than 10,000 characters |
+| `name` | `POST /api/roles`, `PUT /api/roles/{id}`, `409 role_name_taken` | Role name is empty after trim, longer than 64 characters, or already taken |
+| `permissions` | `POST /api/roles`, `PUT /api/roles/{id}` | Permission list contains an unknown code or invalid shape |
+| `role_ids` | `PUT /api/users/{id}/roles` | Role id list is malformed or contains invalid identifiers |
+
+## 4. Data Stores
+
+### 4.1. PostgreSQL 19
+
+- **Name:** Primary application database
+- **Type:** PostgreSQL 19, run locally through Docker Compose
+- **Purpose:** Domain data, authentication, RBAC, setup state, sessions, and sign-in throttling
+- **Key schemas/collections:** `users`, `instance_setup`, `roles`, `permissions`, `role_permissions`, `user_roles`, `notes`, `login_throttle`, `tower_sessions.session`
+- **Migrations:** SQLx migrations applied on backend startup
+- **Schema facts:** built-in roles are protected by database triggers; custom role names are unique case-insensitively; `instance_setup.owner_user_id` uses `ON DELETE RESTRICT`
+
+SQLx queries in feature code are compile-time checked. The committed offline cache lives in `backend/.sqlx/`; `SQLX_OFFLINE=true` lets clean builds run without a live database.
+
+## 5. External Integrations / APIs
+
+| Field | Value |
+| --- | --- |
+| Service Name | None |
+| Purpose | No third-party services or external APIs are integrated |
+| Integration Method | — |
+
+The starter uses local email/password auth, owns its frontend and API on one origin, disables cross-origin CORS, and has no external services (no email verification, OIDC, social login, payments, or analytics).
+
+## 6. Deployment & Infrastructure
+
+| Field | Value |
+| --- | --- |
+| Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
+| Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint and production build, and commitlint; Lefthook validates commit messages locally |
+| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted) plus `GET /api/health` liveness and `GET /api/ready` readiness |
+
+### Configuration
+
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `SETUP_TOKEN`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
+
+### First-run setup
+
+#### Prerequisites
+
+| Requirement | Value |
+| --- | --- |
+| PostgreSQL | Reachable through `DATABASE_URL` |
+| Frontend origin | Public origin in `APP_ORIGIN` |
+| Production TLS | `COOKIE_SECURE=true`, TLS terminated at the reverse proxy |
+| Setup token | Operator-supplied `SETUP_TOKEN` for a fresh deployment |
+
+Generate a token:
+
+```sh
+openssl rand -base64 32
+```
+
+> **Note:** When set, `SETUP_TOKEN` must be 16-256 non-whitespace characters. Invalid configuration fails startup fast. The token value is never logged or echoed; keep it out of URLs, logs, and browser storage. An empty or absent value is treated as unset.
+
+#### Onboarding flow
+
+1. Set `SETUP_TOKEN` in the backend environment.
+2. Start the backend and open the frontend at `/`.
+3. Enter the token, email, password, and password confirmation on the Vietnamese onboarding screen.
+4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin in.
+5. Remove `SETUP_TOKEN` from the environment and restart the backend.
+
+#### Behavior reference
+
+Setup is stored in the singleton `instance_setup` row; `completed_at is null` is the sole source of truth for whether onboarding is required. `/api/setup/admin` hashes the password before locking the setup row `FOR UPDATE`, creates the admin User with the built-in `admin` role, and sets `completed_at` and `owner_user_id` atomically.
+
+| Situation | Result |
+| --- | --- |
+| Fresh database, no `SETUP_TOKEN` | Backend logs a warning and rejects admin creation; frontend shows setup unavailable |
+| `SETUP_TOKEN` configured | Frontend fetches setup status before session loading and renders the onboarding screen at `/` |
+| Replayed request after completion | `409 setup_completed` |
+| Setup complete but `SETUP_TOKEN` still set | Backend warns on startup; remove the token and restart |
+| Normal registration before setup completes | Still works and assigns only `member`; onboarding never promotes an existing email |
+| Setup complete, then every admin removed | Setup stays permanently closed |
+
+#### Reset a deployment
+
+There is no API reset.
+
+- **Fresh deployment with no data:**
+  ```sh
+  docker compose down -v
+  docker compose up -d
+  ```
+- **Deployment with existing data:** use the [Operator recovery CLI](#operator-recovery-cli) or database access instead of reopening setup.
+
+### Operator recovery CLI
+
+Grant the built-in `admin` role to an existing User without creating an account or handling a password:
+
+```sh
+cd backend
+cargo run -- admin grant user@example.com
+```
+
+Run the built binary directly as `notes-backend admin grant <email>` with `DATABASE_URL` set. The CLI runs without the HTTP server and shares the `instance_setup` row lock with onboarding.
+
+| Situation | Behavior |
+| --- | --- |
+| Missing argument, invalid email, or unknown User | Exits non-zero without creating a User or password |
+| Valid email | Normalizes email, displays User ID, email, creation time, and waits for `y`/`yes` confirmation |
+| Declined confirmation | Aborts with no changes |
+| Confirmed grant | One transaction under the `instance_setup` row lock: grants `admin` idempotently; when setup is pending, sets `completed_at` and `owner_user_id` to that User |
+| Race with onboarding | Only one side wins; the other aborts with no changes |
+| Exit | Returns `0` or non-zero with a message; passwords and setup tokens are never logged |
+
+### Protected ownership transfer
+
+There is no API endpoint for transferring ownership. An operator with database access grants the new owner `admin` if needed, then updates the singleton owner under the same row lock:
+
+```sql
+begin;
+select singleton from instance_setup where singleton = true for update;
+insert into user_roles (user_id, role_id)
+select u.id, r.id
+from users u
+cross join roles r
+where u.email = 'new-owner@example.com'
+  and r.key = 'admin'
+on conflict (user_id, role_id) do nothing;
+update instance_setup
+set owner_user_id = (select id from users where email = 'new-owner@example.com')
+where singleton = true;
+commit;
+```
+
+> **Before committing:** verify the new owner's email exists and has `roles:manage`. The old owner keeps existing role assignments unless the operator changes them separately.
+
+### Production checklist
+
+- [ ] Terminate TLS before public exposure.
+- [ ] Keep `COOKIE_SECURE=true`.
+- [ ] Set `APP_ORIGIN` to the public HTTPS origin.
+- [ ] Remove `SETUP_TOKEN` after onboarding completes.
+- [ ] Review throttling limits when running behind a reverse proxy.
+
+## 7. Security Considerations
+
+| Field | Value |
+| --- | --- |
+| Authentication | Local email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; `HttpOnly` cookie; session rotation on registration and sign-in; 7-day idle and 30-day absolute expiry |
+| Authorization | Flat Core RBAC with built-in `admin`/`member` roles and custom roles; `notes:*` permissions gate Note verbs; `roles:manage` gates admin endpoints; owner-scoped Note queries; protected-owner and last-admin guards |
+| Data Encryption | TLS in transit, terminated at the reverse proxy in production; Argon2id password hashing at rest; no application-level database encryption is configured |
+| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling and per-User lockout; generic sign-in errors; database triggers and row-lock guards; secret-free structured logs; no internal details in error responses |
+
+### Authentication scope
+
+- Local email/password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope.
+- Available: first-run onboarding, operator `admin grant` recovery CLI, role management, and User role assignment through the API and Vietnamese admin screen, with protected-owner and last-admin guards enforced on the server.
+
+### Sessions
+
+| Property | Value |
+| --- | --- |
+| Storage | Opaque server-side session in PostgreSQL (`tower_sessions.session`) |
+| Cookie | `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` |
+| `Secure` | Enabled by default; disabled with `COOKIE_SECURE=false` for local HTTP |
+| Idle timeout | 7 days, extended by activity |
+| Absolute timeout | 30 days |
+| Rotation | Registration and sign-in rotate the session identifier |
+| Cleanup | Background task deletes expired sessions while the server runs |
+| Cookie contents | No User data; the browser never receives an API token |
+
+### Request security
+
+- Unsafe `/api` methods pass through CSRF middleware before handlers: same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`.
+- No cross-origin CORS is enabled; frontend and API share one origin in production.
+- Every Note query is scoped to the signed-in User; another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
+
+### Password and login
+
+- Argon2id password hashing.
+- Passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules.
+- Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails), returning `401 invalid_credentials` for unknown email or wrong password.
+
+### Throttling and lockout
+
+| Control | Default | Behavior |
+| --- | --- | --- |
+| Per-IP throttle | 10 requests / 60 seconds | Covers all `/api/auth/*`; over the limit returns `429 rate_limited` |
+| Per-User lockout | 5 failures / 15 minutes | Persisted in PostgreSQL (`login_throttle`); while locked, even the correct password returns `429 rate_limited`; another User is unaffected; successful sign-in clears failures |
+
+**Per-IP throttle limits:**
+
+- Process-local fixed-window limiter for the single-instance MVP; resets when the process restarts.
+- Keyed on the TCP peer address.
+- Behind a reverse proxy all clients share the proxy address unless trusted client-IP forwarding is added (out of MVP scope).
+- Horizontal scaling needs a shared per-IP store.
+
+### Roles and permissions
+
+Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_permissions`, `user_roles`)—no role hierarchy, constraints, wildcard permissions, or external policy engine. The fixed permission catalogue is:
+
+| Permission | Purpose | Guarded route |
+| --- | --- | --- |
+| `notes:create` | Create a Note | `POST /api/notes` |
+| `notes:read` | List own Notes | `GET /api/notes` |
+| `notes:update` | Future Note editing; seeded but unused | None |
+| `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
+| `roles:manage` | RBAC administration | `/api/permissions`, `/api/roles`, `/api/users` |
+
+The built-in `admin` role holds all five permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
+
+`roles:manage` is a normal permission grantable to any role. Built-in roles stay immutable in both the API and database, and assigned roles cannot be deleted. User search matches normalized email substrings and returns current role IDs plus owner status. Role and User-role mutations run under the singleton `instance_setup` row lock: changes that would leave no User with `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected owner's `roles:manage` capability or deleting the owner returns `409 protected_owner`; concurrent changes cannot remove the final capability. Role and permission changes, User role changes, and rejected guard events are logged without secrets.
+
+The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
+
+The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
+
+## 8. Development & Testing Environment
+
+| Field | Value |
+| --- | --- |
+| Local Setup Instructions | See [README.md quick start](../README.md#-quick-start). Requires Rust 1.94+ with `clippy`/`rustfmt`, Docker Compose, Bun, and Playwright Chromium for acceptance; `sqlx-cli` only for refreshing the offline cache |
+| Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), Bun test harness (`bun run test`), Playwright browser acceptance at 390px and 1440px |
+| Code Quality Tools | `rustfmt`, Clippy with warnings denied, Oxlint, `tsc -b` + Vite production build, Lefthook, Commitlint |
+
+### SQLx offline cache
+
+SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL:
+
+```sh
+cd backend
+cargo sqlx migrate run
+DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features
+DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
+```
+
+A clean build with `SQLX_OFFLINE=true` works without a live database.
+
+### Browser acceptance
+
+Install dependencies and Chromium once, then run one command from the repository root:
+
+```sh
+bun install
+cd frontend
+bun install
+cd ..
+bunx playwright install chromium
+bun run acceptance
+```
+
+**What the command does:**
+
+- Starts PostgreSQL through Docker Compose when it is not already running.
+- Recreates the dedicated `starter_acceptance` database for a clean run.
+- Starts the Axum backend with a fixed `SETUP_TOKEN` and the Vite frontend.
+- Drives headless Chromium against the real same-origin `/api` path at 390px and 1440px with no API, database, or frontend mocks.
+- Stops the processes it started and exits non-zero on any failure.
+- Requires ports `3000` and `5173` to be free.
+- Raises `AUTH_IP_MAX_REQUESTS` to `1000` because isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
+
+**Coverage:**
+
+| Area | What is covered |
+| --- | --- |
+| Onboarding | Vietnamese setup screen at 390px/1440px, validation/token errors, admin creation with automatic sign-in, setup hidden after completion |
+| Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
+| Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
+| Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
+
+**Artifacts:** each run clears and regenerates `acceptance/artifacts/`:
+
+| Artifact | Contents |
+| --- | --- |
+| `result.json` | Machine-readable pass/fail scenario and check output |
+| `screenshots/` | 390px and 1440px views: onboarding, admin, rejections, hidden controls, validation, Notes, login error, isolation |
+| `traces/` | Playwright traces for onboarding, admin, main, and isolation runs |
+| `videos/` | `onboarding-1440.webm`, `admin-1440.webm`, `main-1440.webm` |
+| `logs/` | Backend and frontend logs |
+
+Artifacts are ignored in `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.
+
+### Checks
+
+The feature-by-feature acceptance checklist lives in [FEATURES.md](FEATURES.md).
+
+**Backend** — needs PostgreSQL running (`docker compose up -d`) and `DATABASE_URL` available (`backend/.env` from quick start is loaded automatically). Each test creates an isolated database.
+
+```sh
+cd backend
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+```
+
+**Frontend:**
+
+```sh
+cd frontend
+bun run lint
+bun run build
+```
+
+**Root harness:**
+
+```sh
+bun run test
+```
+
+### Removing the Notes sample
+
+Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Health and auth keep working after removing Notes.
+
+1. **Backend code:** delete `backend/src/features/notes/` and `backend/tests/notes/`; remove `pub mod notes;` from `backend/src/features/mod.rs`; remove `notes` from the `features` import and `.merge(notes::routes())` in `backend/src/app.rs`.
+2. **Migration:** delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database so migration history matches:
+   ```sh
+   docker compose down -v
+   docker compose up -d
+   cd backend && cargo sqlx migrate run
+   ```
+3. **SQLx cache:** regenerate the cache, delete any `backend/.sqlx/query-*.json` files that belonged only to Notes, then verify:
+   ```sh
+   cd backend
+   DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features
+   DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
+   SQLX_OFFLINE=true cargo check
+   ```
+4. **Frontend:** delete `frontend/src/notes/` and `frontend/src/api/notes.ts`; remove Notes references from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, and `frontend/src/auth/SignedInShell.tsx`.
+5. **Acceptance:** delete or adapt the Notes scenarios in `acceptance/` (`journey.ts`, `isolation.ts`, helpers in `ui.ts` and `config.ts`) and regenerate artifacts. Backend auth and health tests remain.
+6. **Verify:** run the checks above; `/api/health`, `/api/ready`, and the auth routes remain working.
+
+## 9. Future Considerations / Roadmap
+
+- `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
+- Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
+- Ownership transfer stays an operator CLI/SQL action; no API endpoint.
+- Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.
+- Setup has no API reset; recovery uses the operator CLI, SQL, or database access.
+
+## 10. Project Identification
+
+- **Project Name:** Notes Starter
+- **Repository URL:** <https://github.com/0xd33p/rust-monorepo-template>
+- **Primary Contact/Team:** Repository maintainers
+- **Date of Last Update:** 2026-12-28
+
+## 11. Glossary / Acronyms
+
+### Domain language
 
 **Note**: A text entry with a title and body, owned by exactly one user.
 _Avoid_: memo, item, card.
 
 **User**: A person who registers and signs in to create and manage notes.
-_Avoid_: account, member.
+_Avoid_: account.
 
-## System shape
+**Role**: A named set of permissions, built-in (`admin`, `member`) or custom, assigned to Users through `user_roles`.
 
-- Monorepo: `backend/` is one Rust package organized as `src/features/<feature>/`; `frontend/` is a React + Vite SPA.
-- Axum serves JSON under `/api`; PostgreSQL 19 stores domain data and sessions. The browser calls `/api` same-origin; Vite proxies it to the backend in development.
-- SQLx queries in feature code are compile-time checked. `.sqlx/` is committed, and `SQLX_OFFLINE=true` lets clean builds run without a database; regenerate with `cargo sqlx prepare` after SQL changes.
-- Registration writes a User and assigns the built-in `member` role in one transaction; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
-- Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
-- `health`, `auth`, `setup`, `notes`, and `rbac` are the features; `cli` holds operator subcommands that run without the HTTP server. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
-- The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, so revocations apply on the next request; it gates Note verbs without bypassing owner-scoped SQL. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
-- `GET /api/permissions`, `GET/POST/PUT/DELETE /api/roles`, `GET /api/users?email=`, `PUT /api/users/{id}/roles`, and `DELETE /api/users/{id}` require `roles:manage`. Roles have trimmed, case-insensitively unique custom names and catalogue permission sets; built-in roles stay immutable in the API and database, and assigned roles cannot be deleted. User search matches normalized email substrings and returns current role IDs plus owner status. Role and user-role mutations lock the `instance_setup` singleton row: changes that would remove the last assignment granting `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected `owner_user_id`'s `roles:manage` capability or trying to delete the owner returns `409 protected_owner`. `DELETE /api/users/{id}` only rejects the owner and returns `404 not_found` for other targets; User deletion is not exposed. Role, permission, and user assignment changes emit structured logs without secrets. `notes:update` has no route yet.
-- First-run setup is stored in the singleton `instance_setup` row; `completed_at is null` is the sole source of truth for whether onboarding is required. `SETUP_TOKEN` is optional configuration (16-256 non-whitespace characters when set); `/api/setup/status` reports pending and token-configured state, and `/api/setup/admin` hashes the password before locking the setup row `FOR UPDATE`, creates the admin User with the built-in `admin` role, and sets `completed_at` and `owner_user_id` atomically. The frontend fetches setup status before session loading and shows a Vietnamese onboarding screen while setup is pending.
-- `notes-backend admin grant <email>` is an operator CLI that runs without the HTTP server, connects through `DATABASE_URL`, and shares the `instance_setup` row lock with onboarding to grant the built-in `admin` role without handling passwords; passwords and tokens are never logged.
-- The signed-in header shows a lazy-loaded Vietnamese admin screen only when `GET /api/auth/me` includes `roles:manage`: it lists the permission catalogue and roles, creates/edits/deletes custom roles, searches Users by email, shows the protected-owner badge, and replaces User role assignments while keeping admin controls hidden from other Users; the server enforces every endpoint.
-- `acceptance/` drives the real stack through Playwright on the same-origin `/api` path at 390px and 1440px, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
+**Protected owner**: The instance's recorded owner in `instance_setup.owner_user_id`; cannot be demoted below `roles:manage` or deleted through the API.
 
-## Decisions
+### Acronyms
+
+| Term | Meaning |
+| --- | --- |
+| API | Application Programming Interface |
+| CSRF | Cross-Site Request Forgery |
+| MVP | Minimum Viable Product |
+| RBAC | Role-Based Access Control |
+| SPA | Single-Page Application |
+| TLS | Transport Layer Security |
+
+## 12. Architectural Decisions
 
 - **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Sessions expire after 7 days idle and 30 days absolute, both configurable. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
-- **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`. Permissions gate the verb and never bypass ownership.
+- **Ownership**: every Note belongs to one User. Every query is scoped to the signed-in User, and another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database, and role and user-role mutations lock `instance_setup` to preserve at least one `roles:manage` holder. The protected owner cannot be demoted below `roles:manage` or deleted through the API; ownership transfer is an operator CLI/SQL action only.
 - **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding requires the operator-supplied `SETUP_TOKEN` in the JSON body, fails closed when it is unset, is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
-- **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation.
+- **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.
