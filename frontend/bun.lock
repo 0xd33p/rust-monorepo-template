@@ -5,7 +5,7 @@
     "": {
       "name": "frontend",
       "dependencies": {
-        "@0xd33p/ui": "0.2.0",
+        "@0xd33p/ui": "0.3.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "react-router": "^8.5.5",
@@ -22,7 +22,7 @@
     },
   },
   "packages": {
-    "@0xd33p/ui": ["@0xd33p/ui@0.2.0", "", { "dependencies": { "@base-ui/react": "1.10.0" }, "peerDependencies": { "react": ">=19.0.0", "react-dom": ">=19.0.0" } }, "sha512-v5i6u5g1x56BKlv+HRqewvQnYAIseI10Yb6YPr5vAu07HmV5zgByUWv/v1v+X0Kq22n6tSKYOfcONuLjDuTT4g=="],
+    "@0xd33p/ui": ["@0xd33p/ui@0.3.0", "", { "dependencies": { "@base-ui/react": "1.10.0" }, "peerDependencies": { "react": ">=19.0.0", "react-dom": ">=19.0.0" } }, "sha512-XQwTgkUYjLGGdWDEu+/FcPt9rogXZVp2A5jY+WE8aV0LbNRTrh85VevZGHe1ZJNOTQVscvhtqitr+MWySTtROg=="],
 
     "@babel/runtime": ["@babel/runtime@8.1.8", "", {}, "sha512-Ic76uDp4SBqEaSlti7RZxkC7ncrBzYlSVU3ZuSvvDqk2VKMjYBvFPuAYVLC8gXcky9Y4EBK6bLye4chPwLIyWQ=="],
 

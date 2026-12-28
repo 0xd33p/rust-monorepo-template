@@ -26,7 +26,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screens for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
-| 🎨 UI foundation | Public-npm `@0xd33p/ui@0.2.0` design-system styles, buttons, and form controls on the admin login, auth, setup, and session-error screens; remaining screens keep the starter's plain CSS |
+| 🎨 UI foundation | Public-npm `@0xd33p/ui@0.3.0` design-system styles, buttons, and form controls on the admin login, auth, setup, and session-error screens; remaining screens keep the starter's plain CSS |
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
@@ -38,7 +38,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Layer | Stack |
 | --- | --- |
 | Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, tracing |
-| Frontend | React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.2.0, Oxlint, plain CSS, Vietnamese UI |
+| Frontend | React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.3.0, Oxlint, plain CSS, Vietnamese UI |
 | Database | PostgreSQL 19 via Docker Compose |
 | Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
 | Testing | Cargo tests, Bun test harness, Playwright browser acceptance |
