@@ -5,6 +5,7 @@ import {
   waitVisible,
 } from '../assertions'
 import { messages } from '../config'
+import { assertDesignButton, assertLoadingButton } from './design-system'
 
 export function noteItem(page: Page, title: string) {
   return page
@@ -76,18 +77,55 @@ export async function cancelDelete(page: Page, title: string): Promise<void> {
   )
 }
 
+function isNoteDeleteResponse(response: Response): boolean {
+  return (
+    response.request().method() === 'DELETE' &&
+    new URL(response.url()).pathname.startsWith('/api/notes/')
+  )
+}
+
 export async function confirmDelete(
   page: Page,
   title: string,
 ): Promise<Response> {
   const item = noteItem(page, title)
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'DELETE' &&
-      new URL(response.url()).pathname.startsWith('/api/notes/'),
-  )
+  const responsePromise = page.waitForResponse(isNoteDeleteResponse)
   await item.getByRole('button', { name: 'Xác nhận xóa', exact: true }).click()
   return responsePromise
+}
+
+export async function confirmDeleteWithLoading(
+  page: Page,
+  title: string,
+): Promise<Response> {
+  const item = noteItem(page, title)
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/notes/*', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      await gate
+    }
+    await route.continue()
+  })
+  try {
+    const responsePromise = page.waitForResponse(isNoteDeleteResponse)
+    await item
+      .getByRole('button', { name: 'Xác nhận xóa', exact: true })
+      .click()
+    const loadingButton = item.getByRole('button', {
+      name: 'Đang xóa…',
+      exact: true,
+    })
+    await assertLoadingButton(loadingButton, 'note delete loading button')
+    await assertDesignButton(loadingButton, 'note delete loading button', 'sm')
+    release()
+    return await responsePromise
+  } finally {
+    release()
+    await page.unroute('**/api/notes/*')
+  }
 }
 
 export async function assertEmptyNotes(page: Page): Promise<void> {

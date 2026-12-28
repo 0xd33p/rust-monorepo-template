@@ -1,3 +1,4 @@
+import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
 import { isUnauthorized } from '../api/client'
 import { deleteNote, type Note } from '../api/notes'
@@ -79,34 +80,37 @@ export default function NoteItem({
         {confirming ? (
           <>
             <span className="confirm-label">Xóa ghi chú này?</span>
-            <button
+            <Button
               type="button"
-              className="danger-button"
+              variant="danger"
+              size="sm"
               onClick={handleConfirm}
-              disabled={deleting}
+              loading={deleting}
             >
               {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="secondary-button compact-button"
+              variant="secondary"
+              size="sm"
               onClick={handleCancel}
               disabled={deleting}
             >
               Hủy
-            </button>
+            </Button>
           </>
         ) : (
-          <button
+          <Button
             type="button"
-            className="secondary-button compact-button"
+            variant="secondary"
+            size="sm"
             onClick={() => {
               setConfirming(true)
               setError(null)
             }}
           >
             Xóa
-          </button>
+          </Button>
         )}
       </div>
     </li>
