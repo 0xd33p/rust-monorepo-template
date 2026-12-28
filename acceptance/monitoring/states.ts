@@ -8,9 +8,9 @@ import {
   type Scenario,
 } from '../assertions'
 import { acceptancePassword, messages, type Viewport } from '../config'
+import { leaveAdminToNotesWithLoading } from '../admin/shell'
 import {
   fillAdminLoginForm,
-  leaveAdminToNotes,
   openAdminPortal,
   submitAdminLogin,
   waitForAdminArea,
@@ -116,7 +116,7 @@ export async function runScreenStates(
         'overview requests while Admin roles is active',
       )
 
-      await leaveAdminToNotes(page)
+      await leaveAdminToNotesWithLoading(page)
       const countWhileNotes = overviewRequests.length
       await page.waitForTimeout(5_600)
       assertEqual(

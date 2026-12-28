@@ -1,16 +1,24 @@
-import type { Page, Response } from 'playwright'
+import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
+  assertFontSize,
   assertInputValue,
   assertText,
   waitDetached,
   waitVisible,
   type Scenario,
-} from '../../assertions'
-import { messages, type Viewport } from '../../config'
-import { waitForAlert } from '../../ui'
-import { roleItem } from './session'
+} from '../../../assertions'
+import { messages, type Viewport } from '../../../config'
+import { waitForAlert } from '../../../ui'
+import { assertDescribedByText, assertDesignButton } from '../design-system'
+import { roleItem } from '../session'
+import {
+  confirmRoleDeleteWithLoading,
+  submitRoleCreateWithLoading,
+  submitRoleForm,
+  togglePermission,
+} from './form'
 
 export async function runRoleManagementSteps(
   scenario: Scenario,
@@ -39,10 +47,36 @@ export async function runRoleManagementSteps(
         messages.adminInvalidRoleName,
         'invalid role name error',
       )
+      const roleNameInput = page.getByLabel(messages.adminRoleNameLabel, {
+        exact: true,
+      })
       await assertInputValue(
-        page.getByLabel(messages.adminRoleNameLabel, { exact: true }),
+        roleNameInput,
         '   ',
         'invalid role name preserved',
+      )
+      assertEqual(
+        await roleNameInput.getAttribute('aria-invalid'),
+        'true',
+        'invalid role name aria-invalid',
+      )
+      await assertDescribedByText(
+        roleNameInput,
+        `${messages.adminRoleNameHint} | ${messages.adminInvalidRoleName}`,
+        'invalid role name describedby',
+      )
+      const errorAlert = page
+        .getByRole('alert')
+        .filter({ hasText: messages.adminInvalidRoleName })
+      await assertText(
+        errorAlert,
+        messages.adminInvalidRoleName,
+        'role name error alert',
+      )
+      await assertFontSize(
+        errorAlert,
+        '13px',
+        'role name error design-system size',
       )
     },
   )
@@ -54,12 +88,7 @@ export async function runRoleManagementSteps(
     await togglePermission(page, 'monitoring:read', true)
     await togglePermission(page, 'notes:read', true)
     await togglePermission(page, 'notes:update', true)
-    const response = await submitRoleForm(
-      page,
-      'POST',
-      '/api/roles',
-      messages.adminCreateSubmit,
-    )
+    const response = await submitRoleCreateWithLoading(page)
     await assertEqual(response.status(), 201, 'create role status')
     const item = roleItem(page, originalName)
     await waitVisible(
@@ -82,6 +111,16 @@ export async function runRoleManagementSteps(
     await waitVisible(
       item.getByText('notes:update', { exact: true }),
       'created role update permission',
+    )
+    await assertDesignButton(
+      item.getByRole('button', { name: 'Sửa', exact: true }),
+      'role edit button',
+      'sm',
+    )
+    await assertDesignButton(
+      item.getByRole('button', { name: 'Xóa', exact: true }),
+      'role delete button',
+      'sm',
     )
     await scenario.screenshot(page, `admin-${viewport.label}-role-created`)
   })
@@ -146,7 +185,34 @@ export async function runRoleManagementSteps(
       item.getByText(messages.adminDeleteConfirm, { exact: true }),
       'role delete confirmation',
     )
-    const response = await confirmRoleDelete(page, updatedName)
+    await item.getByRole('button', { name: 'Hủy', exact: true }).click()
+    await waitDetached(
+      item.getByText(messages.adminDeleteConfirm, { exact: true }),
+      'cancelled role delete confirmation',
+    )
+    await waitVisible(
+      item.getByRole('button', { name: 'Xóa', exact: true }),
+      'role delete button after cancel',
+    )
+    await item.getByRole('button', { name: 'Xóa', exact: true }).click()
+    await waitVisible(
+      item.getByText(messages.adminDeleteConfirm, { exact: true }),
+      'role delete confirmation after cancel',
+    )
+    await assertDesignButton(
+      item.getByRole('button', {
+        name: messages.adminConfirmDelete,
+        exact: true,
+      }),
+      'role confirm delete button',
+      'sm',
+    )
+    await assertDesignButton(
+      item.getByRole('button', { name: 'Hủy', exact: true }),
+      'role delete cancel button',
+      'sm',
+    )
+    const response = await confirmRoleDeleteWithLoading(page, updatedName)
     await assertEqual(response.status(), 204, 'delete role status')
     await waitDetached(
       page.getByRole('heading', { name: updatedName, exact: true }),
@@ -154,48 +220,4 @@ export async function runRoleManagementSteps(
     )
     await scenario.screenshot(page, `admin-${viewport.label}-role-deleted`)
   })
-}
-
-async function togglePermission(
-  page: Page,
-  code: string,
-  checked: boolean,
-): Promise<void> {
-  const checkbox = page.getByRole('checkbox', { name: new RegExp(code) })
-  if (checked) {
-    await checkbox.check()
-  } else {
-    await checkbox.uncheck()
-  }
-}
-
-async function submitRoleForm(
-  page: Page,
-  method: 'POST' | 'PUT',
-  pathPrefix: string,
-  buttonName: string,
-): Promise<Response> {
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === method &&
-      new URL(response.url()).pathname.startsWith(pathPrefix),
-  )
-  await page.getByRole('button', { name: buttonName, exact: true }).click()
-  return responsePromise
-}
-
-async function confirmRoleDelete(
-  page: Page,
-  roleName: string,
-): Promise<Response> {
-  const item = roleItem(page, roleName)
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'DELETE' &&
-      new URL(response.url()).pathname.startsWith('/api/roles/'),
-  )
-  await item
-    .getByRole('button', { name: messages.adminConfirmDelete, exact: true })
-    .click()
-  return responsePromise
 }

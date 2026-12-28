@@ -1,3 +1,4 @@
+import { Button, Checkbox, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import {
   createRole,
@@ -96,26 +97,21 @@ export default function RoleForm({
           </p>
         )}
 
-        <div className="field">
-          <label htmlFor="admin-role-name">Tên vai trò</label>
-          <input
-            id="admin-role-name"
+        <Field
+          id="admin-role-name"
+          label="Tên vai trò"
+          description="Từ 1 đến 64 ký tự sau khi bỏ khoảng trắng đầu và cuối."
+          error={
+            errors.name ? <span role="alert">{errors.name}</span> : undefined
+          }
+        >
+          <Input
             name="role-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby="admin-role-name-hint"
             autoComplete="off"
           />
-          <p id="admin-role-name-hint" className="field-hint">
-            Từ 1 đến 64 ký tự sau khi bỏ khoảng trắng đầu và cuối.
-          </p>
-          {errors.name && (
-            <p className="field-error" role="alert">
-              {errors.name}
-            </p>
-          )}
-        </div>
+        </Field>
 
         <fieldset className="permission-fieldset">
           <legend>Quyền</legend>
@@ -123,18 +119,14 @@ export default function RoleForm({
             {permissions.map((permission) => {
               const id = `role-permission-${permission.code.replace(':', '-')}`
               return (
-                <label key={permission.code} htmlFor={id} className="permission-option">
-                  <input
-                    id={id}
-                    type="checkbox"
-                    checked={selected.includes(permission.code)}
-                    onChange={() => togglePermission(permission.code)}
-                  />
-                  <span>
-                    {permissionLabel(permission.code, permission.description)}
-                    <code>{permission.code}</code>
-                  </span>
-                </label>
+                <Checkbox
+                  key={permission.code}
+                  id={id}
+                  label={permissionLabel(permission.code, permission.description)}
+                  description={<code>{permission.code}</code>}
+                  checked={selected.includes(permission.code)}
+                  onChange={() => togglePermission(permission.code)}
+                />
               )
             })}
           </div>
@@ -146,11 +138,7 @@ export default function RoleForm({
         </fieldset>
 
         <div className="role-form-actions">
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={submitting}
-          >
+          <Button type="submit" loading={submitting}>
             {submitting
               ? isEditing
                 ? 'Đang lưu…'
@@ -158,16 +146,16 @@ export default function RoleForm({
               : isEditing
                 ? 'Lưu thay đổi'
                 : 'Tạo vai trò'}
-          </button>
+          </Button>
           {isEditing && (
-            <button
-              className="secondary-button"
+            <Button
               type="button"
+              variant="secondary"
               onClick={onCancelEdit}
               disabled={submitting}
             >
               Hủy
-            </button>
+            </Button>
           )}
         </div>
       </form>

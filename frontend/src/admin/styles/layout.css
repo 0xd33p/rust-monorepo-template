@@ -84,30 +84,6 @@
   gap: 18px;
 }
 
-.role-form .field input {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid #cbd6cd;
-  border-radius: 12px;
-  color: #17211b;
-  background: #ffffff;
-  font-size: 1rem;
-}
-
-.role-form .field input:hover {
-  border-color: #9fb3a5;
-}
-
-.role-form .field input:focus {
-  outline: none;
-  border-color: #1c6b45;
-  box-shadow: 0 0 0 3px rgba(28, 107, 69, 0.16);
-}
-
-.role-form .field input[aria-invalid='true'] {
-  border-color: #b42318;
-}
-
 .permission-fieldset {
   margin: 0;
   padding: 0;
@@ -168,10 +144,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.role-form-actions .primary-button {
-  margin-top: 0;
 }
 
 @media (max-width: 780px) {
