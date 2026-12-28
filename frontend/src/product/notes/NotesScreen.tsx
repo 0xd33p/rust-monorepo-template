@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Note } from '../api/notes'
+import type { Note } from './api'
 import NoteComposer from './NoteComposer'
 import NoteList from './NoteList'
 import './notes.css'

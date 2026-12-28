@@ -1,10 +1,10 @@
 import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
-import { isUnauthorized } from '../api/client'
-import { deleteNote, type Note } from '../api/notes'
+import { isUnauthorized } from '../../api/client'
+import { deleteNote, type Note } from './api'
 import { noteErrorMessage } from './messages'
 
-interface NoteItemProps {
+interface NoteEntryProps {
   note: Note
   onDeleted: (id: string) => void
   onSessionExpired: () => void
@@ -21,11 +21,11 @@ function formatCreatedAt(value: string): string | null {
   }).format(date)
 }
 
-export default function NoteItem({
+export default function NoteEntry({
   note,
   onDeleted,
   onSessionExpired,
-}: NoteItemProps) {
+}: NoteEntryProps) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -60,8 +60,8 @@ export default function NoteItem({
   }
 
   return (
-    <li className="note-item">
-      <div className="note-item-header">
+    <li className="note-entry">
+      <div className="note-entry-header">
         <h3>{note.title}</h3>
         {createdLabel && (
           <time dateTime={note.created_at}>{createdLabel}</time>

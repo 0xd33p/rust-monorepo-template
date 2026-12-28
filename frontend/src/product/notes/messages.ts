@@ -1,5 +1,5 @@
-import { ApiError } from '../api/client'
-import { genericApiErrorMessage } from '../api/messages'
+import { ApiError } from '../../api/client'
+import { genericApiErrorMessage } from '../../api/messages'
 
 export type NoteErrorField = 'title' | 'body'
 

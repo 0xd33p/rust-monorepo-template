@@ -1,7 +1,7 @@
 import { Button, Field, Input, Textarea } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
-import { isUnauthorized } from '../api/client'
-import { createNote, type Note } from '../api/notes'
+import { isUnauthorized } from '../../api/client'
+import { createNote, type Note } from './api'
 import { noteErrorMessage } from './messages'
 
 interface NoteComposerProps {

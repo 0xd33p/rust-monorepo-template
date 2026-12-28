@@ -44,15 +44,16 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── api/              # Same-origin fetch, CSRF header, error parsing, admin session client
 │   │   ├── auth/             # Auth screen, return-path and session helpers, error mapping
 │   │   ├── setup/            # Vietnamese first-run onboarding screen
-│   │   ├── notes/            # Notes route guards, workspace shell, composer, list, delete confirmation
+│   │   ├── product/          # Product-owned module: routes, home path, and sample Notes feature
 │   │   ├── admin/            # `/admin` login gate, layout, roles and user-role screens
 │   │   ├── monitoring/       # "Giám sát" screen, window selector, SVG charts, database operations table, 5-second poller
-│   │   ├── App.tsx, main.tsx, index.css, App.css, app-shell.css
+│   │   ├── routing.ts        # Product route registration validation and reserved-path checks
+│   │   ├── SessionApp.tsx, App.tsx, main.tsx, index.css, App.css, app-shell.css
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys against the real stack
-│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts
+│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts
 │   ├── recording.ts, assertions.ts, config.ts, database.ts
 │   ├── onboarding.ts, onboarding/
 │   ├── admin.ts, admin/
@@ -98,15 +99,15 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, and the `/admin` area. `/` is a redirect gate with no UI; `/login` and `/register` are separate auth routes; `/notes` is the protected Notes workspace and never links to admin. A signed-out visit to `/notes` redirects to `/login?next=...`; after sign-in only a validated internal Notes path is restored, otherwise `/notes`. Signed-in visits to `/login`, `/register`, or `/setup` redirect to `/notes`. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections, and leaving the admin area clears the admin scope before returning to `/notes`. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
+- **Description:** Vietnamese SPA for auth, first-run onboarding, the product-owned Notes sample, and the `/admin` area. The product module under `frontend/src/product/` registers product routes and its home path through `defineProductModule`; template code mounts those routes inside shared setup, auth, and session handling, while session bootstrap returns only the User and permissions and each product page loads its own data. `/` is a redirect gate with no UI; `/login` and `/register` are separate auth routes; `/notes` is the sample protected Notes workspace and never links to admin. A signed-out visit to a product route redirects to `/login?next=...`; after sign-in only a validated registered product path is restored, otherwise the configured home path. Signed-in visits to `/login`, `/register`, or `/setup` redirect to the configured home path. Setup, login, registration, root, and `/admin` paths are reserved and rejected by product route registration. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections, and leaving the admin area clears the admin scope before returning to `/notes`. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
 - **Routes:**
 
 | Route | Behavior |
 | --- | --- |
-| `/` | Redirect gate: pending setup → `/setup`; signed out → `/login`; signed in → `/notes` |
-| `/setup` | First-run onboarding only while setup is pending; completed setup → `/login` or `/notes` |
-| `/login`, `/register` | Auth screens; signed-in visitors → `/notes`; mode switch preserves the query string |
-| `/notes` | Protected Notes workspace; signed out → `/login?next=/notes...`; restored after sign-in only for internal `/notes` targets |
+| `/` | Redirect gate: pending setup → `/setup`; signed out → `/login`; signed in → configured product home path (`/notes` sample) |
+| `/setup` | First-run onboarding only while setup is pending; completed setup → `/login` or configured home path |
+| `/login`, `/register` | Auth screens; signed-in visitors → configured home path; mode switch preserves the query string |
+| `/notes` | Sample product route: protected Notes workspace; signed out → `/login?next=/notes...`; restores its own data with loading, error, no-access, and expired-session states |
 | `/admin`, `/admin/*` | Separate admin login gate and admin-scoped screens |
 
 - **Technologies:** React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.3.0, Oxlint, plain CSS
@@ -639,7 +640,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
    DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
    SQLX_OFFLINE=true cargo check
    ```
-4. **Frontend:** delete `frontend/src/notes/` and `frontend/src/api/notes.ts`; remove Notes references from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, `frontend/src/auth/next.ts`, and `frontend/src/bootstrap.ts`.
+4. **Frontend:** delete `frontend/src/product/notes/` and remove the Notes route and home path from `frontend/src/product/`; register the replacement product route and home path in `frontend/src/product/`.
 5. **Acceptance:** delete or adapt the Notes scenarios in `acceptance/` (`journey.ts`, `isolation.ts`, helpers in `ui.ts` and `config.ts`) and regenerate artifacts. Backend auth and health tests remain.
 6. **Verify:** run the checks above; `/api/health`, `/api/ready`, and the auth routes remain working.
 
@@ -692,7 +693,7 @@ _Avoid_: account.
 - **Ownership**: every Note belongs to one User. Every query is scoped to the signed-in User, and another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to custom roles and `admin`, never `member`; built-in roles are protected in the database, and role and user-role mutations lock `instance_setup` to preserve at least one `roles:manage` holder. The protected owner cannot be demoted below `roles:manage` or deleted through the API; ownership transfer is an operator CLI/SQL action only.
 - **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding is available only while setup is pending and creates the first admin directly through the UI. Setup is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
-- **Frontend routing**: `/` is a redirect gate to `/setup`, `/login`, or `/notes`; auth screens live at `/login` and `/register`; `/notes` is the only protected Notes route and restores only validated internal `next` paths after sign-in. Redirects use `replace`. Route guards are UX only; the API remains the authorization boundary. `/admin` keeps its own login gate and admin scope.
+- **Frontend routing**: `/` is a redirect gate to `/setup`, `/login`, or the configured product home path; auth screens live at `/login` and `/register`; the product module registers product routes and home path, and `next` restores only validated registered product paths after sign-in. Setup, login, registration, root, and `/admin` routes are reserved. Redirects use `replace`. Route guards are UX only; the API remains the authorization boundary. `/admin` keeps its own login gate and admin scope.
 - **Design system adoption**: Migration is incremental with no package-registry token; current covered screens and acceptance criteria live in [FEATURES.md](FEATURES.md).
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

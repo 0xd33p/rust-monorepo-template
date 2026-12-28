@@ -1,5 +1,5 @@
-import type { Note } from '../api/notes'
-import NoteItem from './NoteItem'
+import type { Note } from './api'
+import NoteEntry from './NoteEntry'
 import './note-list.css'
 
 interface NoteListProps {
@@ -27,7 +27,7 @@ export default function NoteList({
   return (
     <ul className="notes-list">
       {notes.map((note) => (
-        <NoteItem
+        <NoteEntry
           key={note.id}
           note={note}
           onDeleted={onDeleted}
