@@ -8,7 +8,7 @@ use prometheus::{
 use sqlx::PgPool;
 
 use super::resources::{PoolSample, ProcessSource, ResourcesSnapshot};
-use super::snapshot::{HttpSnapshot, http_snapshot};
+use super::snapshot::{HttpRaw, HttpSnapshot, http_raw, http_snapshot};
 
 pub(super) struct Metrics {
     registry: Registry,
@@ -145,6 +145,14 @@ impl Metrics {
 
     pub(super) fn snapshot(&self) -> HttpSnapshot {
         http_snapshot(&self.registry)
+    }
+
+    pub(super) fn http_raw(&self) -> HttpRaw {
+        http_raw(&self.registry)
+    }
+
+    pub(super) fn pool_sample(&self) -> Option<PoolSample> {
+        self.pool.as_ref().map(PoolSample::from_pool)
     }
 
     pub(super) fn resources(&self) -> ResourcesSnapshot {

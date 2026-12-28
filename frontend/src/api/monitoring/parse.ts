@@ -1,61 +1,16 @@
-import { ApiError, apiFetch, isRecord, readApiError } from './client'
-
-export interface ServiceStatus {
-  status: string
-  version: string
-  uptime_seconds: number
-  database_ready: boolean
-}
-
-export interface LatencyPercentiles {
-  p50: number
-  p95: number
-  p99: number
-}
-
-export interface HttpKpis {
-  request_rate: number
-  latency_ms: LatencyPercentiles
-  rate_5xx: number
-  in_flight_requests: number
-  count_429: number
-}
-
-export interface ProcessTelemetry {
-  cpu_percent: number | null
-  resident_memory_bytes: number | null
-  threads: number | null
-  open_fds: number | null
-}
-
-export interface DatabasePoolTelemetry {
-  size: number
-  idle: number
-  active: number
-  max: number
-}
-
-export interface DatabaseTelemetry {
-  pool: DatabasePoolTelemetry | null
-}
-
-export interface EndpointPerformance {
-  method: string
-  route: string
-  requests: number
-  p95_latency_ms: number
-  rate_5xx: number
-  count_429: number
-}
-
-export interface MonitoringOverview {
-  collected_at: string
-  service: ServiceStatus
-  http: HttpKpis
-  process: ProcessTelemetry
-  database: DatabaseTelemetry
-  endpoints: EndpointPerformance[]
-}
+import { ApiError, isRecord } from '../client'
+import type {
+  DatabasePoolTelemetry,
+  DatabaseTelemetry,
+  EndpointPerformance,
+  HttpKpis,
+  LatencyPercentiles,
+  MonitoringOverview,
+  MonitoringSeriesPoint,
+  MonitoringWindow,
+  ProcessTelemetry,
+  ServiceStatus,
+} from './types'
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -110,10 +65,7 @@ function parseHttp(value: unknown, status: number): HttpKpis {
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseOptionalNumber(
-  value: unknown,
-  status: number,
-): number | null {
+function parseOptionalNumber(value: unknown, status: number): number | null {
   if (value === null) {
     return null
   }
@@ -193,16 +145,57 @@ function parseEndpoint(value: unknown, status: number): EndpointPerformance {
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseOverview(body: unknown, status: number): MonitoringOverview {
+function parseWindow(value: unknown, status: number): MonitoringWindow {
+  if (value === '5m' || value === '15m' || value === '1h') {
+    return value
+  }
+  throw new ApiError(status, 'invalid_response')
+}
+
+function parseSeriesPoint(
+  value: unknown,
+  status: number,
+): MonitoringSeriesPoint {
+  if (
+    isRecord(value) &&
+    typeof value.timestamp === 'string' &&
+    isFiniteNumber(value.request_rate) &&
+    isFiniteNumber(value.rate_5xx) &&
+    isFiniteNumber(value.in_flight_requests) &&
+    isFiniteNumber(value.count_429)
+  ) {
+    return {
+      timestamp: value.timestamp,
+      request_rate: value.request_rate,
+      latency_ms: parseLatency(value.latency_ms, status),
+      rate_5xx: value.rate_5xx,
+      in_flight_requests: value.in_flight_requests,
+      count_429: value.count_429,
+      cpu_percent: parseOptionalNumber(value.cpu_percent, status),
+      resident_memory_bytes: parseOptionalNumber(
+        value.resident_memory_bytes,
+        status,
+      ),
+      pool_utilization: parseOptionalNumber(value.pool_utilization, status),
+    }
+  }
+  throw new ApiError(status, 'invalid_response')
+}
+
+export function parseOverview(body: unknown, status: number): MonitoringOverview {
   if (
     isRecord(body) &&
     typeof body.collected_at === 'string' &&
-    Array.isArray(body.endpoints)
+    Array.isArray(body.endpoints) &&
+    Array.isArray(body.series)
   ) {
     return {
       collected_at: body.collected_at,
+      window: parseWindow(body.window, status),
       service: parseService(body.service, status),
       http: parseHttp(body.http, status),
+      window_kpis: parseHttp(body.window_kpis, status),
+      series: body.series.map((point) => parseSeriesPoint(point, status)),
       process: parseProcess(body.process, status),
       database: parseDatabase(body.database, status),
       endpoints: body.endpoints.map((endpoint) =>
@@ -211,12 +204,4 @@ function parseOverview(body: unknown, status: number): MonitoringOverview {
     }
   }
   throw new ApiError(status, 'invalid_response')
-}
-
-export async function fetchMonitoringOverview(): Promise<MonitoringOverview> {
-  const response = await apiFetch('/api/monitoring/overview')
-  if (!response.ok) {
-    throw await readApiError(response)
-  }
-  return parseOverview(await response.json(), response.status)
 }

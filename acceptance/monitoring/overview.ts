@@ -1,5 +1,6 @@
 import type { Page } from 'playwright'
 import {
+  assertCount,
   assertEqual,
   assertText,
   waitVisible,
@@ -12,6 +13,7 @@ import {
   isOverviewRequestUrl,
 } from './api'
 import { assertOverviewContract } from './contract'
+import { assertWindowSelected, runWindowSwitching } from './windows'
 
 export async function openMonitoringForAdmin(
   scenario: Scenario,
@@ -66,9 +68,50 @@ export async function openMonitoringForAdmin(
         page.getByText(messages.monitoringUpdatedLabel),
         'monitoring last-updated label',
       )
+      await waitVisible(
+        page.getByRole('group', {
+          name: messages.monitoringWindowGroup,
+        }),
+        'monitoring window selector',
+      )
+      for (const label of [
+        messages.monitoringWindow5m,
+        messages.monitoringWindow15m,
+        messages.monitoringWindow1h,
+      ]) {
+        await waitVisible(
+          page.getByRole('button', { name: label, exact: true }),
+          `window option ${label}`,
+        )
+      }
+      await assertWindowSelected(page, messages.monitoringWindow5m, '5 phút')
       for (const label of messages.monitoringKpiLabels) {
         await waitVisible(page.getByText(label, { exact: true }), `KPI ${label}`)
       }
+      await assertText(
+        page.getByRole('heading', {
+          name: messages.monitoringChartsHeading,
+          exact: true,
+        }),
+        messages.monitoringChartsHeading,
+        'monitoring charts heading',
+      )
+      for (const title of messages.monitoringChartTitles) {
+        await waitVisible(
+          page.getByRole('heading', { name: title, exact: true }),
+          `chart ${title}`,
+        )
+      }
+      await assertCount(
+        page.locator('.monitoring-chart-card'),
+        messages.monitoringChartTitles.length,
+        'chart card count',
+      )
+      await assertCount(
+        page.locator('.monitoring-chart-svg'),
+        messages.monitoringChartTitles.length,
+        'chart svg count',
+      )
       await assertText(
         page.getByRole('heading', {
           name: messages.monitoringResourcesHeading,
@@ -163,4 +206,6 @@ export async function openMonitoringForAdmin(
       }
     },
   )
+
+  await runWindowSwitching(scenario, page)
 }

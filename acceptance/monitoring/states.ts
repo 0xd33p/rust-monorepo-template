@@ -8,8 +8,10 @@ import {
   type Scenario,
 } from '../assertions'
 import { messages, type Viewport } from '../config'
-import { isOverviewRequestUrl, OVERVIEW_PATH } from './api'
+import { isOverviewRequestUrl } from './api'
 import { unavailableEmptyOverviewPayload } from './payloads'
+
+const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
 
 function isOverviewResponse(response: Response): boolean {
   return (
@@ -81,7 +83,7 @@ export async function runScreenStates(
         .click()
       assertEqual((await resumed).status(), 200, 'resumed overview status')
 
-      await page.route(`**${OVERVIEW_PATH}`, (route) => route.abort())
+      await page.route(OVERVIEW_ROUTE, (route) => route.abort())
       await page
         .getByRole('button', { name: messages.monitoringRefresh, exact: true })
         .click()
@@ -98,7 +100,7 @@ export async function runScreenStates(
         'stale screen keeps last data',
       )
       await scenario.screenshot(page, `monitoring-${viewport.label}-stale`)
-      await page.unroute(`**${OVERVIEW_PATH}`)
+      await page.unroute(OVERVIEW_ROUTE)
 
       const recovered = page.waitForResponse(isOverviewResponse, { timeout: 5_000 })
       await page
@@ -147,7 +149,7 @@ export async function runScreenStates(
   await scenario.step(
     'shows loading, error with retry, and empty states',
     async () => {
-      await page.route(`**${OVERVIEW_PATH}`, async (route) => {
+      await page.route(OVERVIEW_ROUTE, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 700))
         await route.continue()
       })
@@ -163,10 +165,10 @@ export async function runScreenStates(
         }),
         'monitoring after delayed load',
       )
-      await page.unroute(`**${OVERVIEW_PATH}`)
+      await page.unroute(OVERVIEW_ROUTE)
 
       await openNotesView(page)
-      await page.route(`**${OVERVIEW_PATH}`, (route) => route.abort())
+      await page.route(OVERVIEW_ROUTE, (route) => route.abort())
       await openMonitoringView(page)
       await waitVisible(
         page.getByRole('heading', {
@@ -186,7 +188,7 @@ export async function runScreenStates(
         'monitoring error state while retry is blocked',
       )
       await scenario.screenshot(page, `monitoring-${viewport.label}-error`)
-      await page.unroute(`**${OVERVIEW_PATH}`)
+      await page.unroute(OVERVIEW_ROUTE)
       await page
         .getByRole('button', { name: messages.monitoringRetry, exact: true })
         .click()
@@ -199,7 +201,7 @@ export async function runScreenStates(
       )
 
       await openNotesView(page)
-      await page.route(`**${OVERVIEW_PATH}`, (route) =>
+      await page.route(OVERVIEW_ROUTE, (route) =>
         route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -212,6 +214,15 @@ export async function runScreenStates(
         'monitoring empty state',
       )
       await waitVisible(
+        page.getByText(messages.monitoringChartEmpty, { exact: true }).first(),
+        'monitoring chart empty state',
+      )
+      await assertCount(
+        page.getByText(messages.monitoringChartEmpty, { exact: true }),
+        messages.monitoringChartTitles.length,
+        'monitoring chart empty states',
+      )
+      await waitVisible(
         page.getByText(messages.monitoringUnavailable, { exact: true }).first(),
         'monitoring unavailable telemetry state',
       )
@@ -221,7 +232,7 @@ export async function runScreenStates(
         'monitoring unavailable telemetry states',
       )
       await scenario.screenshot(page, `monitoring-${viewport.label}-empty`)
-      await page.unroute(`**${OVERVIEW_PATH}`)
+      await page.unroute(OVERVIEW_ROUTE)
       const restored = page.waitForResponse(isOverviewResponse, { timeout: 5_000 })
       await page
         .getByRole('button', { name: messages.monitoringRefresh, exact: true })

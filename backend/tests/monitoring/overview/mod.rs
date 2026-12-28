@@ -1,5 +1,6 @@
 mod access;
 mod contract;
+mod history;
 mod privacy;
 mod resources;
 
