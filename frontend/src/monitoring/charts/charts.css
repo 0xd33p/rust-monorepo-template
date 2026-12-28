@@ -1,0 +1,80 @@
+.monitoring-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.monitoring-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+
+.monitoring-chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #dce4dd;
+  border-radius: 18px;
+  background: #fbfcfb;
+}
+
+.monitoring-chart-card h3 {
+  margin: 0;
+  color: #101812;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.monitoring-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.monitoring-chart-grid line {
+  stroke: #e5ece6;
+  stroke-width: 1;
+}
+
+.monitoring-chart-axis-label {
+  fill: #66766c;
+  font-size: 12px;
+}
+
+.monitoring-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.monitoring-chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #516057;
+  font-size: 0.78rem;
+}
+
+.monitoring-chart-legend strong {
+  color: #17211b;
+}
+
+.monitoring-chart-swatch {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.monitoring-chart-empty {
+  color: #66766c;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

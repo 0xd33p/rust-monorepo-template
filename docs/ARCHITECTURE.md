@@ -45,7 +45,7 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── setup/            # Vietnamese first-run onboarding screen
 │   │   ├── notes/            # Notes composer, list, delete confirmation
 │   │   ├── admin/            # Roles and user-role management screen
-│   │   ├── monitoring/       # "Giám sát" overview screen and 5-second poller
+│   │   ├── monitoring/       # "Giám sát" screen, window selector, SVG charts, 5-second poller
 │   │   ├── App.tsx, main.tsx, styles
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
@@ -90,7 +90,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, the admin screen, and the "Giám sát" monitoring screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows "Quản trị" only when `GET /api/auth/me` includes `roles:manage` and "Giám sát" only when it includes `monitoring:read`, opens the admin screen on demand, and lazily loads the monitoring screen. Users without `notes:read` skip Notes loading and land on monitoring when they have access.
+- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, the admin screen, and the "Giám sát" monitoring screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows "Quản trị" only when `GET /api/auth/me` includes `roles:manage` and "Giám sát" only when it includes `monitoring:read`, opens the admin screen on demand, and lazily loads the monitoring screen with a 5m/15m/1h window selector, lightweight SVG charts, and a 5-second poller. Users without `notes:read` skip Notes loading and land on monitoring when they have access.
 - **Technologies:** React 19, TypeScript, Vite 8, Oxlint, plain CSS
 - **Deployment:** static production build served same-origin with the API behind a reverse proxy
 
@@ -108,7 +108,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
 | `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
 | `features/health` | `GET /api/health` and `GET /api/ready` |
-| `features/monitoring` | Per-instance Prometheus registry, HTTP request telemetry middleware, internal `/metrics` listener router, and authenticated live overview snapshot API |
+| `features/monitoring` | Per-instance Prometheus registry, HTTP request telemetry middleware, internal `/metrics` listener router, bounded history sampler, and authenticated windowed overview API |
 | `cli` | Operator subcommands that run without the HTTP server |
 
 ### 3.3 HTTP API Contract
@@ -205,9 +205,9 @@ All RBAC endpoints require a signed-in User with `roles:manage`; anonymous calle
 
 | Method | Path | Access | Request → Success | Notes and errors |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/monitoring/overview` | Signed-in + `monitoring:read` | — → `200 Overview` | Live snapshot; `Cache-Control: no-store`. Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before input checks even with `roles:manage` |
+| `GET` | `/api/monitoring/overview?window=5m\|15m\|1h` | Signed-in + `monitoring:read` | Optional query `window` (default `5m`) → `200 Overview` | Live snapshot plus windowed KPIs and sampled series; `Cache-Control: no-store`. Invalid `window` returns `422 validation_error` (`field: "window"`). Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before query or input checks even with `roles:manage` |
 
-`Overview` is `{collected_at, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, process:{cpu_percent,resident_memory_bytes,threads,open_fds}, database:{pool:{size,idle,active,max}}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}]}`. Process fields and `database.pool` are nullable when the platform or instance cannot report them; endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; responses carry no PII or Note content.
+`Overview` is `{collected_at, window, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, window_kpis:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, series:[{timestamp,request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429,cpu_percent,resident_memory_bytes,pool_utilization}], process:{cpu_percent,resident_memory_bytes,threads,open_fds}, database:{pool:{size,idle,active,max}}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}]}`. `http` is the live snapshot since startup; `window_kpis` summarizes the selected window (window requests divided by window duration); `series` contains sampled points inside that window; `pool_utilization` is a 0–1 ratio. Process fields, `database.pool`, and their series counterparts are nullable when the platform or instance cannot report them; endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; responses carry no PII or Note content.
 
 #### Error catalogue
 
@@ -230,7 +230,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | 409 | `role_in_use` | The role is still assigned to a user. | — | Deleting a role still assigned to a User |
 | 409 | `role_name_taken` | A role with this name already exists. | `name` | Custom role name conflicts case-insensitively |
 | 409 | `setup_completed` | Setup has already been completed. | — | Replayed setup request or concurrent setup already won |
-| 422 | `validation_error` | The request contains invalid fields. | input field | Invalid registration/setup email or password, Note title/body, role name/permissions, User search query, or role ids |
+| 422 | `validation_error` | The request contains invalid fields. | input field | Invalid registration/setup email or password, Note title/body, role name/permissions, User search query, role ids, or monitoring window |
 | 429 | `rate_limited` | Too many attempts. Please try again later. | — | Per-IP throttle or per-User sign-in lockout |
 | 500 | `internal_error` | An unexpected error occurred. | — | Unexpected database, hashing, session or other server failure |
 | 503 | `service_unavailable` | The service is temporarily unavailable. | — | `GET /api/ready` database check fails |
@@ -247,6 +247,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | `name` | `POST /api/roles`, `PUT /api/roles/{id}`, `409 role_name_taken` | Role name is empty after trim, longer than 64 characters, or already taken |
 | `permissions` | `POST /api/roles`, `PUT /api/roles/{id}` | Permission list contains an unknown code or invalid shape |
 | `role_ids` | `PUT /api/users/{id}/roles` | Role id list is malformed or contains invalid identifiers |
+| `window` | `GET /api/monitoring/overview` | Window is not one of `5m`, `15m`, or `1h` |
 
 ## 4. Data Stores
 
@@ -289,7 +290,8 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 - **Internal Prometheus listener:** `METRICS_BIND_ADDR` is disabled when unset or empty. When set, the backend validates and binds it before serving, serves only `GET /metrics` with Prometheus text exposition and no session authentication, shuts it down with the main server, and fails startup on invalid configuration or bind failure. Keep it on loopback or an internal network and never proxy `/metrics` from the public origin.
 - **Instance and label safety:** each application instance owns its registry rather than using process-global state. HTTP telemetry uses matched route templates and fixed labels, excludes health, readiness, metrics, and monitoring traffic, and never places raw path parameters, query strings, PII, or Note content in labels. Feature-level expectations live in [FEATURES.md](FEATURES.md).
 - **Process and database pool telemetry:** Prometheus and the overview expose `process_cpu_usage_ratio`, `process_resident_memory_bytes`, `process_threads`, `process_open_fds`, and `database_pool_connections{state="size|idle|active|max"}`. Process telemetry is collected on Linux; when a field or platform is unsupported, its Prometheus series is omitted and its overview field is `null` instead of failing startup or requests. Pool values are read from the live SQLx pool on each scrape or overview request.
-- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns `Cache-Control: no-store` with the collected timestamp, service/database-readiness status, version, uptime, current HTTP KPIs, process resources, database pool state, and normalized endpoint breakdown. The SPA shows "Giám sát" only for `monitoring:read` Users and loads the screen lazily; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
+- **Bounded history and windows:** a background sampler records one point every 5 seconds into a bounded ring buffer of 720 points (one hour), starts with the server, and stops with graceful shutdown; sampling interval, capacity, and clock are injectable for deterministic tests. `GET /api/monitoring/overview` accepts `window=5m|15m|1h` (default `5m`; invalid values return `422 validation_error` with `field: "window"`) and returns matching `series` and `window_kpis` without unbounded memory growth.
+- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns `Cache-Control: no-store` with the collected timestamp, selected window, service/database-readiness status, version, uptime, live HTTP KPIs, windowed KPIs, sampled series, process resources, database pool state, and normalized endpoint breakdown. The SPA shows "Giám sát" only for `monitoring:read` Users, loads the screen lazily, renders lightweight SVG charts for traffic, latency percentiles, CPU, memory, and pool usage, and provides a 5m/15m/1h selector; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
 
 ### First-run setup
 
@@ -516,7 +518,7 @@ bun run acceptance
 | --- | --- |
 | Onboarding | Vietnamese setup screen at 390px/1440px, validation/token errors, admin creation with automatic sign-in, setup hidden after completion |
 | Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
-| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, process/database pool telemetry panel, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
+| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
 | Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
 | Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
 
@@ -584,7 +586,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 ## 9. Future Considerations / Roadmap
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
-- The monitoring screen currently shows the live HTTP snapshot, process and database pool telemetry, and endpoint breakdown; history charts, database operation/auth/background telemetry, and alerts are follow-ups.
+- The monitoring screen currently shows the live HTTP snapshot, bounded history charts and window selector, process and database pool telemetry, and endpoint breakdown; database operation/auth/background telemetry and alerts are follow-ups.
 - Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.

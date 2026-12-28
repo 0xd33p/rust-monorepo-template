@@ -2,7 +2,9 @@ use std::process::ExitCode;
 
 use notes_backend::{
     app,
-    background::{BackgroundTasks, SESSION_CLEANUP_INTERVAL, spawn_session_cleanup},
+    background::{
+        BackgroundTasks, SESSION_CLEANUP_INTERVAL, spawn_monitoring_sampler, spawn_session_cleanup,
+    },
     cli,
     config::{Config, DEFAULT_LOG_FILTER},
     db,
@@ -58,14 +60,15 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
         Some(addr) => Some(monitoring::bind_metrics_listener(addr).await?),
         None => None,
     };
+    let state = AppState::from_config(pool, &config);
     let mut background_tasks = BackgroundTasks::new();
     spawn_session_cleanup(
         &mut background_tasks,
-        pool.clone(),
+        state.pool.clone(),
         SESSION_CLEANUP_INTERVAL,
     );
+    spawn_monitoring_sampler(&mut background_tasks, state.monitoring.clone());
 
-    let state = AppState::from_config(pool, &config);
     let metrics = state.monitoring.clone();
     let app = app::router(state);
 

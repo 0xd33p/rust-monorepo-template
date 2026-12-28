@@ -1,4 +1,5 @@
 import type { MonitoringOverview } from '../../api/monitoring'
+import { formatBytes } from '../format'
 import './resources.css'
 
 const UNAVAILABLE = 'Không có dữ liệu'
@@ -100,19 +101,4 @@ function formatOptional(
   format: (value: number) => string,
 ): string {
   return value === null ? UNAVAILABLE : format(value)
-}
-
-function formatBytes(bytes: number): string {
-  const safe = Math.max(0, bytes)
-  if (safe < 1024) {
-    return `${Math.round(safe)} B`
-  }
-  const units = ['KB', 'MB', 'GB', 'TB']
-  let value = safe / 1024
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024
-    unitIndex += 1
-  }
-  return `${value.toFixed(1)} ${units[unitIndex]}`
 }

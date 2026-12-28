@@ -24,6 +24,7 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: string
   csrf?: boolean
+  signal?: AbortSignal
 }
 
 export async function apiFetch(
@@ -46,6 +47,7 @@ export async function apiFetch(
       credentials: 'same-origin',
       headers,
       body: options.body,
+      signal: options.signal,
     })
   } catch {
     throw new ApiError(0, 'network_error')

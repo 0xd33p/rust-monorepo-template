@@ -35,7 +35,43 @@
 .monitoring-controls {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+}
+
+.monitoring-window-selector {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dce4dd;
+  border-radius: 12px;
+  background: #f5f8f5;
+}
+
+.monitoring-window-button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  color: #4d6b58;
+  background: transparent;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.monitoring-window-button:hover {
+  color: #17211b;
+  background: #eaf4ee;
+}
+
+.monitoring-window-button-active,
+.monitoring-window-button-active:hover {
+  color: #ffffff;
+  background: #1c6b45;
+}
+
+.monitoring-window-button:focus-visible {
+  outline: 3px solid #9bd4b3;
+  outline-offset: 2px;
 }
 
 .monitoring-panel {
@@ -96,6 +132,18 @@
   color: #17211b;
   font-size: 0.98rem;
   font-weight: 700;
+}
+
+.monitoring-kpi-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.monitoring-kpi-window {
+  color: #516057;
+  font-size: 0.86rem;
+  font-weight: 600;
 }
 
 .monitoring-kpi-grid {
@@ -227,6 +275,10 @@
   }
 
   .monitoring-controls {
+    width: 100%;
+  }
+
+  .monitoring-window-selector {
     width: 100%;
   }
 

@@ -2,30 +2,78 @@ import { assertEqual } from '../assertions'
 import type { Viewport } from '../config'
 import type { BrowserApiResult } from './api'
 
+function assertHttpKpis(value: unknown, label: string): void {
+  const kpis = value as Record<string, unknown>
+  assertEqual(typeof kpis.request_rate, 'number', `${label} request_rate field`)
+  const latency = kpis.latency_ms as Record<string, unknown>
+  for (const field of ['p50', 'p95', 'p99']) {
+    assertEqual(
+      typeof latency[field],
+      'number',
+      `${label} latency ${field} field`,
+    )
+  }
+  assertEqual(typeof kpis.rate_5xx, 'number', `${label} rate_5xx field`)
+  assertEqual(
+    typeof kpis.in_flight_requests,
+    'number',
+    `${label} in_flight_requests field`,
+  )
+  assertEqual(typeof kpis.count_429, 'number', `${label} count_429 field`)
+}
+
 export function assertOverviewContract(
   response: BrowserApiResult,
   viewport: Viewport,
 ): void {
   const body = response.body as Record<string, unknown>
   assertEqual(typeof body.collected_at, 'string', 'collected_at field')
+  assertEqual(body.window, '5m', 'window field')
   const service = body.service as Record<string, unknown>
   assertEqual(service.status, 'ok', 'service status field')
   assertEqual(service.version, '0.1.0', 'service version field')
   assertEqual(typeof service.uptime_seconds, 'number', 'uptime field')
   assertEqual(service.database_ready, true, 'database_ready field')
-  const http = body.http as Record<string, unknown>
-  assertEqual(typeof http.request_rate, 'number', 'request_rate field')
-  const latency = http.latency_ms as Record<string, unknown>
-  for (const field of ['p50', 'p95', 'p99']) {
-    assertEqual(typeof latency[field], 'number', `latency ${field} field`)
+  assertHttpKpis(body.http, 'http')
+  assertHttpKpis(body.window_kpis, 'window_kpis')
+  const series = body.series as Array<Record<string, unknown>>
+  assertEqual(Array.isArray(series), true, 'series array')
+  assertEqual(series.length > 0, true, 'series records samples')
+  assertEqual(series.length <= 720, true, 'series history is bounded')
+  for (const point of series) {
+    assertEqual(typeof point.timestamp, 'string', 'series timestamp field')
+    assertEqual(
+      typeof point.request_rate,
+      'number',
+      'series request_rate field',
+    )
+    const latency = point.latency_ms as Record<string, unknown>
+    for (const field of ['p50', 'p95', 'p99']) {
+      assertEqual(
+        typeof latency[field],
+        'number',
+        `series latency ${field} field`,
+      )
+    }
+    assertEqual(typeof point.rate_5xx, 'number', 'series rate_5xx field')
+    assertEqual(
+      typeof point.in_flight_requests,
+      'number',
+      'series in_flight_requests field',
+    )
+    assertEqual(typeof point.count_429, 'number', 'series count_429 field')
+    for (const field of [
+      'cpu_percent',
+      'resident_memory_bytes',
+      'pool_utilization',
+    ]) {
+      assertEqual(
+        typeof point[field] === 'number' || point[field] === null,
+        true,
+        `series ${field} field`,
+      )
+    }
   }
-  assertEqual(typeof http.rate_5xx, 'number', 'rate_5xx field')
-  assertEqual(
-    typeof http.in_flight_requests,
-    'number',
-    'in_flight_requests field',
-  )
-  assertEqual(typeof http.count_429, 'number', 'count_429 field')
   const process = body.process as Record<string, unknown>
   assertEqual(
     typeof process.cpu_percent === 'number' && process.cpu_percent >= 0,

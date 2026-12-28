@@ -1,9 +1,14 @@
 use std::{future::Future, time::Duration};
 
 use sqlx::PgPool;
-use tokio::task::JoinSet;
+use tokio::{
+    task::JoinSet,
+    time::{MissedTickBehavior, interval},
+};
 use tower_sessions::session_store::ExpiredDeletion;
 use tower_sessions_sqlx_store::PostgresStore;
+
+use crate::features::monitoring::Monitoring;
 
 pub const SESSION_CLEANUP_INTERVAL: Duration = Duration::from_secs(3600);
 
@@ -35,6 +40,19 @@ pub fn spawn_session_cleanup(tasks: &mut BackgroundTasks, pool: PgPool, interval
     tasks.spawn(async move {
         if let Err(error) = session_store.continuously_delete_expired(interval).await {
             tracing::error!(error = %error, "session cleanup task stopped");
+        }
+    });
+}
+
+pub fn spawn_monitoring_sampler(tasks: &mut BackgroundTasks, monitoring: Monitoring) {
+    let period = monitoring.sample_interval().max(Duration::from_millis(1));
+    tasks.spawn(async move {
+        let mut ticker = interval(period);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        ticker.tick().await;
+        loop {
+            monitoring.record_sample();
+            ticker.tick().await;
         }
     });
 }
