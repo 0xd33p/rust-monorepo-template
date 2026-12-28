@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { permissionLabel } from '../frontend/src/admin/permissionLabels'
 import {
   safeNextPathForOrigin,
   signedInRedirectPath,
@@ -16,16 +17,32 @@ function route(path: string): ProductRouteDefinition {
   return { path, component: () => null }
 }
 
-function productWith(path = '/notes'): ProductModule {
+function productModule(overrides: Partial<ProductModule> = {}): ProductModule {
   return defineProductModule({
-    homePath: path,
-    routes: [route(path)],
+    name: 'Sample',
+    pageTitle: 'Sample',
+    logo: '/logo.svg',
+    homePath: '/notes',
+    permissionLabels: { 'notes:read': 'Read notes' },
+    authCopy: {
+      loginDescription: 'Sign in to continue.',
+      registerDescription: 'Register to start.',
+    },
+    routes: [route('/notes')],
+    ...overrides,
   })
+}
+
+function productWith(path = '/notes'): ProductModule {
+  return productModule({ homePath: path, routes: [route(path)] })
 }
 
 test('product routes and home path register through the product module', () => {
   const product = productWith()
 
+  expect(product.name).toBe('Sample')
+  expect(product.pageTitle).toBe('Sample')
+  expect(product.logo).toBe('/logo.svg')
   expect(product.homePath).toBe('/notes')
   expect(isRegisteredProductPath('/notes', product)).toBe(true)
   expect(isRegisteredProductPath('/notes/missing', product)).toBe(false)
@@ -55,26 +72,60 @@ test('product module validation freezes routes and rejects reserved or malformed
   }
 
   expect(() =>
-    defineProductModule({
-      homePath: '/notes',
+    productModule({
       routes: [route('/notes'), route('/notes')],
     }),
   ).toThrow()
   expect(() =>
-    defineProductModule({
+    productModule({
       homePath: '/missing',
-      routes: [route('/notes')],
     }),
   ).toThrow()
+  for (const overrides of [
+    { name: '   ' },
+    { pageTitle: '' },
+    { logo: ' ' },
+    { permissionLabels: { 'notes:read': '' } },
+    { permissionLabels: { '': 'Read notes' } },
+    { authCopy: { loginDescription: '', registerDescription: 'Register.' } },
+  ]) {
+    expect(() => productModule(overrides)).toThrow()
+  }
 
   const routes = [route('/notes')]
-  const product = defineProductModule({ homePath: '/notes', routes })
+  const product = productModule({ routes })
   routes.push(route('/extra'))
   expect(product.routes).toHaveLength(1)
   expect(isRegisteredProductPath('/extra', product)).toBe(false)
   expect(Object.isFrozen(product)).toBe(true)
   expect(Object.isFrozen(product.routes)).toBe(true)
   expect(Object.isFrozen(product.routes[0])).toBe(true)
+  expect(Object.isFrozen(product.permissionLabels)).toBe(true)
+  expect(Object.isFrozen(product.authCopy)).toBe(true)
+})
+
+test('permission labels use template then product values with description fallback', () => {
+  const productLabels = {
+    'notes:read': 'Xem ghi chú',
+    'notes:custom': 'Quyền tùy chỉnh',
+    'monitoring:read': 'Không được ghi đè',
+  }
+
+  expect(permissionLabel('monitoring:read', 'description', productLabels)).toBe(
+    'Xem giám sát',
+  )
+  expect(permissionLabel('roles:manage', 'description', productLabels)).toBe(
+    'Quản lý vai trò và quyền',
+  )
+  expect(permissionLabel('notes:read', 'description', productLabels)).toBe(
+    'Xem ghi chú',
+  )
+  expect(permissionLabel('notes:custom', 'description', productLabels)).toBe(
+    'Quyền tùy chỉnh',
+  )
+  expect(permissionLabel('unknown:code', 'Mô tả quyền', productLabels)).toBe(
+    'Mô tả quyền',
+  )
 })
 
 test('next accepts only registered internal product paths', () => {
@@ -118,7 +169,7 @@ test('next accepts only registered internal product paths', () => {
 })
 
 test('signed-in redirects use home path except auth handoff next', () => {
-  const product = defineProductModule({
+  const product = productModule({
     homePath: '/dashboard',
     routes: [route('/dashboard'), route('/notes')],
   })

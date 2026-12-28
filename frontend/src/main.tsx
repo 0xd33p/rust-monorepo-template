@@ -6,7 +6,11 @@ import '@0xd33p/ui/styles.css'
 import App from './App.tsx'
 import { loadAdminInitialState } from './admin/session.ts'
 import { loadInitialState } from './bootstrap.ts'
+import { applyDocumentBranding } from './documentBranding.ts'
+import { product } from './product/index.ts'
 import { isAdminPath } from './routing.ts'
+
+applyDocumentBranding(product)
 
 const adminPath = isAdminPath(window.location.pathname)
 const adminInitial = adminPath ? await loadAdminInitialState() : null

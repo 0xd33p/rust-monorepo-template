@@ -8,15 +8,6 @@ export interface AdminUiError {
   field?: AdminErrorField
 }
 
-const PERMISSION_LABELS: Record<string, string> = {
-  'monitoring:read': 'Xem giám sát',
-  'notes:create': 'Tạo ghi chú',
-  'notes:read': 'Xem ghi chú',
-  'notes:update': 'Sửa ghi chú',
-  'notes:delete': 'Xóa ghi chú',
-  'roles:manage': 'Quản lý vai trò và quyền',
-}
-
 function isAdminField(value: string | undefined): value is AdminErrorField {
   return (
     value === 'name' ||
@@ -24,10 +15,6 @@ function isAdminField(value: string | undefined): value is AdminErrorField {
     value === 'email' ||
     value === 'role_ids'
   )
-}
-
-export function permissionLabel(code: string, fallback: string): string {
-  return PERMISSION_LABELS[code] ?? fallback
 }
 
 export function adminLoginErrorMessage(error: unknown): string {

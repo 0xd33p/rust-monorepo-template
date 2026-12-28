@@ -12,12 +12,11 @@ import AuthScreen, { type AuthMode } from './auth/AuthScreen'
 import { loginPathFor, safeSignedInRedirect } from './auth/next'
 import SessionErrorScreen from './auth/SessionErrorScreen'
 import { loadInitialState, type AppState } from './bootstrap'
-import type { ProductModule } from './routing'
+import { useProduct } from './productContext'
 import SetupScreen from './setup/SetupScreen'
 
 interface SessionAppProps {
   initialState: AppState
-  product: ProductModule
 }
 
 interface AuthRouteProps {
@@ -46,12 +45,10 @@ function AuthRoute({ mode, notice, onAuthenticated }: AuthRouteProps) {
   )
 }
 
-export default function SessionApp({
-  initialState,
-  product,
-}: SessionAppProps) {
+export default function SessionApp({ initialState }: SessionAppProps) {
   const [state, setState] = useState<AppState>(initialState)
   const [notice, setNotice] = useState<string | undefined>(undefined)
+  const product = useProduct()
   const location = useLocation()
   const navigate = useNavigate()
 

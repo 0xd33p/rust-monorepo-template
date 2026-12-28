@@ -8,7 +8,9 @@ import {
 } from '../api/admin'
 import { isUnauthorized } from '../api/client'
 import { applyFieldError } from '../auth/form-errors'
-import { adminErrorMessage, permissionLabel } from './messages'
+import { useProduct } from '../productContext'
+import { adminErrorMessage } from './messages'
+import { permissionLabel } from './permissionLabels'
 
 interface RoleFormProps {
   permissions: PermissionEntry[]
@@ -38,6 +40,7 @@ export default function RoleForm({
   )
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  const { permissionLabels } = useProduct()
 
   function togglePermission(code: string) {
     setSelected((current) =>
@@ -122,7 +125,11 @@ export default function RoleForm({
                 <Checkbox
                   key={permission.code}
                   id={id}
-                  label={permissionLabel(permission.code, permission.description)}
+                  label={permissionLabel(
+                    permission.code,
+                    permission.description,
+                    permissionLabels,
+                  )}
                   description={<code>{permission.code}</code>}
                   checked={selected.includes(permission.code)}
                   onChange={() => togglePermission(permission.code)}

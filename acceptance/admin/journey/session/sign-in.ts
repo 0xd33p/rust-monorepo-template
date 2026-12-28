@@ -95,6 +95,16 @@ export async function signInAsAdmin(
     'requires a fresh admin login at /admin',
     async () => {
       await openAdminPortal(page)
+      const backLink = page.getByRole('link', {
+        name: messages.adminBackToNotes,
+        exact: true,
+      })
+      await waitVisible(backLink, 'admin login home link')
+      assertEqual(
+        await backLink.getAttribute('href'),
+        '/notes',
+        'admin login home link href',
+      )
       const loginButton = page.getByRole('button', {
         name: messages.adminLoginSubmit,
         exact: true,

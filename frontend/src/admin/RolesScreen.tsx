@@ -54,6 +54,7 @@ export default function RolesScreen({
           />
           <div className="admin-stack">
             <RoleList
+              permissions={permissions}
               roles={roles}
               editingRoleId={editingRole?.id ?? null}
               onEdit={setEditingRole}

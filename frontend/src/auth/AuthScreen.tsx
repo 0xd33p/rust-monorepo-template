@@ -1,6 +1,7 @@
 import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { login, register, type User } from '../api/auth'
+import { useProduct } from '../productContext'
 import PasswordRequirements from './PasswordRequirements'
 import {
   applyFieldError,
@@ -36,6 +37,7 @@ export default function AuthScreen({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  const product = useProduct()
   const isRegister = mode === 'register'
 
   function switchMode() {
@@ -84,12 +86,12 @@ export default function AuthScreen({
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">
         <header className="auth-card-header">
-          <p className="eyebrow">Sổ ghi chú</p>
+          <p className="eyebrow">{product.name}</p>
           <h1 id="auth-title">{isRegister ? 'Đăng ký' : 'Đăng nhập'}</h1>
           <p className="lede">
             {isRegister
-              ? 'Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.'
-              : 'Đăng nhập bằng email và mật khẩu để tiếp tục ghi chú của bạn.'}
+              ? product.authCopy.registerDescription
+              : product.authCopy.loginDescription}
           </p>
           {notice && (
             <p className="auth-notice" role="status">

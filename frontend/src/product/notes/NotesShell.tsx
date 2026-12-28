@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { logout, type User } from '../../api/auth'
 import { isUnauthorized } from '../../api/client'
 import { authErrorMessage } from '../../auth/messages'
+import { useProduct } from '../../productContext'
 import '../../app-shell.css'
 
 interface NotesShellProps {
@@ -20,6 +21,7 @@ export default function NotesShell({
 }: NotesShellProps) {
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const product = useProduct()
 
   async function handleSignOut() {
     if (signingOut) {
@@ -45,7 +47,7 @@ export default function NotesShell({
     <div className="shell">
       <header className="app-header">
         <div className="brand">
-          <p className="eyebrow">Sổ ghi chú</p>
+          <p className="eyebrow">{product.name}</p>
           <span className="brand-title">Ghi chú của bạn</span>
         </div>
         <div className="user">

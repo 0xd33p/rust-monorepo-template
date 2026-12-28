@@ -1,11 +1,14 @@
 import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
-import { deleteRole, type Role } from '../api/admin'
+import { deleteRole, type PermissionEntry, type Role } from '../api/admin'
 import { isUnauthorized } from '../api/client'
-import { adminErrorMessage, permissionLabel } from './messages'
+import { useProduct } from '../productContext'
+import { adminErrorMessage } from './messages'
+import { permissionLabel } from './permissionLabels'
 import './styles/badges.css'
 
 interface RoleItemProps {
+  permissions: PermissionEntry[]
   role: Role
   isEditing: boolean
   onEdit: (role: Role) => void
@@ -14,6 +17,7 @@ interface RoleItemProps {
 }
 
 export default function RoleItem({
+  permissions,
   role,
   isEditing,
   onEdit,
@@ -23,6 +27,7 @@ export default function RoleItem({
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { permissionLabels } = useProduct()
   const builtIn = role.key !== null
 
   async function handleDelete() {
@@ -84,12 +89,17 @@ export default function RoleItem({
         <p className="role-empty">Không có quyền nào.</p>
       ) : (
         <ul className="role-permission-list">
-          {role.permissions.map((code) => (
-            <li key={code} className="permission-chip">
-              {permissionLabel(code, code)}
-              <code>{code}</code>
-            </li>
-          ))}
+          {role.permissions.map((code) => {
+            const description =
+              permissions.find((permission) => permission.code === code)
+                ?.description ?? code
+            return (
+              <li key={code} className="permission-chip">
+                {permissionLabel(code, description, permissionLabels)}
+                <code>{code}</code>
+              </li>
+            )
+          })}
         </ul>
       )}
 
