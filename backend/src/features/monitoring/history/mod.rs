@@ -118,8 +118,7 @@ impl Sample {
     }
 
     pub(super) fn pool_utilization(&self) -> Option<f64> {
-        self.pool
-            .and_then(|pool| (pool.max > 0).then_some(pool.active as f64 / pool.max as f64))
+        self.pool.and_then(PoolSample::utilization)
     }
 }
 

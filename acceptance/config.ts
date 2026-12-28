@@ -62,6 +62,16 @@ export const messages = {
   monitoringHeading: 'Giám sát',
   monitoringStatusLabel: 'Trạng thái hệ thống',
   monitoringStable: 'Hệ thống ổn định',
+  monitoringAlertsHeading: 'Cảnh báo hệ thống',
+  monitoringAlertsStable: 'Ổn định',
+  monitoringAlertsStableCopy:
+    'Không có cảnh báo. Hệ thống đang trong ngưỡng an toàn.',
+  monitoringAlertWarning: 'Cảnh báo',
+  monitoringAlertCritical: 'Nghiêm trọng',
+  monitoringAlertHigh5xx: 'Tỷ lệ lỗi 5xx vượt 5%.',
+  monitoringAlertBackgroundFailed:
+    'Tác vụ nền Dọn phiên hết hạn đang lỗi.',
+  monitoringAlertDatabaseUnavailable: 'Cơ sở dữ liệu không sẵn sàng.',
   monitoringUpdatedLabel: 'Cập nhật lần cuối',
   monitoringKpiLabels: [
     'Tốc độ yêu cầu',

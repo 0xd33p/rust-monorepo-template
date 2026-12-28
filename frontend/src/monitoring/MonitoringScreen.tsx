@@ -3,6 +3,7 @@ import {
   fetchMonitoringOverview,
   type MonitoringWindow,
 } from '../api/monitoring'
+import AlertsPanel from './alerts/AlertsPanel'
 import ChartsPanel from './charts/ChartsPanel'
 import DatabaseOperationsPanel from './database/DatabaseOperationsPanel'
 import EndpointTable from './endpoints/EndpointTable'
@@ -117,6 +118,7 @@ export default function MonitoringScreen({
               </p>
             )}
             <ServiceStatus overview={overview} />
+            <AlertsPanel overview={overview} />
             <KpiCards overview={overview} />
             <ChartsPanel overview={overview} />
             <ResourcePanel overview={overview} />

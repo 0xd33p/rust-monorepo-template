@@ -3,6 +3,7 @@ import { parseOverview } from './parse'
 import type { MonitoringOverview, MonitoringWindow } from './types'
 
 export type {
+  AlertSeverity,
   AuthTelemetry,
   BackgroundTaskStatus,
   BackgroundTaskTelemetry,
@@ -12,6 +13,7 @@ export type {
   EndpointPerformance,
   HttpKpis,
   LatencyPercentiles,
+  MonitoringAlert,
   MonitoringOverview,
   MonitoringSeriesPoint,
   MonitoringWindow,

@@ -3,6 +3,7 @@ import { assertEqual } from '../assertions'
 import { acceptancePassword, baseUrl } from '../config'
 
 export const OVERVIEW_PATH = '/api/monitoring/overview'
+export const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
 
 export interface BrowserApiResult {
   status: number

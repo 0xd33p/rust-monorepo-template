@@ -3,6 +3,7 @@ import { waitVisible, type Scenario } from '../assertions'
 import { messages, type Viewport } from '../config'
 import { signInAs } from '../admin/journey/session'
 import { runAccessMatrix } from './access'
+import { runAlertStates } from './alerts'
 import { openMonitoringForAdmin } from './overview'
 import { runScreenStates } from './states'
 
@@ -22,6 +23,7 @@ export async function runMonitoringJourney(
     )
   })
   await openMonitoringForAdmin(scenario, page, viewport, adminEmail, runId)
+  await runAlertStates(scenario, page, viewport)
   await runScreenStates(scenario, page, viewport)
   await runAccessMatrix(scenario, page, viewport, runId)
 }

@@ -32,6 +32,10 @@ impl PoolSample {
             max,
         }
     }
+
+    pub(super) fn utilization(self) -> Option<f64> {
+        (self.max > 0).then_some(self.active as f64 / self.max as f64)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

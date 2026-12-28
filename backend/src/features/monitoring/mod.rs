@@ -1,3 +1,4 @@
+mod alerts;
 mod auth_metrics;
 mod buckets;
 mod database_metrics;

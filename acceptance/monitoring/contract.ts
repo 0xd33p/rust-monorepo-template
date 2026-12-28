@@ -222,4 +222,23 @@ export function assertOverviewContract(
     'number',
     'session_cleanup consecutive_failures field',
   )
+  const alerts = body.alerts as Array<Record<string, unknown>>
+  assertEqual(Array.isArray(alerts), true, 'alerts array')
+  for (const alert of alerts) {
+    assertEqual(
+      typeof alert.code === 'string' && alert.code.length > 0,
+      true,
+      'alert code field',
+    )
+    assertEqual(
+      alert.severity === 'warning' || alert.severity === 'critical',
+      true,
+      'alert severity field',
+    )
+    assertEqual(
+      alert.task === null || typeof alert.task === 'string',
+      true,
+      'alert task field',
+    )
+  }
 }

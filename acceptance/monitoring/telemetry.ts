@@ -7,13 +7,12 @@ import {
 } from '../assertions'
 import { messages, type Viewport } from '../config'
 import {
+  OVERVIEW_ROUTE,
   createNoteAsAdmin,
   fetchOverviewFromPage,
   isOverviewRequestUrl,
 } from './api'
 import { errorBackgroundTaskOverviewPayload } from './payloads'
-
-const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
 
 function isOverviewResponse(response: {
   request(): { method(): string }

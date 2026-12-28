@@ -90,7 +90,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, the admin screen, and the "Giám sát" monitoring screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows "Quản trị" only when `GET /api/auth/me` includes `roles:manage` and "Giám sát" only when it includes `monitoring:read`, opens the admin screen on demand, and lazily loads the monitoring screen with a 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` skip Notes loading and land on monitoring when they have access.
+- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, the admin screen, and the "Giám sát" monitoring screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows "Quản trị" only when `GET /api/auth/me` includes `roles:manage` and "Giám sát" only when it includes `monitoring:read`, opens the admin screen on demand, and lazily loads the monitoring screen with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` skip Notes loading and land on monitoring when they have access.
 - **Technologies:** React 19, TypeScript, Vite 8, Oxlint, plain CSS
 - **Deployment:** static production build served same-origin with the API behind a reverse proxy
 
@@ -108,7 +108,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
 | `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
 | `features/health` | `GET /api/health` and `GET /api/ready` |
-| `features/monitoring` | Per-instance Prometheus registry, HTTP, auth-event, database pool and operation, and background-task telemetry, shared database-operation timing helper, internal `/metrics` listener router, bounded history sampler, and authenticated windowed overview API |
+| `features/monitoring` | Per-instance Prometheus registry, HTTP, auth-event, database pool and operation, and background-task telemetry, shared database-operation timing helper, internal `/metrics` listener router, bounded history sampler, computed alert evaluation, and authenticated windowed overview API |
 | `cli` | Operator subcommands that run without the HTTP server |
 
 ### 3.3 HTTP API Contract
@@ -205,9 +205,9 @@ All RBAC endpoints require a signed-in User with `roles:manage`; anonymous calle
 
 | Method | Path | Access | Request → Success | Notes and errors |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/monitoring/overview?window=5m\|15m\|1h` | Signed-in + `monitoring:read` | Optional query `window` (default `5m`) → `200 Overview` | Live snapshot plus windowed KPIs and sampled series; `Cache-Control: no-store`. Invalid `window` returns `422 validation_error` (`field: "window"`). Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before query or input checks even with `roles:manage` |
+| `GET` | `/api/monitoring/overview?window=5m\|15m\|1h` | Signed-in + `monitoring:read` | Optional query `window` (default `5m`) → `200 Overview` | Live snapshot plus windowed KPIs, sampled series, and computed alerts; `Cache-Control: no-store`. Invalid `window` returns `422 validation_error` (`field: "window"`). Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before query or input checks even with `roles:manage` |
 
-`Overview` is `{collected_at, window, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, window_kpis:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, series:[{timestamp,request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429,cpu_percent,resident_memory_bytes,pool_utilization}], process:{cpu_percent,resident_memory_bytes,threads,open_fds}, database:{pool:{size,idle,active,max},operations:[{operation,requests,latency_ms:{p50,p95,p99},errors}]}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}], auth:{sign_in_success,sign_in_failure,sign_in_lockout,rate_limited,registration,setup_completed,csrf_rejected}, background_tasks:[{name,status,last_success_at,last_duration_ms,consecutive_failures}]}`. `http` is the live snapshot since startup; `window_kpis` summarizes the selected window (window requests divided by window duration); `series` contains sampled points inside that window; `pool_utilization` is a 0–1 ratio. Process fields, `database.pool`, and their series counterparts are nullable when the platform or instance cannot report them; `database.operations` lists the fixed database-operation vocabulary with observed counts and latency percentiles; endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; `background_tasks` reports `session_cleanup` as `pending` before its first cycle, then `healthy` or `error` with nullable timestamps and durations; responses carry no PII or Note content.
+`Overview` is `{collected_at, window, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, window_kpis:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, series:[{timestamp,request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429,cpu_percent,resident_memory_bytes,pool_utilization}], process:{cpu_percent,resident_memory_bytes,threads,open_fds}, database:{pool:{size,idle,active,max},operations:[{operation,requests,latency_ms:{p50,p95,p99},errors}]}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}], auth:{sign_in_success,sign_in_failure,sign_in_lockout,rate_limited,registration,setup_completed,csrf_rejected}, background_tasks:[{name,status,last_success_at,last_duration_ms,consecutive_failures}], alerts:[{code,severity,task}]}`. `http` is the live snapshot since startup; `window_kpis` summarizes the selected window (window requests divided by window duration); `series` contains sampled points inside that window; `pool_utilization` is a 0–1 ratio. Process fields, `database.pool`, and their series counterparts are nullable when the platform or instance cannot report them; `database.operations` lists the fixed database-operation vocabulary with observed counts and latency percentiles; endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; `background_tasks` reports `session_cleanup` as `pending` before its first cycle, then `healthy` or `error` with nullable timestamps and durations; `alerts` contains fixed alert codes with `warning` or `critical` severity and an optional fixed task name; responses carry no PII or Note content.
 
 #### Error catalogue
 
@@ -279,7 +279,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
 | CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint and production build, and commitlint; Lefthook validates commit messages locally |
-| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot for the "Giám sát" screen (see [Monitoring](#monitoring)) |
+| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
 
@@ -294,7 +294,8 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 - **Bounded history and windows:** a background sampler records one point every 5 seconds into a bounded ring buffer of 720 points (one hour), starts with the server, and stops with graceful shutdown; sampling interval, capacity, and clock are injectable for deterministic tests. `GET /api/monitoring/overview` accepts `window=5m|15m|1h` (default `5m`; invalid values return `422 validation_error` with `field: "window"`) and returns matching `series` and `window_kpis` without unbounded memory growth.
 - **Auth event telemetry:** `auth_events_total{event="..."}` counts fixed events `sign_in_success`, `sign_in_failure`, `sign_in_lockout`, `rate_limited`, `registration`, `setup_completed`, and `csrf_rejected` at the auth, setup, and CSRF boundaries. Labels never include emails, user identifiers, passwords, tokens, cookies, session identifiers, or request content; the same fixed counters appear in the overview response under `auth`.
 - **Background task telemetry:** the session cleanup loop records one complete cycle at a time, continues after failures, and updates `background_task_last_success_timestamp_seconds`, `background_task_duration_seconds`, `background_task_consecutive_failures`, and `background_task_status{status="pending|healthy|error"}` for `task="session_cleanup"`. Before the first cycle the overview reports `pending` with null last-success and duration; a successful cycle updates the timestamp and duration and resets consecutive failures, while failures set `error` and increment consecutive failures without advancing last success.
-- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns `Cache-Control: no-store` with the collected timestamp, selected window, service/database-readiness status, version, uptime, live HTTP KPIs, windowed KPIs, sampled series, process resources, database pool state, database operation latency/error telemetry, auth event counters, background task entries, and normalized endpoint breakdown. The SPA shows "Giám sát" only for `monitoring:read` Users, loads the screen lazily, renders lightweight SVG charts for traffic, latency percentiles, CPU, memory, and pool usage, a database operations table, auth outcome cards, and background task status cards, and provides a 5m/15m/1h selector; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
+- **Computed alerts:** `GET /api/monitoring/overview` evaluates alerts at collection time from the live snapshot, live pool and process samples, database readiness, and background task status, returning them ordered critical before warning as `alerts: [{code, severity, task}]` (`task` is the fixed task name for background alerts and `null` otherwise). Critical alerts: `database_unavailable` when the readiness query fails; `background_task_failed` when a background task status is `error`; `background_task_stale` when a healthy task's last success is older than 2 hours. Warning alerts: `high_5xx_rate` when the live 5xx rate exceeds 5% (`> 0.05`); `high_latency_p95` when the live p95 exceeds 1 second; `high_database_pool_utilization` when active/max pool connections reach 80% (`>= 0.8`); `high_process_cpu` when process CPU reaches 80% (`>= 0.8`). Thresholds are monitoring-module constants, not deployment configuration. HTTP warnings use the live since-startup snapshot, so a transient spike clears after subsequent traffic dilutes the ratio or percentile (or after a restart), while windowed KPIs and charts show the selected trail period. Alerts contain fixed codes, severities, and task names only—no PII, user identifiers, free-form errors, or Note content.
+- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns the `Overview` contract with `Cache-Control: no-store`; computed alerts and refresh behavior are described above. The SPA shows "Giám sát" only for `monitoring:read` Users, loads the screen lazily, renders a green/warning/critical alert panel, lightweight SVG charts for traffic, latency percentiles, CPU, memory, and pool usage, a database operations table, auth outcome cards, and background task status cards, and provides a 5m/15m/1h selector; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
 
 ### First-run setup
 
@@ -402,9 +403,9 @@ commit;
 | Field | Value |
 | --- | --- |
 | Authentication | Local email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; `HttpOnly` cookie; session rotation on registration and sign-in; 7-day idle and 30-day absolute expiry |
-| Authorization | Flat Core RBAC with built-in `admin`/`member` roles and custom roles; `notes:*` permissions gate Note verbs; `roles:manage` gates admin endpoints; owner-scoped Note queries; protected-owner and last-admin guards |
+| Authorization | Flat Core RBAC with built-in `admin`/`member` roles and custom roles; `notes:*` permissions gate Note verbs; `roles:manage` gates admin endpoints; `monitoring:read` gates the monitoring overview and computed alerts independently of `roles:manage`; owner-scoped Note queries; protected-owner and last-admin guards |
 | Data Encryption | TLS in transit, terminated at the reverse proxy in production; Argon2id password hashing at rest; no application-level database encryption is configured |
-| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling and per-User lockout; generic sign-in errors; database triggers and row-lock guards; secret-free structured logs; no internal details in error responses |
+| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling and per-User lockout; generic sign-in errors; database triggers and row-lock guards; secret-free structured logs; monitoring alerts expose only fixed codes, severity, and task labels with no PII, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
 
 ### Authentication scope
 
@@ -461,11 +462,11 @@ Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_p
 | `notes:update` | Future Note editing; seeded but unused | None |
 | `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
 | `roles:manage` | RBAC administration | `/api/permissions`, `/api/roles`, `/api/users` |
-| `monitoring:read` | Read live performance overview | `GET /api/monitoring/overview` |
+| `monitoring:read` | Read live performance overview and computed alerts | `GET /api/monitoring/overview` |
 
 The built-in `admin` role holds all six permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
 
-`roles:manage` is a normal permission grantable to any role; `monitoring:read` is independent of `roles:manage`, so holding one never grants the other. Built-in roles stay immutable in both the API and database, and assigned roles cannot be deleted. User search matches normalized email substrings and returns current role IDs plus owner status. Role and User-role mutations run under the singleton `instance_setup` row lock: changes that would leave no User with `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected owner's `roles:manage` capability or deleting the owner returns `409 protected_owner`; concurrent changes cannot remove the final capability. Role and permission changes, User role changes, and rejected guard events are logged without secrets.
+`roles:manage` is a normal permission grantable to any role; `monitoring:read` is independent of `roles:manage`, so holding one never grants the other, and monitoring alerts remain restricted to `monitoring:read` holders. Built-in roles stay immutable in both the API and database, and assigned roles cannot be deleted. User search matches normalized email substrings and returns current role IDs plus owner status. Role and User-role mutations run under the singleton `instance_setup` row lock: changes that would leave no User with `roles:manage` return `409 last_admin_required`, deleting an assigned role returns `409 role_in_use`, and removing the protected owner's `roles:manage` capability or deleting the owner returns `409 protected_owner`; concurrent changes cannot remove the final capability. Role and permission changes, User role changes, and rejected guard events are logged without secrets.
 
 The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
 
@@ -521,7 +522,7 @@ bun run acceptance
 | --- | --- |
 | Onboarding | Vietnamese setup screen at 390px/1440px, validation/token errors, admin creation with automatic sign-in, setup hidden after completion |
 | Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
-| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
+| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
 | Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
 | Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
 
@@ -536,6 +537,51 @@ bun run acceptance
 | `logs/` | Backend and frontend logs |
 
 Artifacts are ignored in `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.
+
+### Measuring performance
+
+Measure backend changes repeatedly with the same release build, real PostgreSQL, representative endpoints, and the monitoring dashboard:
+
+1. **Start real PostgreSQL and provision a disposable database.** Use Docker Compose and a dedicated database so benchmark data does not touch development rows:
+   ```sh
+   docker compose up -d --wait postgres
+   docker compose exec -T postgres psql -U starter -d postgres \
+     -c "drop database if exists starter_benchmark with (force)" \
+     -c "create database starter_benchmark"
+   ```
+2. **Build and run the release backend against that database.** Release builds matter because debug builds distort CPU and latency:
+   ```sh
+   cd backend
+   cargo build --release
+   DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter_benchmark \
+   BIND_ADDR=127.0.0.1:3000 APP_ORIGIN=http://localhost:5173 COOKIE_SECURE=false \
+   AUTH_IP_MAX_REQUESTS=1000 METRICS_BIND_ADDR=127.0.0.1:9100 \
+   ./target/release/notes-backend
+   ```
+   Migrations run on startup. Onboard an admin or register benchmark Users, then capture a valid session cookie and keep it out of logs and reports. Raising `AUTH_IP_MAX_REQUESTS` is required for sign-in measurements because the default per-IP throttle is intentionally low; keep it high only in the benchmark environment.
+3. **Warm up, then load each representative endpoint separately.** Record a short warm-up, run the same duration and concurrency before and after a change, and use a single load generator on the same host or network:
+   - **Health baseline:** `GET /api/health` measures the routing and HTTP stack without PostgreSQL or auth overhead, isolating the load generator's ceiling.
+   - **Sign-in with Argon2id:** `POST /api/auth/login` with a valid email and password exercises password verification and session creation; this is CPU-bound and shows the cost of credential hashing.
+   - **Current User:** `GET /api/auth/me` with the session cookie exercises session loading and effective-permission lookup.
+   - **Notes list and create:** `GET /api/notes` and `POST /api/notes` with the session cookie and `POST` body `{"title":"benchmark","body":"payload"}` exercise permission checks and database reads/writes.
+   - **RBAC:** `GET /api/roles`, `GET /api/permissions`, and `GET /api/users?email=bench` with an admin session exercise permission extraction and RBAC queries.
+
+   Use a load-testing tool such as `oha` or `k6`. For example, a health baseline with `oha`:
+   ```sh
+   oha -z 30s -c 16 http://127.0.0.1:3000/api/health
+   ```
+   For authenticated or unsafe endpoints, send the same origin, session cookie, CSRF header, and JSON body a browser would:
+   ```sh
+   oha -z 30s -c 8 \
+     -H 'Cookie: session=<session-value>' \
+     -H 'Origin: http://localhost:5173' \
+     -H 'X-CSRF: 1' \
+     -m POST -H 'Content-Type: application/json' \
+     -d '{"title":"benchmark","body":"payload"}' \
+     http://127.0.0.1:3000/api/notes
+   ```
+   A `k6` script can issue the same requests with `http.get`/`http.post`, checks, and thresholds; keep the endpoint set identical between runs. Use a fresh User or unique Note titles per run so write measurements do not collide on validation or storage.
+4. **Read the dashboard and Prometheus data.** Open "Giám sát" as a `monitoring:read` User during the run. Use the KPI cards and charts for request rate, p50/p95/p99 latency, 5xx rate, in-flight requests, CPU, memory, and pool utilization; inspect the endpoint table for per-route p95 and 429/5xx counts, the database operations table for query latency and errors, the auth panel for sign-in/registration outcomes, the background task panel for session cleanup, and the alert panel for critical or warning states. Switch between 5 phút, 15 phút, and 1 giờ to compare bursts with recent history; alerts evaluate the live snapshot and clear after recovery. Scrape `GET http://127.0.0.1:9100/metrics` for the same Prometheus counters, histograms, and gauges when comparing runs externally. Keep monitoring, health, readiness, and `/metrics` traffic out of load results because the backend excludes them from HTTP metrics. Compare runs only when the build, database dataset size, load profile, and host conditions match, and treat the alert thresholds ([Monitoring](#monitoring)) as starting points rather than pass/fail gates.
 
 ### Checks
 
@@ -589,7 +635,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 ## 9. Future Considerations / Roadmap
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
-- The monitoring screen currently shows the live HTTP snapshot, bounded history charts and window selector, process and database pool telemetry, database operation telemetry, auth outcome counters, session cleanup status, and endpoint breakdown; computed alerts are a follow-up.
+- The monitoring screen shows the live HTTP snapshot, computed critical/warning alerts, bounded history charts and window selector, process and database pool telemetry, database operation telemetry, auth outcome counters, session cleanup status, and endpoint breakdown; alert thresholds remain code constants until a follow-up makes them configurable.
 - Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.

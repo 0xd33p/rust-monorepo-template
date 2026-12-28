@@ -1,10 +1,8 @@
 import type { Page } from 'playwright'
 import { assertEqual, waitDetached, waitVisible, type Scenario } from '../assertions'
 import { messages } from '../config'
-import { OVERVIEW_PATH } from './api'
+import { OVERVIEW_PATH, OVERVIEW_ROUTE } from './api'
 import { windowedOverviewPayload } from './payloads'
-
-const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
 
 export async function assertWindowSelected(
   page: Page,

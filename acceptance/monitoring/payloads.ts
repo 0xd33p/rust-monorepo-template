@@ -36,6 +36,7 @@ export function unavailableEmptyOverviewPayload() {
       csrf_rejected: 0,
     },
     background_tasks: [],
+    alerts: [],
   }
 }
 
@@ -136,6 +137,7 @@ export function windowedOverviewPayload(window: keyof typeof WINDOW_RATES) {
         consecutive_failures: 0,
       },
     ],
+    alerts: [],
   }
 }
 
