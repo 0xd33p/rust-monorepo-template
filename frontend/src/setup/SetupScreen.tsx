@@ -81,15 +81,17 @@ export default function SetupScreen({
           <p className="eyebrow">Sổ ghi chú</p>
           <h1 id="setup-title">Thiết lập ban đầu</h1>
           <p className="lede">
-            Nhập mã thiết lập và tài khoản quản trị đầu tiên để bắt đầu sử dụng
-            ứng dụng.
+            Nhập mã thiết lập (tự sinh trong tệp .setup-token nếu bạn chưa đặt
+            SETUP_TOKEN) và tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng
+            dụng.
           </p>
         </header>
 
         {!tokenConfigured ? (
           <p className="form-error setup-unavailable" role="alert">
-            Chưa cấu hình mã thiết lập. Quản trị viên hệ thống cần đặt biến môi
-            trường SETUP_TOKEN rồi khởi động lại máy chủ.
+            Chưa có mã thiết lập khả dụng. Quản trị viên hệ thống cần đặt biến
+            môi trường SETUP_TOKEN hoặc kiểm tra quyền ghi tệp .setup-token rồi
+            khởi động lại máy chủ.
           </p>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit} noValidate>

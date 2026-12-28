@@ -1,4 +1,4 @@
-use std::process::ExitCode;
+use std::{path::Path, process::ExitCode};
 
 use notes_backend::{
     app,
@@ -53,8 +53,8 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
 
     let pool = db::connect(&config.database_url).await?;
     db::run_migrations(&pool).await?;
-    let state = AppState::from_config(pool, &config);
-    setup::warn_on_startup(&state.pool, state.setup_token.as_ref(), &state.monitoring).await?;
+    let mut state = AppState::from_config(pool, &config);
+    setup::prepare_startup(&mut state, Path::new(setup::SETUP_TOKEN_FILE)).await?;
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     let metrics_listener = match config.metrics_bind_addr {

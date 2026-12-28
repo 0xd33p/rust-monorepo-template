@@ -234,7 +234,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | 429 | `rate_limited` | Too many attempts. Please try again later. | — | Per-IP throttle or per-User sign-in lockout |
 | 500 | `internal_error` | An unexpected error occurred. | — | Unexpected database, hashing, session or other server failure |
 | 503 | `service_unavailable` | The service is temporarily unavailable. | — | `GET /api/ready` database check fails |
-| 503 | `setup_unavailable` | Setup is unavailable. | — | `POST /api/setup/admin` when `SETUP_TOKEN` is not configured |
+| 503 | `setup_unavailable` | Setup is unavailable. | — | `POST /api/setup/admin` when no explicit or generated setup token is available |
 
 #### Validation fields
 
@@ -306,23 +306,19 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 | PostgreSQL | Reachable through `DATABASE_URL` |
 | Frontend origin | Public origin in `APP_ORIGIN` |
 | Production TLS | `COOKIE_SECURE=true`, TLS terminated at the reverse proxy |
-| Setup token | Operator-supplied `SETUP_TOKEN` for a fresh deployment |
+| Setup token | Operator-supplied `SETUP_TOKEN`, or auto-generated `.setup-token` when unset for a fresh deployment |
 
-Generate a token:
+When `SETUP_TOKEN` is unset or empty and setup is pending, backend startup generates a random 64-character token in `.setup-token` in the current working directory. On Unix the file is created atomically with mode `0600`; an existing regular file is reused across restarts and tightened to `0600`, while symlinks or invalid contents are rejected. The backend logs only the file path and never the token value; the file is removed automatically after setup completes and whenever startup finds setup already complete or an explicit `SETUP_TOKEN` configured. If the token file cannot be written, startup continues with a warning and onboarding stays unavailable (`503 setup_unavailable`).
 
-```sh
-openssl rand -base64 32
-```
-
-> **Note:** When set, `SETUP_TOKEN` must be 16-256 non-whitespace characters. Invalid configuration fails startup fast. The token value is never logged or echoed; keep it out of URLs, logs, and browser storage. An empty or absent value is treated as unset.
+> **Note:** When set explicitly, `SETUP_TOKEN` takes precedence and no file is created; it must be 16-256 non-whitespace characters and invalid configuration fails startup fast. The token value is never logged or echoed; keep it out of URLs, logs, and browser storage. An empty or absent value is treated as unset and enables token-file generation.
 
 #### Onboarding flow
 
-1. Set `SETUP_TOKEN` in the backend environment.
-2. Start the backend and open the frontend at `/`.
+1. Start the backend with `SETUP_TOKEN` unset so it writes `.setup-token`, or set `SETUP_TOKEN` in the environment to supply your own.
+2. Open the frontend at `/` and read the token from `.setup-token` when it was generated.
 3. Enter the token, email, password, and password confirmation on the Vietnamese onboarding screen.
-4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin in.
-5. Remove `SETUP_TOKEN` from the environment and restart the backend.
+4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, removes any generated token file, and signs the admin in.
+5. Remove a configured `SETUP_TOKEN` from the environment and restart the backend.
 
 #### Behavior reference
 
@@ -330,10 +326,11 @@ Setup is stored in the singleton `instance_setup` row; `completed_at is null` is
 
 | Situation | Result |
 | --- | --- |
-| Fresh database, no `SETUP_TOKEN` | Backend logs a warning and rejects admin creation; frontend shows setup unavailable |
-| `SETUP_TOKEN` configured | Frontend fetches setup status before session loading and renders the onboarding screen at `/` |
+| Fresh database, no `SETUP_TOKEN` | Backend auto-generates `.setup-token` (mode `0600`), logs only the path, reports `token_configured: true`, and serves onboarding |
+| Fresh database, `SETUP_TOKEN` configured | Backend uses the environment token without creating a file and removes any stale `.setup-token`; frontend fetches setup status before session loading and renders the onboarding screen at `/` |
+| Generated token file cannot be written | Backend logs a warning, leaves `token_configured: false`, and rejects admin creation with `503 setup_unavailable` |
 | Replayed request after completion | `409 setup_completed` |
-| Setup complete but `SETUP_TOKEN` still set | Backend warns on startup; remove the token and restart |
+| Setup complete | Generated `.setup-token` is removed; status reports `required: false` and `token_configured: false`; a still-configured `SETUP_TOKEN` logs a removal warning |
 | Normal registration before setup completes | Still works and assigns only `member`; onboarding never promotes an existing email |
 | Setup complete, then every admin removed | Setup stays permanently closed |
 
@@ -395,7 +392,7 @@ commit;
 - [ ] Terminate TLS before public exposure.
 - [ ] Keep `COOKIE_SECURE=true`.
 - [ ] Set `APP_ORIGIN` to the public HTTPS origin.
-- [ ] Remove `SETUP_TOKEN` after onboarding completes.
+- [ ] Supply `SETUP_TOKEN` in managed environments or ensure the backend working directory is writable for `.setup-token`; remove `SETUP_TOKEN` after onboarding completes.
 - [ ] Review throttling limits when running behind a reverse proxy.
 
 ## 7. Security Considerations
@@ -510,7 +507,7 @@ bun run acceptance
 
 - Starts PostgreSQL through Docker Compose when it is not already running.
 - Recreates the dedicated `starter_acceptance` database for a clean run.
-- Starts the Axum backend with a fixed `SETUP_TOKEN` and the Vite frontend.
+- Starts the Axum backend with `SETUP_TOKEN` unset so it generates `.setup-token`, reads the token for the onboarding journey, and starts the Vite frontend.
 - Drives headless Chromium against the real same-origin `/api` path at 390px and 1440px with no API, database, or frontend mocks.
 - Stops the processes it started and exits non-zero on any failure.
 - Requires ports `3000` and `5173` to be free.
@@ -680,6 +677,6 @@ _Avoid_: account.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
 - **Ownership**: every Note belongs to one User. Every query is scoped to the signed-in User, and another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database, and role and user-role mutations lock `instance_setup` to preserve at least one `roles:manage` holder. The protected owner cannot be demoted below `roles:manage` or deleted through the API; ownership transfer is an operator CLI/SQL action only.
-- **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding requires the operator-supplied `SETUP_TOKEN` in the JSON body, fails closed when it is unset, is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
+- **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding requires the `SETUP_TOKEN` in the JSON body; an explicit environment token takes precedence, otherwise a pending setup auto-generates a random token in an owner-only `.setup-token` file and logs only its path. Setup fails closed when no token is available, is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

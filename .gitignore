@@ -1,6 +1,7 @@
 /backend/target
 /node_modules
 /backend/.env
+.setup-token
 /.playwright-mcp/
 docs/research/*
 /acceptance/artifacts/
