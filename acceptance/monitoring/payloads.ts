@@ -24,7 +24,7 @@ export function unavailableEmptyOverviewPayload() {
       threads: null,
       open_fds: null,
     },
-    database: { pool: null },
+    database: { pool: null, operations: [] },
     endpoints: [],
     auth: {
       sign_in_success: 0,
@@ -100,7 +100,23 @@ export function windowedOverviewPayload(window: keyof typeof WINDOW_RATES) {
       threads: 4,
       open_fds: 10,
     },
-    database: { pool: { size: 2, idle: 1, active: 1, max: 10 } },
+    database: {
+      pool: { size: 2, idle: 1, active: 1, max: 10 },
+      operations: [
+        {
+          operation: 'notes_list',
+          requests: 4,
+          latency_ms: { p50: 1.5, p95: 2.5, p99: 3.5 },
+          errors: 0,
+        },
+        {
+          operation: 'notes_create',
+          requests: 2,
+          latency_ms: { p50: 2.5, p95: 4.5, p99: 6.5 },
+          errors: 0,
+        },
+      ],
+    },
     endpoints: [],
     auth: {
       sign_in_success: 3,

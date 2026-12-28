@@ -6,7 +6,11 @@ import {
   type Scenario,
 } from '../assertions'
 import { messages, type Viewport } from '../config'
-import { fetchOverviewFromPage, isOverviewRequestUrl } from './api'
+import {
+  createNoteAsAdmin,
+  fetchOverviewFromPage,
+  isOverviewRequestUrl,
+} from './api'
 import { errorBackgroundTaskOverviewPayload } from './payloads'
 
 const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
@@ -72,6 +76,66 @@ export async function runAuthCounterUpdateStep(
         screenText.includes(failedEmail),
         false,
         'failed sign-in email leaked onto monitoring screen',
+      )
+    },
+  )
+}
+
+interface DatabaseOperationBody {
+  database: {
+    operations: Array<{ operation: string; requests: number }>
+  }
+}
+
+function notesCreateCount(body: unknown): number {
+  const operations = (body as DatabaseOperationBody).database.operations
+  return (
+    operations.find((operation) => operation.operation === 'notes_create')
+      ?.requests ?? 0
+  )
+}
+
+export async function runDatabaseOperationUpdateStep(
+  scenario: Scenario,
+  page: Page,
+  viewport: Viewport,
+  runId: string,
+): Promise<void> {
+  await scenario.step(
+    'updates database operation telemetry after a Notes create',
+    async () => {
+      const before = await fetchOverviewFromPage(page)
+      const beforeCount = notesCreateCount(before.body)
+      await createNoteAsAdmin(
+        page,
+        `DB ops note ${viewport.label} ${runId}`,
+        `DB ops body ${viewport.label} ${runId}`,
+      )
+      const refreshed = page.waitForResponse(isOverviewResponse)
+      await page
+        .getByRole('button', {
+          name: messages.monitoringRefresh,
+          exact: true,
+        })
+        .click()
+      assertEqual((await refreshed).status(), 200, 'refreshed overview status')
+      const after = await fetchOverviewFromPage(page)
+      const afterCount = notesCreateCount(after.body)
+      assertEqual(
+        afterCount,
+        beforeCount + 1,
+        'notes_create operation request increment',
+      )
+      await assertText(
+        page.locator('[data-database-operation="notes_create"] td').nth(1),
+        String(afterCount),
+        'displayed notes_create request count',
+      )
+      const screenText = await page.locator('main.monitoring-main').innerText()
+      assertEqual(
+        screenText.includes(`DB ops note ${viewport.label} ${runId}`),
+        false,
+        'created note title leaked onto monitoring screen',
       )
     },
   )

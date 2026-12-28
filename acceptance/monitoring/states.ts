@@ -228,6 +228,12 @@ export async function runScreenStates(
         'monitoring background task empty state',
       )
       await waitVisible(
+        page.getByText(messages.monitoringDatabaseOperationsEmpty, {
+          exact: true,
+        }),
+        'monitoring database operations empty state',
+      )
+      await waitVisible(
         page.getByText(messages.monitoringUnavailable, { exact: true }).first(),
         'monitoring unavailable telemetry state',
       )

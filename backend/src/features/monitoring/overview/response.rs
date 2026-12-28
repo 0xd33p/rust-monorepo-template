@@ -10,7 +10,8 @@ use super::super::{
 };
 use super::millis;
 use super::performance::{
-    DatabaseTelemetry, EndpointPerformance, PoolTelemetry, ProcessTelemetry, SeriesPoint,
+    DatabaseOperationTelemetry, DatabaseTelemetry, EndpointPerformance, PoolTelemetry,
+    ProcessTelemetry, SeriesPoint,
 };
 use super::telemetry::{AuthTelemetry, BackgroundTaskTelemetry};
 
@@ -67,6 +68,11 @@ impl OverviewResponse {
             process: ProcessTelemetry::from_sample(resources.process),
             database: DatabaseTelemetry {
                 pool: resources.pool.map(PoolTelemetry::from_sample),
+                operations: monitoring
+                    .database_operations()
+                    .iter()
+                    .map(DatabaseOperationTelemetry::from_snapshot)
+                    .collect(),
             },
             endpoints: snapshot
                 .endpoints

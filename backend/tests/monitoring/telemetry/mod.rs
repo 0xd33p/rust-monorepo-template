@@ -1,5 +1,6 @@
 mod auth;
 mod background;
+mod database;
 
 use axum::Router;
 use serde_json::Value;

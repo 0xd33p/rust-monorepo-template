@@ -117,6 +117,41 @@ export function assertOverviewContract(
     poolSize - poolIdle,
     'database pool active is size minus idle',
   )
+  const operations = database.operations as Array<Record<string, unknown>>
+  assertEqual(Array.isArray(operations), true, 'database operations array')
+  assertEqual(operations.length > 0, true, 'database operations recorded')
+  const noteCreate = operations.find(
+    (operation) => operation.operation === 'notes_create',
+  )
+  assertEqual(
+    noteCreate !== undefined,
+    true,
+    `notes_create operation at ${viewport.label}px`,
+  )
+  for (const field of ['requests', 'errors']) {
+    assertEqual(
+      typeof noteCreate?.[field],
+      'number',
+      `database operation ${field} field`,
+    )
+  }
+  const operationLatency = noteCreate?.latency_ms as Record<string, unknown>
+  for (const field of ['p50', 'p95', 'p99']) {
+    assertEqual(
+      typeof operationLatency[field] === 'number' &&
+        (operationLatency[field] as number) >= 0,
+      true,
+      `database operation latency ${field} field`,
+    )
+  }
+  for (const operation of operations) {
+    assertEqual(
+      typeof operation.operation === 'string' &&
+        /^[a-z][a-z0-9_]*$/.test(operation.operation),
+      true,
+      `fixed database operation label ${String(operation.operation)}`,
+    )
+  }
   const endpoints = body.endpoints as Array<Record<string, unknown>>
   assertEqual(Array.isArray(endpoints), true, 'endpoints array')
   const notesEndpoint = endpoints.find(

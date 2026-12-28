@@ -12,7 +12,10 @@ use tower_sessions::Session;
 use crate::{
     error::AppError,
     extract::ApiJson,
-    features::{monitoring::AuthEvent, rbac},
+    features::{
+        monitoring::{AuthEvent, DatabaseOperation},
+        rbac,
+    },
     state::AppState,
 };
 
@@ -62,7 +65,14 @@ async fn register(
 
     let password_hash = hash_password(payload.password).await?;
 
-    let user = match insert(&state.pool, &email, &password_hash).await {
+    let user = match state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::AuthRegister,
+            insert(&state.pool, &email, &password_hash),
+        )
+        .await
+    {
         Ok(user) => user,
         Err(error) if is_unique_violation(&error) => return Err(AppError::email_taken()),
         Err(error) => {
@@ -131,7 +141,12 @@ async fn me(
         .user()
         .await
         .ok_or_else(AppError::unauthorized)?;
-    let permissions = rbac::effective_permissions(&state.pool, user.id)
+    let permissions = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::RbacEffectivePermissions,
+            rbac::effective_permissions(&state.pool, user.id),
+        )
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to load effective permissions");

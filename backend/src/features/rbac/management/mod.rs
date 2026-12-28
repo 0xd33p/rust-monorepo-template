@@ -8,7 +8,9 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{PermissionUser, RolesManage};
-use crate::{error::AppError, extract::ApiJson, state::AppState};
+use crate::{
+    error::AppError, extract::ApiJson, features::monitoring::DatabaseOperation, state::AppState,
+};
 
 mod store;
 mod users;
@@ -34,7 +36,12 @@ async fn list_permissions(
     _permission: PermissionUser<RolesManage>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<PermissionEntry>>, AppError> {
-    let permissions = store::list_permissions(&state.pool)
+    let permissions = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::RbacPermissionList,
+            store::list_permissions(&state.pool),
+        )
         .await
         .map_err(|error| internal(error, "list permissions"))?;
     Ok(Json(permissions))
@@ -44,7 +51,12 @@ async fn list_roles(
     _permission: PermissionUser<RolesManage>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Role>>, AppError> {
-    let roles = store::list_roles(&state.pool)
+    let roles = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::RbacRoleList,
+            store::list_roles(&state.pool),
+        )
         .await
         .map_err(|error| internal(error, "list roles"))?;
     Ok(Json(roles))
@@ -57,7 +69,13 @@ async fn create_role(
 ) -> Result<(StatusCode, Json<Role>), AppError> {
     let valid = validation::validate_role(payload.name, payload.permissions)
         .map_err(AppError::validation_error)?;
-    let role = store::create_role(&state.pool, valid)
+    let role = state
+        .monitoring
+        .time_database_operation_classified(
+            DatabaseOperation::RbacRoleCreate,
+            store::create_role(&state.pool, valid),
+            |error| matches!(error, RoleError::Database(_)),
+        )
         .await
         .map_err(role_error)?;
     log_role_created(&role);
@@ -73,7 +91,13 @@ async fn update_role(
     let id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
     let valid = validation::validate_role(payload.name, payload.permissions)
         .map_err(AppError::validation_error)?;
-    let update = store::update_role(&state.pool, id, valid)
+    let update = state
+        .monitoring
+        .time_database_operation_classified(
+            DatabaseOperation::RbacRoleUpdate,
+            store::update_role(&state.pool, id, valid),
+            |error| matches!(error, RoleError::Database(_)),
+        )
         .await
         .map_err(role_error)?;
     log_role_update(&update);
@@ -86,7 +110,13 @@ async fn remove_role(
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {
     let id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
-    let deleted = store::delete_role(&state.pool, id)
+    let deleted = state
+        .monitoring
+        .time_database_operation_classified(
+            DatabaseOperation::RbacRoleDelete,
+            store::delete_role(&state.pool, id),
+            |error| matches!(error, RoleError::Database(_)),
+        )
         .await
         .map_err(role_error)?;
     log_role_deleted(&deleted);

@@ -9,7 +9,10 @@ use uuid::Uuid;
 use super::Permission;
 use crate::{
     error::AppError,
-    features::auth::{AuthBackend, User},
+    features::{
+        auth::{AuthBackend, User},
+        monitoring::DatabaseOperation,
+    },
     state::AppState,
 };
 
@@ -68,7 +71,12 @@ impl<M: RequiredPermission> FromRequestParts<AppState> for PermissionUser<M> {
             .user()
             .await
             .ok_or_else(AppError::unauthorized)?;
-        let allowed = has_permission(&state.pool, user.id, M::PERMISSION)
+        let allowed = state
+            .monitoring
+            .time_database_operation(
+                DatabaseOperation::RbacPermissionCheck,
+                has_permission(&state.pool, user.id, M::PERMISSION),
+            )
             .await
             .map_err(|error| {
                 tracing::error!(error = %error, "permission check failed");

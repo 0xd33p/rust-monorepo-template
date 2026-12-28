@@ -4,6 +4,7 @@ import {
   type MonitoringWindow,
 } from '../api/monitoring'
 import ChartsPanel from './charts/ChartsPanel'
+import DatabaseOperationsPanel from './database/DatabaseOperationsPanel'
 import EndpointTable from './endpoints/EndpointTable'
 import KpiCards from './kpis/KpiCards'
 import { MonitoringPoller } from './poller'
@@ -119,6 +120,7 @@ export default function MonitoringScreen({
             <KpiCards overview={overview} />
             <ChartsPanel overview={overview} />
             <ResourcePanel overview={overview} />
+            <DatabaseOperationsPanel overview={overview} />
             <AuthPanel overview={overview} />
             <BackgroundTasksPanel overview={overview} />
             <EndpointTable overview={overview} />
