@@ -2,7 +2,7 @@
 
 > **Purpose & maintenance:** This file owns the feature acceptance checklist: what the product does, how to try it, and what must happen. Keep one row per feature and update its status and acceptance criteria when behaviour changes; tick a feature only after trying it against the code, and delete rows for removed features. Do not duplicate the API contract, architecture, or operations details from [ARCHITECTURE.md](ARCHITECTURE.md) or the setup guide in [README.md](../README.md); link to them instead.
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the code on 2026-12-28; that is not a production test. Tick a feature only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the code on 2026-12-29; that is not a production test. Tick a feature only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
 
@@ -121,7 +121,9 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 | ✅ | Design-system monitoring controls and states (`/admin/monitoring`) | Sign in at `/admin` and open "Giám sát" at 390px and 1440px; switch 5m/15m/1h windows, pause/resume polling, refresh, and exercise loading, error/retry, stale, empty, alert, and background-task states | Time-window buttons, pause/resume, refresh, and retry use `Button` with `aria-pressed`, typography, and semantic group/status/alert roles preserved; panels, cards, tables, badges, charts, and meters stay native/template CSS; loading, error/retry, stale, empty, alert, background-task, polling, permission, and Vietnamese copy behavior remain unchanged; lint, build, and browser acceptance pass |
 | ✅ | Design-system CSS layers and root theming | Inspect the template stylesheets and open the app at 390px and 1440px | Template styles follow the layered boundary and `.tdb-root` theming in [ARCHITECTURE.md](ARCHITECTURE.md#3-core-components); no template rule overrides design-system component styling and no dead button, input, field, or migrated-screen styles remain; lint, build, test, and browser acceptance pass |
 | ✅ | Browser acceptance | `bun run acceptance` runs the real PostgreSQL + backend + Vite stack, produces result, screenshots, traces, video and logs, and exits non-zero on failure |
-| ✅ | CI and commit lint | Backend, frontend, sample product, and commitlint workflows run for changes; the frontend workflow also runs root harness checks; local hooks enforce the icon-header commit format |
+| ✅ | Dependency vulnerability scan | Change backend dependencies or run the Dependency Audit workflow on its schedule | `backend/Cargo.lock` is scanned on dependency changes and weekly, unaccepted findings fail, and exceptions follow [Dependencies](ARCHITECTURE.md#dependencies) |
+| ✅ | Automated dependency updates | Inspect `renovate.json` and Renovate update pull requests | Renovate updates Cargo, root/frontend Bun manifests with committed `bun.lock` files, and GitHub Actions; automated commits pass commitlint; manual setup lives in [Dependencies](ARCHITECTURE.md#dependencies) |
+| ✅ | CI and commit lint | Backend, frontend, sample product, dependency audit, and commitlint workflows run for changes; the frontend workflow also runs root harness checks; local hooks enforce the icon-header commit format |
 
 ## Acceptance checklist
 
@@ -147,6 +149,8 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 - [ ] Verify the monitoring overview permission matrix, `window` validation, `no-store` contract, and "Giám sát" screen inside `/admin/monitoring` at 390px and 1440px: admin nav visibility, green/warning/critical alert states and recovery transitions, KPI cards, history charts and 5m/15m/1h selector, process and database pool resource panel, database operations table with fixed labels and live update after a role create, auth outcome panel, background task panel with pending/healthy/error states, endpoint table, polling pause/resume, inactive-view stop in another admin section and the product page, loading/empty/error/stale states, unavailable-field fallback, re-login after leaving admin, and no sensitive data.
 - [ ] Verify computed alert thresholds from the backend overview: database readiness failure and failed/stale background task critical alerts, 5xx rate above 5%, p95 above 1 second, pool utilization at or above 80%, and process CPU at or above 80% warning alerts, with no sensitive data in alerts.
 - [ ] Verify the documented performance measurement workflow runs against a release build and real PostgreSQL, and that README, architecture monitoring/security/permission sections, and this checklist match current behaviour.
+- [ ] Verify the Dependency Audit workflow runs on dependency changes and weekly, fails on an unaccepted finding, fixes or records existing findings, and every `.cargo/audit.toml` exception states why it is acceptable.
+- [ ] Verify Renovate is installed for the repository, Dependency Graph and Dependabot alerts are enabled, and update pull requests cover Cargo, root/frontend Bun manifests, and GitHub Actions with commits that pass commitlint.
 - [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
 - [ ] Verify the internal metrics listener with `METRICS_BIND_ADDR` unset and set: `/metrics` content type and families, excluded routes, no sensitive labels, invalid or busy address startup failure, and graceful shutdown with the backend.
 - [ ] Run backend checks, frontend checks, and browser acceptance before accepting.

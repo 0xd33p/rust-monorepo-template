@@ -68,9 +68,11 @@ This section maps the repository by architectural layer and major functional are
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, and domain workflow docs
 ├── compose.yaml              # PostgreSQL 19 development service
-├── .github/workflows/        # Backend, frontend, sample product, and commitlint CI
+├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
 ├── package.json, bun.lock    # Root commit tooling and acceptance driver
 ├── lefthook.yml, commitlint.config.ts
+├── renovate.json             # Automated Cargo, Bun, and GitHub Actions updates
+├── .cargo/audit.toml         # RustSec audit configuration and explicit exceptions
 ├── AGENTS.md
 └── README.md
 ```
@@ -301,12 +303,18 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | --- | --- |
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
-| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, production build, root harness checks, sample product check, and commitlint; Lefthook validates commit messages locally |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, production build, root harness checks, sample product check, dependency audit, and commitlint; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
 
 Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
+
+### Dependencies
+
+- **Vulnerability scan:** `.github/workflows/dependency-audit.yml` runs `cargo audit --file backend/Cargo.lock` on backend dependency or `.cargo/audit.toml` changes and weekly. `.cargo/audit.toml` denies all findings by default, including warnings. Record an exception only by adding its RUSTSEC ID to `ignore` with a comment explaining why it is acceptable, what it affects, and when to revisit it; the current `chrono` unmaintained exception is limited to internal timestamp formatting and mapping.
+- **Automated updates:** `renovate.json` restricts Renovate to Cargo (`backend/Cargo.toml`), Bun (root and `frontend/` manifests with their committed `bun.lock` files), and GitHub Actions. Update commits use the repository's commitlint icon-header format so the Commitlint workflow accepts them.
+- **Manual repository setup:** install the Mend Renovate GitHub App on the repository. For vulnerability fix pull requests, enable Dependency Graph and Dependabot alerts in repository security settings and grant the app read access to Dependabot alerts. Downstream products inherit `renovate.json` and `.cargo/audit.toml`; each repository enables the app and alerts once.
 
 ### Monitoring
 
