@@ -91,9 +91,9 @@ Stop PostgreSQL with `docker compose down`, or remove its data volume with `dock
 
 ## 👑 First-run admin
 
-On a fresh database, open <http://localhost:5173>, enter the first admin's email, password, and password confirmation, and complete setup at `/`. Setup is permanently disabled after completion; see [First-run setup](docs/ARCHITECTURE.md#first-run-setup) for behavior details.
+On a fresh database, open <http://localhost:5173>; `/` redirects to `/setup`, where you enter the first admin's email, password, and password confirmation. Setup is permanently disabled after completion; see [First-run setup](docs/ARCHITECTURE.md#first-run-setup) for behavior details.
 
-After setup, `/` is the Notes workspace and never shows an admin entry. The admin area is available only by opening `/admin` (roles at `/admin/roles`, users at `/admin/users`, monitoring at `/admin/monitoring`) and signing in again there, even if the account is already signed in to Notes. Leaving the admin area clears the admin session scope.
+`/` is an entry redirect: `/setup` while setup is pending, `/login` when signed out, and `/notes` when signed in. `/login` and `/register` are separate auth routes, `/notes` is the protected Notes workspace, and a signed-out visit to `/notes` returns to `/login?next=...` with only internal Notes paths honored after sign-in. Notes never shows an admin entry. The admin area is available only by opening `/admin` (roles at `/admin/roles`, users at `/admin/users`, monitoring at `/admin/monitoring`) and signing in again there, even if the account is already signed in to Notes. Leaving the admin area clears the admin session scope and returns to `/notes`.
 
 To recover an existing user as admin from the server:
 

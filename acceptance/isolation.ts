@@ -12,7 +12,7 @@ import {
   assertEmptyNotes,
   assertNoteCount,
   createNoteAndWait,
-  openApp,
+  openRegister,
   registerAndWait,
   reloadSignedIn,
 } from './ui'
@@ -43,9 +43,9 @@ export async function runIsolation(
       const bodyB = 'Nội dung riêng của người dùng B.'
 
       await scenario.step('registers two Users in isolated contexts', async () => {
-        await openApp(pageA)
+        await openRegister(pageA)
         await registerAndWait(pageA, emailA, acceptancePassword)
-        await openApp(pageB)
+        await openRegister(pageB)
         await registerAndWait(pageB, emailB, acceptancePassword)
         await assertEmptyNotes(pageA)
         await assertEmptyNotes(pageB)

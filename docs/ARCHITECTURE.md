@@ -41,9 +41,9 @@ This section maps the repository by architectural layer and major functional are
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
 │   ├── src/
 │   │   ├── api/              # Same-origin fetch, CSRF header, error parsing, admin session client
-│   │   ├── auth/             # Auth screen, session helpers, error mapping
+│   │   ├── auth/             # Auth screen, return-path and session helpers, error mapping
 │   │   ├── setup/            # Vietnamese first-run onboarding screen
-│   │   ├── notes/            # Notes workspace shell, composer, list, delete confirmation
+│   │   ├── notes/            # Notes route guards, workspace shell, composer, list, delete confirmation
 │   │   ├── admin/            # `/admin` login gate, layout, roles and user-role screens
 │   │   ├── monitoring/       # "Giám sát" screen, window selector, SVG charts, database operations table, 5-second poller
 │   │   ├── App.tsx, main.tsx, app-shell.css, styles
@@ -90,9 +90,19 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, and the `/admin` area. Notes lives at `/` and never links to admin. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections, and leaving the admin area clears the admin scope before returning to Notes. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
+- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, and the `/admin` area. `/` is a redirect gate with no UI; `/login` and `/register` are separate auth routes; `/notes` is the protected Notes workspace and never links to admin. A signed-out visit to `/notes` redirects to `/login?next=...`; after sign-in only a validated internal Notes path is restored, otherwise `/notes`. Signed-in visits to `/login`, `/register`, or `/setup` redirect to `/notes`. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections, and leaving the admin area clears the admin scope before returning to `/notes`. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
+- **Routes:**
+
+| Route | Behavior |
+| --- | --- |
+| `/` | Redirect gate: pending setup → `/setup`; signed out → `/login`; signed in → `/notes` |
+| `/setup` | First-run onboarding only while setup is pending; completed setup → `/login` or `/notes` |
+| `/login`, `/register` | Auth screens; signed-in visitors → `/notes`; mode switch preserves the query string |
+| `/notes` | Protected Notes workspace; signed out → `/login?next=/notes...`; restored after sign-in only for internal `/notes` targets |
+| `/admin`, `/admin/*` | Separate admin login gate and admin-scoped screens |
+
 - **Technologies:** React 19, TypeScript, React Router, Vite 8, Oxlint, plain CSS
-- **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/admin` and `/admin/*`
+- **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/setup`, `/login`, `/register`, `/notes`, `/admin`, and `/admin/*`
 
 ### 3.2 Backend API
 
@@ -311,9 +321,9 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 #### Onboarding flow
 
 1. Start the backend and frontend.
-2. Open the frontend at `/`.
+2. Open the frontend at `/`; while setup is pending it redirects to `/setup`.
 3. Enter the first admin's email, password, and password confirmation on the Vietnamese onboarding screen.
-4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin into Notes.
+4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin into Notes at `/notes`.
 5. Open `/admin` and sign in again there for the admin area; the setup session is not admin-scoped.
 
 #### Behavior reference
@@ -322,10 +332,10 @@ Setup is stored in the singleton `instance_setup` row; `completed_at is null` is
 
 | Situation | Result |
 | --- | --- |
-| Fresh database | Frontend fetches setup status before session loading and renders the onboarding screen at `/`; setup status reports `required: true` |
+| Fresh database | Frontend fetches setup status before session loading and renders the onboarding screen at `/setup`; `/` redirects there while setup is pending; setup status reports `required: true` |
 | Admin area after setup | `/admin` requires a fresh sign-in at `/admin` before showing admin-scoped screens; the Notes session alone cannot call admin APIs |
 | Replayed request after completion | `409 setup_completed` |
-| Setup complete | Status reports `required: false`; the onboarding screen is never shown again |
+| Setup complete | Status reports `required: false`; `/setup` redirects to `/login` or `/notes` and the onboarding screen is never shown again |
 | Normal registration before setup completes | Still works and assigns only `member`; onboarding never promotes an existing email |
 | Setup complete, then every admin removed | Setup stays permanently closed |
 
@@ -461,7 +471,7 @@ The built-in `admin` role holds all six permissions and the built-in `member` ro
 
 The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
 
-The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks; admin endpoints use a second extractor that also requires the admin session scope stored by `POST /api/admin/session`. Normal Notes sign-in never sets that scope, so an admin signed in only at `/` gets `401 unauthorized` from admin APIs until signing in at `/admin`; permission checks still run first, so a non-admin gets `403 forbidden`. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
+The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks; admin endpoints use a second extractor that also requires the admin session scope stored by `POST /api/admin/session`. Normal Notes sign-in never sets that scope, so an admin signed in only at `/login` gets `401 unauthorized` from admin APIs until signing in at `/admin`; permission checks still run first, so a non-admin gets `403 forbidden`. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
 
 ## 8. Development & Testing Environment
 
@@ -511,10 +521,10 @@ bun run acceptance
 
 | Area | What is covered |
 | --- | --- |
-| Onboarding | Vietnamese setup screen at 390px/1440px, validation errors, admin creation with automatic sign-in, setup hidden after completion |
+| Onboarding | Vietnamese setup screen at `/setup` after `/` redirect at 390px/1440px, validation errors, admin creation with automatic sign-in to `/notes`, setup hidden after completion |
 | Admin | No admin entry in Notes; `/admin` requires a fresh admin sign-in; notes-session admin APIs return `401`; permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, URL navigation between roles and users, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, member admin-login `403 forbidden`, server `403 forbidden` |
 | Monitoring | "Giám sát" inside `/admin/monitoring` with permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop while another admin section or Notes is active, loading/empty/error/stale states, re-login after leaving admin, no sensitive data |
-| Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
+| Auth & Notes | `/` redirect gate to `/setup`, `/login`, or `/notes`; `/login` and `/register` routes with mode switch; protected `/notes` redirect with validated internal `next` and ignored external `next`; registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
 | Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
 
 **Artifacts:** each run clears and regenerates `acceptance/artifacts/`:
@@ -619,7 +629,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
    DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
    SQLX_OFFLINE=true cargo check
    ```
-4. **Frontend:** delete `frontend/src/notes/` and `frontend/src/api/notes.ts`; remove Notes references from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, and `frontend/src/auth/SignedInShell.tsx`.
+4. **Frontend:** delete `frontend/src/notes/` and `frontend/src/api/notes.ts`; remove Notes references from `frontend/src/App.tsx`, `frontend/src/auth/session.ts`, `frontend/src/auth/next.ts`, and `frontend/src/bootstrap.ts`.
 5. **Acceptance:** delete or adapt the Notes scenarios in `acceptance/` (`journey.ts`, `isolation.ts`, helpers in `ui.ts` and `config.ts`) and regenerate artifacts. Backend auth and health tests remain.
 6. **Verify:** run the checks above; `/api/health`, `/api/ready`, and the auth routes remain working.
 
@@ -672,5 +682,6 @@ _Avoid_: account.
 - **Ownership**: every Note belongs to one User. Every query is scoped to the signed-in User, and another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database, and role and user-role mutations lock `instance_setup` to preserve at least one `roles:manage` holder. The protected owner cannot be demoted below `roles:manage` or deleted through the API; ownership transfer is an operator CLI/SQL action only.
 - **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding is available only while setup is pending and creates the first admin directly through the UI. Setup is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
+- **Frontend routing**: `/` is a redirect gate to `/setup`, `/login`, or `/notes`; auth screens live at `/login` and `/register`; `/notes` is the only protected Notes route and restores only validated internal `next` paths after sign-in. Redirects use `replace`. Route guards are UX only; the API remains the authorization boundary. `/admin` keeps its own login gate and admin scope.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

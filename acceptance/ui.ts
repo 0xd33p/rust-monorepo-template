@@ -2,6 +2,7 @@ import type { Page, Response } from 'playwright'
 import {
   assertCount,
   assertEqual,
+  assertPath,
   assertText,
   waitDetached,
   waitVisible,
@@ -11,9 +12,19 @@ import { baseUrl, messages } from './config'
 export async function openApp(page: Page): Promise<void> {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   await waitVisible(
+    page.getByRole('heading', { name: messages.loginHeading, exact: true }),
+    'login heading',
+  )
+  assertPath(page, '/login', 'root redirects to login')
+}
+
+export async function openRegister(page: Page): Promise<void> {
+  await page.goto(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' })
+  await waitVisible(
     page.getByRole('heading', { name: messages.registerHeading, exact: true }),
     'register heading',
   )
+  assertPath(page, '/register', 'register path')
 }
 
 export async function openAdminPortal(page: Page): Promise<void> {
@@ -92,7 +103,8 @@ export async function leaveAdminToNotes(page: Page): Promise<void> {
   await page
     .getByRole('button', { name: messages.adminBackToNotes, exact: true })
     .click()
-  await page.waitForURL((url) => url.pathname === '/')
+  await page.waitForURL((url) => url.pathname === '/notes')
+  assertPath(page, '/notes', 'notes path after leaving admin')
   await waitVisible(
     page.getByRole('heading', { name: messages.notesHeading, exact: true }),
     'notes heading after leaving admin',
@@ -105,6 +117,7 @@ export async function openSetup(page: Page): Promise<void> {
     page.getByRole('heading', { name: messages.setupHeading, exact: true }),
     'setup heading',
   )
+  assertPath(page, '/setup', 'root redirects to setup')
 }
 
 export async function fillSetupForm(
@@ -166,6 +179,7 @@ export async function waitForSignedIn(page: Page, email: string): Promise<void> 
     page.getByRole('heading', { name: messages.notesHeading, exact: true }),
     'notes heading',
   )
+  assertPath(page, '/notes', 'notes path after sign-in')
   await assertText(page.getByText(email, { exact: true }), email, 'signed-in email')
 }
 
@@ -181,9 +195,10 @@ export async function reloadSignedIn(page: Page, email: string): Promise<void> {
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await waitVisible(
-    page.getByRole('heading', { name: messages.registerHeading, exact: true }),
-    'register heading after sign-out',
+    page.getByRole('heading', { name: messages.loginHeading, exact: true }),
+    'login heading after sign-out',
   )
+  assertPath(page, '/login', 'login path after sign-out')
   await waitDetached(
     page.getByRole('heading', { name: messages.notesHeading, exact: true }),
     'notes heading after sign-out',
@@ -196,6 +211,16 @@ export async function switchToLogin(page: Page): Promise<void> {
     page.getByRole('heading', { name: messages.loginHeading, exact: true }),
     'login heading',
   )
+  assertPath(page, '/login', 'login path')
+}
+
+export async function switchToRegister(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Đăng ký', exact: true }).click()
+  await waitVisible(
+    page.getByRole('heading', { name: messages.registerHeading, exact: true }),
+    'register heading',
+  )
+  assertPath(page, '/register', 'register path')
 }
 
 export async function fillLoginForm(

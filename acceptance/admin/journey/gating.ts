@@ -15,7 +15,7 @@ import {
   adminSignOut,
   fillAdminLoginForm,
   openAdminPortal,
-  openApp,
+  openRegister,
   registerAndWait,
   submitAdminLogin,
   waitForAlert,
@@ -34,7 +34,7 @@ export async function runMemberGatingStep(
     'hides admin controls from a member and keeps the server authoritative',
     async () => {
       await adminSignOut(page)
-      await openApp(page)
+      await openRegister(page)
       await registerAndWait(page, memberEmail, acceptancePassword)
       await assertCount(
         page.getByRole('link', {

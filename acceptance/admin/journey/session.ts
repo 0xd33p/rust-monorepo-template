@@ -20,7 +20,6 @@ import {
   openApp,
   submitAdminLogin,
   submitLogin,
-  switchToLogin,
   waitForAdminArea,
   waitForAlert,
   waitForSignedIn,
@@ -28,7 +27,6 @@ import {
 
 export async function signInAs(page: Page, email: string): Promise<void> {
   await openApp(page)
-  await switchToLogin(page)
   await fillLoginForm(page, email, acceptancePassword)
   await submitLogin(page)
   await waitForSignedIn(page, email)

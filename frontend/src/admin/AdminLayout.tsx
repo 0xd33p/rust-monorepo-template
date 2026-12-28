@@ -48,10 +48,10 @@ export default function AdminLayout({ user, onSignedOut }: AdminLayoutProps) {
     setError(null)
     try {
       await clearAdminSession()
-      window.location.assign('/')
+      window.location.assign('/notes')
     } catch (failure) {
       if (isUnauthorized(failure)) {
-        window.location.assign('/')
+        window.location.assign('/notes')
         return
       }
       setError(authErrorMessage(failure).message)
