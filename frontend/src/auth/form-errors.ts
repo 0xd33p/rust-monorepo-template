@@ -4,11 +4,12 @@ export const PASSWORD_CONFIRMATION_MISMATCH =
 export function applyFieldError<Field extends string>(
   field: Field | undefined,
   message: string,
-  setters: Record<Field, (message: string) => void>,
+  setters: Partial<Record<Field, (message: string) => void>>,
   setForm: (message: string) => void,
 ): void {
-  if (field && field in setters) {
-    setters[field](message)
+  const setter = field ? setters[field] : undefined
+  if (setter) {
+    setter(message)
   } else {
     setForm(message)
   }

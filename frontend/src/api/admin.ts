@@ -18,6 +18,14 @@ export interface SaveRoleInput {
   permissions: string[]
 }
 
+export interface AdminUser {
+  id: string
+  email: string
+  created_at: string
+  role_ids: string[]
+  is_owner: boolean
+}
+
 function parsePermission(body: unknown, status: number): PermissionEntry {
   if (
     isRecord(body) &&
@@ -45,6 +53,27 @@ function parseRole(body: unknown, status: number): Role {
       name: body.name,
       permissions: body.permissions,
       created_at: body.created_at,
+    }
+  }
+  throw new ApiError(status, 'invalid_response')
+}
+
+function parseUser(body: unknown, status: number): AdminUser {
+  if (
+    isRecord(body) &&
+    typeof body.id === 'string' &&
+    typeof body.email === 'string' &&
+    typeof body.created_at === 'string' &&
+    Array.isArray(body.role_ids) &&
+    body.role_ids.every((roleId) => typeof roleId === 'string') &&
+    typeof body.is_owner === 'boolean'
+  ) {
+    return {
+      id: body.id,
+      email: body.email,
+      created_at: body.created_at,
+      role_ids: body.role_ids,
+      is_owner: body.is_owner,
     }
   }
   throw new ApiError(status, 'invalid_response')
@@ -111,4 +140,32 @@ export async function deleteRole(id: string): Promise<void> {
   if (!response.ok) {
     throw await readApiError(response)
   }
+}
+
+export async function searchUsers(email: string): Promise<AdminUser[]> {
+  const query = new URLSearchParams({ email }).toString()
+  const response = await apiFetch(`/api/users?${query}`)
+  if (!response.ok) {
+    throw await readApiError(response)
+  }
+  const items = await readArray(response)
+  return items.map((item) => parseUser(item, response.status))
+}
+
+export async function replaceUserRoles(
+  userId: string,
+  roleIds: string[],
+): Promise<AdminUser> {
+  const response = await apiFetch(
+    `/api/users/${encodeURIComponent(userId)}/roles`,
+    {
+      method: 'PUT',
+      csrf: true,
+      body: JSON.stringify({ role_ids: roleIds }),
+    },
+  )
+  if (!response.ok) {
+    throw await readApiError(response)
+  }
+  return parseUser(await response.json(), response.status)
 }

@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
 import { genericApiErrorMessage } from '../api/messages'
 
-export type AdminErrorField = 'name' | 'permissions'
+export type AdminErrorField = 'name' | 'permissions' | 'email' | 'role_ids'
 
 export interface AdminUiError {
   message: string
@@ -17,7 +17,12 @@ const PERMISSION_LABELS: Record<string, string> = {
 }
 
 function isAdminField(value: string | undefined): value is AdminErrorField {
-  return value === 'name' || value === 'permissions'
+  return (
+    value === 'name' ||
+    value === 'permissions' ||
+    value === 'email' ||
+    value === 'role_ids'
+  )
 }
 
 export function permissionLabel(code: string, fallback: string): string {
@@ -46,6 +51,18 @@ export function adminErrorMessage(error: unknown): AdminUiError {
           message: 'Danh sách quyền không hợp lệ. Vui lòng chọn lại.',
         }
       }
+      if (field === 'email') {
+        return {
+          field: 'email',
+          message: 'Vui lòng nhập email cần tìm.',
+        }
+      }
+      if (field === 'role_ids') {
+        return {
+          field: 'role_ids',
+          message: 'Danh sách vai trò không hợp lệ. Vui lòng chọn lại.',
+        }
+      }
       return { message: 'Thông tin vai trò chưa hợp lệ. Vui lòng kiểm tra lại.' }
     case 'role_name_taken':
       return { field: 'name', message: 'Tên vai trò này đã được sử dụng.' }
@@ -60,10 +77,17 @@ export function adminErrorMessage(error: unknown): AdminUiError {
         message:
           'Không thể bỏ quyền roles:manage khỏi người dùng cuối cùng có quyền này.',
       }
+    case 'protected_owner':
+      return {
+        message:
+          'Không thể xóa quyền quản trị hoặc xóa tài khoản chủ sở hữu được bảo vệ.',
+      }
     case 'forbidden':
       return { message: 'Bạn không có quyền quản lý vai trò.' }
     case 'not_found':
-      return { message: 'Vai trò này không tồn tại hoặc đã bị xóa.' }
+      return {
+        message: 'Vai trò hoặc người dùng này không tồn tại hoặc đã bị xóa.',
+      }
     default:
       return { message: genericApiErrorMessage(error) }
   }

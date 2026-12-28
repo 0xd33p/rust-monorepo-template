@@ -28,3 +28,22 @@ pub fn validate_role(
         permissions: parsed,
     })
 }
+
+pub fn validate_user_search(email: String) -> Result<String, &'static str> {
+    let email = email.trim().to_lowercase();
+    if !(1..=254).contains(&email.chars().count()) {
+        return Err("email");
+    }
+    Ok(email)
+}
+
+pub fn validate_role_ids(raw: Vec<String>) -> Result<Vec<uuid::Uuid>, &'static str> {
+    let mut role_ids = Vec::new();
+    for value in raw {
+        let role_id = uuid::Uuid::parse_str(value.trim()).map_err(|_| "role_ids")?;
+        if !role_ids.contains(&role_id) {
+            role_ids.push(role_id);
+        }
+    }
+    Ok(role_ids)
+}

@@ -82,6 +82,14 @@ impl AppError {
         )
     }
 
+    pub fn protected_owner() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "protected_owner",
+            "The protected owner cannot be demoted or deleted.",
+        )
+    }
+
     pub fn unauthorized() -> Self {
         Self::new(
             StatusCode::UNAUTHORIZED,

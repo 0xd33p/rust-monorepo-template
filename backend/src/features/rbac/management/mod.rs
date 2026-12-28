@@ -11,6 +11,7 @@ use super::{PermissionUser, RolesManage};
 use crate::{error::AppError, extract::ApiJson, state::AppState};
 
 mod store;
+mod users;
 mod validation;
 
 use store::{DeletedRole, PermissionEntry, Role, RoleError, RoleUpdate};
@@ -26,6 +27,7 @@ pub fn routes() -> Router<AppState> {
         .route("/permissions", get(list_permissions))
         .route("/roles", get(list_roles).post(create_role))
         .route("/roles/{id}", put(update_role).delete(remove_role))
+        .merge(users::routes())
 }
 
 async fn list_permissions(

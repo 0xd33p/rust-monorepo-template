@@ -60,6 +60,15 @@ export const messages = {
     'Tên vai trò cần từ 1 đến 64 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
   adminDeleteConfirm: 'Xóa vai trò này?',
   adminConfirmDelete: 'Xác nhận xóa',
+  adminUserSearchLabel: 'Tìm theo email',
+  adminUserSearchSubmit: 'Tìm người dùng',
+  adminSaveRoles: 'Lưu vai trò',
+  adminOwnerBadge: 'Chủ sở hữu được bảo vệ',
+  adminUserSaved: 'Đã lưu quyền cho người dùng này.',
+  adminProtectedOwnerError:
+    'Không thể xóa quyền quản trị hoặc xóa tài khoản chủ sở hữu được bảo vệ.',
+  adminLastAdminError:
+    'Không thể bỏ quyền roles:manage khỏi người dùng cuối cùng có quyền này.',
 } as const
 
 export function relativeArtifact(path: string): string {

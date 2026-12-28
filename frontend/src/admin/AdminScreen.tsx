@@ -3,8 +3,10 @@ import type { PermissionEntry, Role } from '../api/admin'
 import PermissionList from './PermissionList'
 import RoleForm from './RoleForm'
 import RoleList from './RoleList'
+import UserAssignment from './UserAssignment'
 import './styles/layout.css'
 import './styles/roles.css'
+import './styles/users.css'
 
 interface AdminScreenProps {
   initialPermissions: PermissionEntry[]
@@ -51,6 +53,10 @@ export default function AdminScreen({
             editingRoleId={editingRole?.id ?? null}
             onEdit={setEditingRole}
             onDeleted={handleDeleted}
+            onSessionExpired={onSessionExpired}
+          />
+          <UserAssignment
+            roles={roles}
             onSessionExpired={onSessionExpired}
           />
           <PermissionList permissions={initialPermissions} />

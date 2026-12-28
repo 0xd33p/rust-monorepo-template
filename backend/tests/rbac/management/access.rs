@@ -71,6 +71,9 @@ async fn management_endpoints_require_a_session(pool: PgPool) {
         management_api::create_role_request(None, payload.clone()),
         management_api::update_role_request(None, "not-a-uuid", json!({})),
         management_api::delete_role_request(None, id),
+        management_api::users_request(None, "someone"),
+        management_api::replace_user_roles_request(None, "not-a-uuid", &[]),
+        management_api::delete_user_request(None, id),
     ] {
         let response = common::send(&app, request).await;
         assert_error(&response, StatusCode::UNAUTHORIZED, "unauthorized");
@@ -88,6 +91,9 @@ async fn management_endpoints_forbid_users_without_roles_manage_before_input_che
         management_api::create_role_body_request(Some(&member.cookie), "{\"name\":"),
         management_api::update_role_body_request(Some(&member.cookie), "not-a-uuid", "{}"),
         management_api::delete_role_request(Some(&member.cookie), "not-a-uuid"),
+        management_api::users_request(Some(&member.cookie), "someone"),
+        management_api::replace_user_roles_body_request(Some(&member.cookie), "not-a-uuid", "{"),
+        management_api::delete_user_request(Some(&member.cookie), "not-a-uuid"),
     ] {
         let response = common::send(&app, request).await;
         assert_error(&response, StatusCode::FORBIDDEN, "forbidden");

@@ -4,6 +4,7 @@ import type { Viewport } from '../../config'
 import { runMemberGatingStep } from './gating'
 import { runRoleManagementSteps } from './roles'
 import { openAdminScreen, signInAsAdmin } from './session'
+import { runUserAssignmentSteps } from './users'
 
 export async function runAdminJourney(
   scenario: Scenario,
@@ -12,9 +13,17 @@ export async function runAdminJourney(
   runId: string,
 ): Promise<void> {
   const adminEmail = `setup-admin-${runId}@example.com`
+  const targetEmail = `admin-target-${viewport.label}-${runId}@example.com`
 
   await signInAsAdmin(scenario, page, adminEmail)
   await openAdminScreen(scenario, page, viewport)
   await runRoleManagementSteps(scenario, page, viewport, runId)
+  await runUserAssignmentSteps(
+    scenario,
+    page,
+    viewport,
+    adminEmail,
+    targetEmail,
+  )
   await runMemberGatingStep(scenario, page, viewport, runId)
 }

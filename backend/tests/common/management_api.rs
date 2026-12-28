@@ -67,3 +67,44 @@ pub fn delete_role_request(cookie: Option<&str>, id: &str) -> Request<Body> {
         Some(String::new()),
     )
 }
+
+pub fn users_request(cookie: Option<&str>, email: &str) -> Request<Body> {
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("email", email)
+        .finish();
+    request(Method::GET, &format!("/api/users?{query}"), cookie, None)
+}
+
+pub fn replace_user_roles_request(
+    cookie: Option<&str>,
+    user_id: &str,
+    role_ids: &[&str],
+) -> Request<Body> {
+    replace_user_roles_body_request(
+        cookie,
+        user_id,
+        &json!({ "role_ids": role_ids }).to_string(),
+    )
+}
+
+pub fn replace_user_roles_body_request(
+    cookie: Option<&str>,
+    user_id: &str,
+    body: &str,
+) -> Request<Body> {
+    request(
+        Method::PUT,
+        &format!("/api/users/{user_id}/roles"),
+        cookie,
+        Some(body.to_owned()),
+    )
+}
+
+pub fn delete_user_request(cookie: Option<&str>, user_id: &str) -> Request<Body> {
+    request(
+        Method::DELETE,
+        &format!("/api/users/{user_id}"),
+        cookie,
+        Some(String::new()),
+    )
+}

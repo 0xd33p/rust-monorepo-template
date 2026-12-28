@@ -1,0 +1,84 @@
+.user-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.user-search .field {
+  flex: 1 1 240px;
+}
+
+.user-search .field input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd6cd;
+  border-radius: 12px;
+  color: #17211b;
+  background: #ffffff;
+  font-size: 1rem;
+}
+
+.user-search .field input:hover {
+  border-color: #9fb3a5;
+}
+
+.user-search .field input:focus {
+  outline: none;
+  border-color: #1c6b45;
+  box-shadow: 0 0 0 3px rgba(28, 107, 69, 0.16);
+}
+
+.user-search .field input[aria-invalid='true'] {
+  border-color: #b42318;
+}
+
+.user-search .primary-button {
+  margin-top: 0;
+}
+
+.user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(16px, 2.5vw, 22px);
+  border: 1px solid #dce4dd;
+  border-radius: 16px;
+  background: #fbfcfb;
+}
+
+.user-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.user-item-header h3 {
+  margin: 0;
+  color: #101812;
+  font-size: 1.02rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.owner-badge {
+  color: #7a4a00;
+  background: #fdf3df;
+}
+
+.user-role-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
