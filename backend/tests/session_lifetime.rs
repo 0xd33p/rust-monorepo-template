@@ -2,11 +2,11 @@ mod common;
 
 use std::time::Duration;
 
-use axum::{Router, http::StatusCode};
-use notes_backend::{
+use app_backend::{
     background::{BackgroundTasks, spawn_session_cleanup},
     features::monitoring::Monitoring,
 };
+use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 
 async fn register_cookie(app: &Router, email: &str) -> String {

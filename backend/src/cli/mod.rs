@@ -18,7 +18,7 @@ pub enum Command {
 
 #[derive(Debug, Error)]
 pub enum CliError {
-    #[error("usage: notes-backend admin grant <email>")]
+    #[error("usage: app-backend admin grant <email>")]
     Usage,
     #[error("DATABASE_URL must be set")]
     MissingDatabaseUrl,

@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use notes_backend::{
+use app_backend::{
     app,
     background::{
         BackgroundTasks, SESSION_CLEANUP_INTERVAL, spawn_monitoring_sampler, spawn_session_cleanup,

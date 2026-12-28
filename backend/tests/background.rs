@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use notes_backend::background::BackgroundTasks;
+use app_backend::background::BackgroundTasks;
 
 #[tokio::test]
 async fn abort_all_cancels_spawned_tasks() {

@@ -3,9 +3,9 @@ use crate::common::{self, logging::LogBuffer};
 fn state(pool: PgPool) -> AppState {
     common::state(pool)
 }
+use app_backend::{app::router, state::AppState};
 use axum::{body::Body, http::Request};
 use http_body_util::BodyExt;
-use notes_backend::{app::router, state::AppState};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower::ServiceExt;
 
@@ -110,6 +110,10 @@ async fn setup_logs_omit_password_and_session_cookie(pool: PgPool) {
     let logs = buffer.contents();
     assert!(logs.contains("path=/api/setup/admin"), "logs were: {logs}");
     assert!(logs.contains("setup completed"), "logs were: {logs}");
+    assert!(
+        logs.contains("app_backend::features::setup"),
+        "logs were: {logs}"
+    );
     assert!(!logs.contains(password), "logs were: {logs}");
     assert!(!logs.contains(session_id), "logs were: {logs}");
     assert!(!logs.contains("cookie"), "logs were: {logs}");

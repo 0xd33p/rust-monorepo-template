@@ -15,7 +15,7 @@ async fn missing_email_argument_and_unknown_email_fail_without_creating_a_user(p
     let missing_argument = run(&database_url, &["admin", "grant"], "y\n");
     assert_eq!(missing_argument.status.code(), Some(2));
     assert!(
-        stderr(&missing_argument).contains("usage: notes-backend admin grant <email>"),
+        stderr(&missing_argument).contains("usage: app-backend admin grant <email>"),
         "stderr was: {}",
         stderr(&missing_argument)
     );

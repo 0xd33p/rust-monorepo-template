@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use app_backend::config::ThrottleConfig;
 use axum::{
     body::Body,
     http::{
@@ -7,7 +8,6 @@ use axum::{
         header::{CONTENT_TYPE, ORIGIN},
     },
 };
-use notes_backend::config::ThrottleConfig;
 use serde_json::json;
 use sqlx::PgPool;
 

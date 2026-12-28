@@ -1,4 +1,4 @@
-use notes_backend::features::auth::password::{PasswordProblem, validate};
+use app_backend::features::auth::password::{PasswordProblem, validate};
 
 #[test]
 fn rejects_lengths_outside_15_to_128_unicode_characters() {

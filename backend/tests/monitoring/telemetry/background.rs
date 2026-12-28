@@ -1,11 +1,11 @@
 use std::{sync::Arc, time::Duration};
 
-use axum::http::StatusCode;
-use chrono::{TimeZone, Utc};
-use notes_backend::{
+use app_backend::{
     background::{BackgroundTasks, run_session_cleanup_cycle, spawn_session_cleanup},
     features::monitoring::{HistoryConfig, ManualClock, Monitoring},
 };
+use axum::http::StatusCode;
+use chrono::{TimeZone, Utc};
 use sqlx::PgPool;
 
 use super::{register_admin, rendered_metrics};

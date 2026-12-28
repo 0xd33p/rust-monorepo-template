@@ -1,5 +1,5 @@
+use app_backend::features::monitoring::{Monitoring, metrics_router, record_request};
 use axum::{Router, http::StatusCode, middleware, routing::get};
-use notes_backend::features::monitoring::{Monitoring, metrics_router, record_request};
 use sqlx::PgPool;
 use uuid::Uuid;
 

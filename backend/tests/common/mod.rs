@@ -13,6 +13,15 @@ use std::{
     time::Duration,
 };
 
+use app_backend::{
+    app,
+    config::{
+        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, ThrottleConfig,
+    },
+    db,
+    features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
+    state::AppState,
+};
 use axum::{
     Router,
     body::Body,
@@ -23,15 +32,6 @@ use axum::{
     },
 };
 use http_body_util::BodyExt;
-use notes_backend::{
-    app,
-    config::{
-        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, ThrottleConfig,
-    },
-    db,
-    features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
-    state::AppState,
-};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;

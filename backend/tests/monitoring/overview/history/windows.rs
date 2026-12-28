@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
+use app_backend::features::monitoring::{HistoryConfig, ManualClock, Monitoring, ProcessSample};
 use axum::http::StatusCode;
 use chrono::{TimeZone, Utc};
-use notes_backend::features::monitoring::{HistoryConfig, ManualClock, Monitoring, ProcessSample};
 use sqlx::PgPool;
 
 use super::super::{assert_error, register_admin};

@@ -27,7 +27,7 @@ This section maps the repository by architectural layer and major functional are
 
 ```text
 .
-├── backend/                  # Rust/Axum API package (notes-backend)
+├── backend/                  # Rust/Axum API package (app-backend)
 │   ├── src/
 │   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
 │   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
@@ -77,7 +77,7 @@ This section maps the repository by architectural layer and major functional are
 flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
     Proxy["Vite dev server :5173<br/>or production reverse proxy<br/>same-origin /api"]
-    Backend["Axum backend<br/>notes-backend :3000"]
+    Backend["Axum backend<br/>app-backend :3000"]
     Features["Feature modules<br/>auth • setup • notes • rbac • health • monitoring"]
     Postgres[("PostgreSQL 19<br/>users, setup, RBAC, notes, sessions, throttle")]
 
@@ -111,7 +111,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 
 ### 3.2 Backend API
 
-- **Name:** `notes-backend`
+- **Name:** `app-backend`
 - **Description:** Axum JSON API under `/api`. Hands requests through CSRF, session/auth, rate limiting, and permission extraction before feature handlers. Unknown routes return the shared error envelope; unsupported methods return `405 method_not_allowed`.
 - **Technologies:** Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, `axum-login`, `tower-sessions`, Argon2id, tracing
 - **Deployment:** single backend process with PostgreSQL; TLS terminated at the reverse proxy
@@ -364,7 +364,7 @@ cd backend
 cargo run -- admin grant user@example.com
 ```
 
-Run the built binary directly as `notes-backend admin grant <email>` with `DATABASE_URL` set. The CLI runs without the HTTP server and shares the `instance_setup` row lock with onboarding.
+Run the built binary directly as `app-backend admin grant <email>` with `DATABASE_URL` set. The CLI runs without the HTTP server and shares the `instance_setup` row lock with onboarding.
 
 | Situation | Behavior |
 | --- | --- |
@@ -563,7 +563,7 @@ Measure backend changes repeatedly with the same release build, real PostgreSQL,
    DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter_benchmark \
    BIND_ADDR=127.0.0.1:3000 APP_ORIGIN=http://localhost:5173 COOKIE_SECURE=false \
    AUTH_IP_MAX_REQUESTS=1000 METRICS_BIND_ADDR=127.0.0.1:9100 \
-   ./target/release/notes-backend
+   ./target/release/app-backend
    ```
    Migrations run on startup. Onboard an admin or register benchmark Users, then capture a valid session cookie and keep it out of logs and reports. Raising `AUTH_IP_MAX_REQUESTS` is required for sign-in measurements because the default per-IP throttle is intentionally low; keep it high only in the benchmark environment.
 3. **Warm up, then load each representative endpoint separately.** Record a short warm-up, run the same duration and concurrency before and after a change, and use a single load generator on the same host or network:

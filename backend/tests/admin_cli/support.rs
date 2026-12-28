@@ -23,7 +23,7 @@ pub async fn database_url(pool: &PgPool) -> String {
 }
 
 pub fn command(database_url: &str) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_notes-backend"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_app-backend"));
     command.current_dir(env!("CARGO_MANIFEST_DIR"));
     command.env("DATABASE_URL", database_url);
     command.env("LOG_FILTER", "info");

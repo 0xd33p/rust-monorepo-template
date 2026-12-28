@@ -1,5 +1,5 @@
+use app_backend::features::rbac::Permission;
 use axum::http::StatusCode;
-use notes_backend::features::rbac::Permission;
 use serde_json::json;
 use sqlx::PgPool;
 

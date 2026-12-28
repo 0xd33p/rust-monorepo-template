@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use axum::http::StatusCode;
-use notes_backend::{
+use app_backend::{
     background::{BackgroundTasks, spawn_monitoring_sampler},
     features::monitoring::{HistoryConfig, Monitoring},
 };
+use axum::http::StatusCode;
 use sqlx::PgPool;
 
 use super::super::register_admin;

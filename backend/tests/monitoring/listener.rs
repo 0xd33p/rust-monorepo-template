@@ -22,7 +22,7 @@ struct BackendProcess {
 
 impl BackendProcess {
     fn spawn(db_url: &str, main_addr: SocketAddr, metrics_addr: Option<SocketAddr>) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_notes-backend"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_app-backend"));
         command
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .env("BIND_ADDR", main_addr.to_string())
