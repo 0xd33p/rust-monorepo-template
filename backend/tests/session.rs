@@ -1,6 +1,7 @@
 mod common;
 
 use axum::http::StatusCode;
+use serde_json::json;
 use sqlx::PgPool;
 
 async fn registered_cookie(app: &axum::Router) -> String {
@@ -25,13 +26,19 @@ async fn me_returns_the_signed_in_user_and_requires_a_session(pool: PgPool) {
     let user = register.json();
     let cookie = register.session_cookie_pair();
 
+    let mut expected = user;
+    expected.as_object_mut().expect("user object").insert(
+        "permissions".to_owned(),
+        json!(["notes:create", "notes:delete", "notes:read", "notes:update"]),
+    );
+
     let first = common::send(&app, common::me_request(Some(&cookie))).await;
     assert_eq!(first.status, StatusCode::OK);
-    assert_eq!(first.json(), user);
+    assert_eq!(first.json(), expected);
 
     let refresh = common::send(&app, common::me_request(Some(&cookie))).await;
     assert_eq!(refresh.status, StatusCode::OK);
-    assert_eq!(refresh.json(), user);
+    assert_eq!(refresh.json(), expected);
 
     let anonymous = common::send(&app, common::me_request(None)).await;
     assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);

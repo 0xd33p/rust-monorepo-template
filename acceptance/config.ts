@@ -48,6 +48,18 @@ export const messages = {
     'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
   invalidTitle:
     'Tiêu đề cần từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
+  adminNav: 'Quản trị',
+  adminRolesHeading: 'Danh sách vai trò',
+  adminPermissionsHeading: 'Danh mục quyền',
+  adminRoleNameLabel: 'Tên vai trò',
+  adminCreateSubmit: 'Tạo vai trò',
+  adminUpdateSubmit: 'Lưu thay đổi',
+  adminBuiltinBadge: 'Hệ thống',
+  adminCustomBadge: 'Tùy chỉnh',
+  adminInvalidRoleName:
+    'Tên vai trò cần từ 1 đến 64 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
+  adminDeleteConfirm: 'Xóa vai trò này?',
+  adminConfirmDelete: 'Xác nhận xóa',
 } as const
 
 export function relativeArtifact(path: string): string {

@@ -25,6 +25,21 @@ pub async fn register_user(app: &Router, email: &str) -> RegisteredUser {
     }
 }
 
+pub async fn role_id_by_key(pool: &PgPool, key: &str) -> Uuid {
+    sqlx::query_scalar("select id from roles where key = $1")
+        .bind(key)
+        .fetch_one(pool)
+        .await
+        .expect("built-in role")
+}
+
+pub async fn register_admin(app: &Router, pool: &PgPool, email: &str) -> RegisteredUser {
+    let user = register_user(app, email).await;
+    let admin = role_id_by_key(pool, "admin").await;
+    replace_roles(pool, user.id, &[admin]).await;
+    user
+}
+
 pub async fn clear_roles(pool: &PgPool, user_id: Uuid) {
     sqlx::query("delete from user_roles where user_id = $1")
         .bind(user_id)

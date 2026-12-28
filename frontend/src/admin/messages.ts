@@ -1,0 +1,70 @@
+import { ApiError } from '../api/client'
+import { genericApiErrorMessage } from '../api/messages'
+
+export type AdminErrorField = 'name' | 'permissions'
+
+export interface AdminUiError {
+  message: string
+  field?: AdminErrorField
+}
+
+const PERMISSION_LABELS: Record<string, string> = {
+  'notes:create': 'Tạo ghi chú',
+  'notes:read': 'Xem ghi chú',
+  'notes:update': 'Sửa ghi chú',
+  'notes:delete': 'Xóa ghi chú',
+  'roles:manage': 'Quản lý vai trò và quyền',
+}
+
+function isAdminField(value: string | undefined): value is AdminErrorField {
+  return value === 'name' || value === 'permissions'
+}
+
+export function permissionLabel(code: string, fallback: string): string {
+  return PERMISSION_LABELS[code] ?? fallback
+}
+
+export function adminErrorMessage(error: unknown): AdminUiError {
+  const code = error instanceof ApiError ? error.code : 'unknown_error'
+  const field =
+    error instanceof ApiError && isAdminField(error.field)
+      ? error.field
+      : undefined
+
+  switch (code) {
+    case 'validation_error':
+      if (field === 'name') {
+        return {
+          field: 'name',
+          message:
+            'Tên vai trò cần từ 1 đến 64 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
+        }
+      }
+      if (field === 'permissions') {
+        return {
+          field: 'permissions',
+          message: 'Danh sách quyền không hợp lệ. Vui lòng chọn lại.',
+        }
+      }
+      return { message: 'Thông tin vai trò chưa hợp lệ. Vui lòng kiểm tra lại.' }
+    case 'role_name_taken':
+      return { field: 'name', message: 'Tên vai trò này đã được sử dụng.' }
+    case 'builtin_role_immutable':
+      return { message: 'Vai trò hệ thống không thể chỉnh sửa hoặc xóa.' }
+    case 'role_in_use':
+      return {
+        message: 'Không thể xóa vai trò đang được gán cho người dùng.',
+      }
+    case 'last_admin_required':
+      return {
+        message:
+          'Không thể bỏ quyền roles:manage khỏi người dùng cuối cùng có quyền này.',
+      }
+    case 'forbidden':
+      return { message: 'Bạn không có quyền quản lý vai trò.' }
+    case 'not_found':
+      return { message: 'Vai trò này không tồn tại hoặc đã bị xóa.' }
+    default:
+      return { message: genericApiErrorMessage(error) }
+  }
+}

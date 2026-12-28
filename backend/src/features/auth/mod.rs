@@ -9,7 +9,7 @@ use axum_login::AuthSession;
 use serde::Deserialize;
 use tower_sessions::Session;
 
-use crate::{error::AppError, extract::ApiJson, state::AppState};
+use crate::{error::AppError, extract::ApiJson, features::rbac, state::AppState};
 
 mod backend;
 pub mod password;
@@ -19,7 +19,7 @@ mod user;
 pub(crate) mod validation;
 
 pub use backend::AuthBackend;
-pub(crate) use user::{User, UserResponse, insert_user};
+pub(crate) use user::{CurrentUserResponse, User, UserResponse, insert_user};
 
 use backend::{BackendError, Credentials};
 use user::insert;
@@ -112,12 +112,21 @@ async fn login(
     Ok((StatusCode::OK, Json(user.into())))
 }
 
-async fn me(auth_session: AuthSession<AuthBackend>) -> Result<Json<UserResponse>, AppError> {
+async fn me(
+    State(state): State<AppState>,
+    auth_session: AuthSession<AuthBackend>,
+) -> Result<Json<CurrentUserResponse>, AppError> {
     let user = auth_session
         .user()
         .await
         .ok_or_else(AppError::unauthorized)?;
-    Ok(Json(user.into()))
+    let permissions = rbac::effective_permissions(&state.pool, user.id)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to load effective permissions");
+            AppError::internal()
+        })?;
+    Ok(Json(CurrentUserResponse::new(user, permissions)))
 }
 
 async fn logout(auth_session: AuthSession<AuthBackend>) -> Result<StatusCode, AppError> {

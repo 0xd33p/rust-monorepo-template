@@ -1,9 +1,10 @@
-import { ApiError, apiFetch, readApiError } from './client'
+import { ApiError, apiFetch, isRecord, readApiError } from './client'
 
 export interface User {
   id: string
   email: string
   created_at: string
+  permissions: string[]
 }
 
 export interface RegisterInput {
@@ -13,24 +14,33 @@ export interface RegisterInput {
 
 export type LoginInput = RegisterInput
 
-export function parseUser(body: unknown, status: number): User {
+export function parseUserSummary(body: unknown, status: number): User {
   if (
-    typeof body === 'object' &&
-    body !== null &&
-    'id' in body &&
+    isRecord(body) &&
     typeof body.id === 'string' &&
-    'email' in body &&
     typeof body.email === 'string' &&
-    'created_at' in body &&
     typeof body.created_at === 'string'
   ) {
     return {
       id: body.id,
       email: body.email,
       created_at: body.created_at,
+      permissions: [],
     }
   }
   throw new ApiError(status, 'invalid_response')
+}
+
+export function parseUser(body: unknown, status: number): User {
+  const user = parseUserSummary(body, status)
+  if (
+    !isRecord(body) ||
+    !Array.isArray(body.permissions) ||
+    !body.permissions.every((permission) => typeof permission === 'string')
+  ) {
+    throw new ApiError(status, 'invalid_response')
+  }
+  return { ...user, permissions: body.permissions }
 }
 
 export async function fetchCurrentUser(): Promise<User | null> {
@@ -44,6 +54,15 @@ export async function fetchCurrentUser(): Promise<User | null> {
   }
 
   return parseUser(await response.json(), response.status)
+}
+
+async function currentUserAfterAuth(response: Response): Promise<User> {
+  parseUserSummary(await response.json(), response.status)
+  const user = await fetchCurrentUser()
+  if (user === null) {
+    throw new ApiError(response.status, 'unauthorized')
+  }
+  return user
 }
 
 async function submitCredentials(
@@ -63,7 +82,7 @@ async function submitCredentials(
     throw await readApiError(response)
   }
 
-  return parseUser(await response.json(), response.status)
+  return currentUserAfterAuth(response)
 }
 
 export function register(input: RegisterInput): Promise<User> {

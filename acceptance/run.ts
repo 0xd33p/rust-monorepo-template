@@ -12,6 +12,7 @@ import {
   tracesDir,
   videosDir,
 } from './config'
+import { runAdmin } from './admin'
 import { runIsolation } from './isolation'
 import { runMainJourneys } from './journey'
 import { runOnboarding } from './onboarding'
@@ -73,6 +74,10 @@ async function main(): Promise<void> {
     console.log(`Acceptance run ${runId} against ${baseUrl}`)
     console.log(`Password for generated Users: ${acceptancePassword}`)
     await runOnboarding(run, browser, runId, abortController.signal)
+    if (shuttingDown) {
+      throw new Error('acceptance interrupted')
+    }
+    await runAdmin(run, browser, runId, abortController.signal)
     if (shuttingDown) {
       throw new Error('acceptance interrupted')
     }

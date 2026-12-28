@@ -30,7 +30,7 @@
 │   │       ├── auth/         # Registration, sign-in, password policy, sessions, throttling, me, logout
 │   │       ├── health/       # GET /api/health and GET /api/ready
 │   │       ├── notes/        # Permission-gated, owner-scoped Note create, list and delete
-│   │       ├── rbac/         # Permission catalogue and permission-gated User extractor
+│   │       ├── rbac/         # Permission catalogue, extractor, effective permissions, role management API
 │   │       └── setup/        # First-run setup status, token validation and admin onboarding
 │   └── tests/
 │       ├── common/           # Shared HTTP-seam test harness
@@ -59,6 +59,7 @@
 │   │   ├── auth/             # AuthScreen, SessionErrorScreen, SignedInShell, error map, styles
 │   │   ├── setup/            # Vietnamese first-run SetupScreen and error map
 │   │   ├── notes/            # NotesScreen, composer, list, delete confirmation, error map, styles
+│   │   ├── admin/            # Vietnamese role-management screen, role form/list, permission catalogue, error map
 │   │   ├── App.css
 │   │   └── index.css
 │   ├── public/favicon.svg
@@ -71,6 +72,7 @@
 │   ├── stack.ts, process.ts  # Starts and stops PostgreSQL, backend, frontend
 │   ├── journey.ts, recording.ts # 390px and 1440px journeys, trace/video capture
 │   ├── onboarding.ts         # First-run setup journey at 390px and 1440px on a clean database
+│   ├── admin.ts, admin/      # Role-management and permission-gating journeys at 390px and 1440px
 │   ├── isolation.ts          # Two isolated contexts and ownership checks
 │   ├── ui.ts, assertions.ts, config.ts
 │   └── artifacts/            # Ignored result.json, screenshots, traces, video, logs
@@ -98,6 +100,7 @@ flowchart LR
     Auth["Auth API<br/>register / login / me / logout"]
     Setup["Setup API<br/>status / admin onboarding"]
     Notes["Notes API<br/>create / list / delete<br/>permission-gated, owner-scoped"]
+    Admin["Admin API<br/>permissions / roles CRUD<br/>roles:manage gated"]
     Health["GET /api/health<br/>liveness, no database"]
     Ready["GET /api/ready<br/>SELECT 1"]
     Postgres[("PostgreSQL 19<br/>users, instance_setup, roles, permissions, role_permissions, user_roles, notes, login_throttle, tower_sessions.session")]
@@ -107,11 +110,13 @@ flowchart LR
     Backend --> Auth
     Backend --> Setup
     Backend --> Notes
+    Backend --> Admin
     Backend --> Health
     Backend --> Ready
     Auth -->|"SQLx queries + server-side sessions"| Postgres
     Setup -->|"SQLx setup state, User and role transaction"| Postgres
     Notes -->|"SQLx permission and owner-scoped queries"| Postgres
+    Admin -->|"SQLx catalogue, role CRUD, row-locked guards"| Postgres
     Ready -->|"runtime database check"| Postgres
     Health -.->|"does not touch"| Postgres
 ```
@@ -134,10 +139,11 @@ _Avoid_: account, member.
 - Registration writes a User and assigns the built-in `member` role in one transaction; registration and sign-in both start a fresh opaque session in `tower_sessions.session` and rotate the session identifier. The session record expires at the earlier of the sliding idle deadline and the fixed absolute deadline; a background task deletes expired records. Unsafe `/api` methods pass through the CSRF middleware before handlers.
 - Every `/api/auth/*` request is limited per client IP by an in-process fixed-window limiter. Consecutive failed sign-ins for one User persist a temporary lockout in `login_throttle` (PostgreSQL); successful sign-in clears the failure count. Per-IP limits are process-local for the single-instance MVP and key on the TCP peer address.
 - `health`, `auth`, `setup`, `notes`, and `rbac` are the features; `cli` holds operator subcommands that run without the HTTP server. Flat Core RBAC tables store unlimited custom roles, a fixed permission catalogue, role grants, and User role assignments. Built-in `admin` and `member` roles are protected by database triggers; the migration backfills existing Users into `member` and registration assigns it transactionally.
-- The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, so revocations apply on the next request; it gates Note verbs without bypassing owner-scoped SQL. `notes:update` and `roles:manage` have no routes yet.
+- The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, so revocations apply on the next request; it gates Note verbs without bypassing owner-scoped SQL. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
+- `GET /api/permissions` and `GET/POST/PUT/DELETE /api/roles` require `roles:manage` and manage unlimited custom roles with trimmed, case-insensitively unique names and catalogue permission sets. Built-in roles stay immutable in the API and database; assigned roles cannot be deleted. Role mutations lock the `instance_setup` singleton row: edits that would remove the last assignment granting `roles:manage` return `409 last_admin_required`, and deleting an assigned role returns `409 role_in_use`. Role and permission changes emit structured logs without secrets. `notes:update` has no route yet.
 - First-run setup is stored in the singleton `instance_setup` row; `completed_at is null` is the sole source of truth for whether onboarding is required. `SETUP_TOKEN` is optional configuration (16-256 non-whitespace characters when set); `/api/setup/status` reports pending and token-configured state, and `/api/setup/admin` hashes the password before locking the setup row `FOR UPDATE`, creates the admin User with the built-in `admin` role, and sets `completed_at` and `owner_user_id` atomically. The frontend fetches setup status before session loading and shows a Vietnamese onboarding screen while setup is pending.
 - `notes-backend admin grant <email>` is an operator CLI that runs without the HTTP server, connects through `DATABASE_URL`, and shares the `instance_setup` row lock with onboarding to grant the built-in `admin` role without handling passwords; passwords and tokens are never logged.
-- There is currently no role-management API or UI or User role-assignment API.
+- The signed-in header shows a lazy-loaded Vietnamese admin screen only when `GET /api/auth/me` includes `roles:manage`: it lists the permission catalogue and roles, creates/edits/deletes custom roles, and keeps admin controls hidden from other Users while the server enforces every endpoint. There is currently no User role-assignment API/UI or protected-owner API guard.
 - `acceptance/` drives the real stack through Playwright on the same-origin `/api` path at 390px and 1440px, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
 
 ## Decisions
@@ -146,7 +152,7 @@ _Avoid_: account, member.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
 - **Ownership**: every note belongs to one user. Every query is scoped to the signed-in user, and another user's note is reported as `404`. Permissions gate the verb and never bypass ownership.
-- **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database.
+- **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database and role edits/deletes lock `instance_setup` to preserve at least one `roles:manage` holder.
 - **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding requires the operator-supplied `SETUP_TOKEN` in the JSON body, fails closed when it is unset, is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

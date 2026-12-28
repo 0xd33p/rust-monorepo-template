@@ -49,6 +49,39 @@ impl AppError {
         .with_field("email")
     }
 
+    pub fn role_name_taken() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "role_name_taken",
+            "A role with this name already exists.",
+        )
+        .with_field("name")
+    }
+
+    pub fn builtin_role_immutable() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "builtin_role_immutable",
+            "Built-in roles cannot be modified or deleted.",
+        )
+    }
+
+    pub fn role_in_use() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "role_in_use",
+            "The role is still assigned to a user.",
+        )
+    }
+
+    pub fn last_admin_required() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "last_admin_required",
+            "At least one user must retain roles:manage.",
+        )
+    }
+
     pub fn unauthorized() -> Self {
         Self::new(
             StatusCode::UNAUTHORIZED,

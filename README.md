@@ -66,12 +66,18 @@ Stop PostgreSQL with `docker compose down`. Use `docker compose down -v` to also
 - `POST /api/setup/admin` accepts `{"token","email","password"}`, requires same-origin CSRF and per-IP rate limiting, creates the first admin User with the built-in `admin` role, records it as the protected owner, completes setup, signs it in, and returns `201` with the User. It returns `400 bad_request`, `403 csrf_failed`, `403 invalid_setup_token`, `409 setup_completed`, `409 email_taken`, `422 validation_error`, `429 rate_limited`, or `503 setup_unavailable` as appropriate.
 - `POST /api/auth/register` accepts `{"email","password"}`, returns `201` with the User (`id`, `email`, `created_at`), starts a server-side session, and assigns the built-in `member` role in the same transaction. Duplicate normalized emails return `409` with `email_taken`; invalid input returns `422` with `validation_error` and `field`; throttling returns `429` with `rate_limited`.
 - `POST /api/auth/login` accepts `{"email","password"}`, returns `200` with the User, and starts a new session with a rotated session identifier. An unknown email or a wrong password returns the same `401` with `invalid_credentials`; per-IP throttling or a temporary lockout returns `429` with `rate_limited`.
-- `GET /api/auth/me` returns the signed-in User, or `401` with `unauthorized`.
+- `GET /api/auth/me` returns the signed-in User with id, email, creation time, and the sorted effective permission codes (`permissions`), or `401` with `unauthorized`.
 - `POST /api/auth/logout` requires a session, revokes only the current server-side session, clears the cookie, and returns `204`.
 - `GET /api/notes` requires a session and `notes:read`, and returns the signed-in User's Notes newest first, or `200 []`.
 - `POST /api/notes` requires `notes:create` and accepts `{"title","body"}`, returning `201` with the created Note (`id`, `title`, `body`, `created_at`). The title is trimmed and must be 1-120 characters; the body may be empty and is at most 10,000 characters; invalid input returns `422` with `validation_error` and `field`.
 - `DELETE /api/notes/{id}` requires `notes:delete` and returns `204` for the owner. A missing Note or one owned by another User returns `404` with `not_found`; an invalid UUID returns `400` with `bad_request`.
 - Guarded Note routes return `403` with `forbidden` when the signed-in User lacks the required permission, before parsing or validating input.
+- `GET /api/permissions` returns the fixed permission catalogue as `200` with sorted `{code, description}` entries.
+- `GET /api/roles` returns all roles as `200` with `{id, key, name, permissions, created_at}`; built-in roles have `key` `admin` or `member`, custom roles have `null`, and permissions are sorted.
+- `POST /api/roles` accepts `{"name","permissions"}`, trims the name to 1-64 characters, enforces case-insensitive unique names, accepts only permission codes from the catalogue, and returns `201` with the custom role. Conflicts return `409 role_name_taken` with `field: "name"`; invalid fields return `422 validation_error` with `field` `name` or `permissions`.
+- `PUT /api/roles/{id}` replaces a custom role's name and permissions and returns `200` with the role. Unknown roles return `404 not_found`, invalid UUIDs return `400 bad_request`, built-in roles return `409 builtin_role_immutable`, duplicate names return `409 role_name_taken`, and an edit that would remove the final `roles:manage` assignment returns `409 last_admin_required`.
+- `DELETE /api/roles/{id}` deletes an unassigned custom role and returns `204`. Built-in roles return `409 builtin_role_immutable`; roles still assigned to a User return `409 role_in_use`; unknown roles return `404 not_found`.
+- Management endpoints require a session and `roles:manage`: unauthenticated requests return `401 unauthorized` and Users without the permission return `403 forbidden` before input or path validation. Unsafe management requests also require the normal CSRF checks.
 - `GET /api/health` returns `200 {"status":"ok"}` without touching the database.
 - `GET /api/ready` checks PostgreSQL at runtime and returns `200 {"status":"ok"}`, or `503` with code `service_unavailable` when the check fails.
 - Unknown API routes return `404` with code `not_found`.
@@ -84,7 +90,7 @@ API errors use one JSON envelope:
 {"error":{"code":"validation_error","message":"The request contains invalid fields.","field":"email"}}
 ```
 
-`field` appears on `validation_error` and `email_taken` to identify the rejected input and is omitted from other errors. Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
+`field` appears on `validation_error`, `email_taken`, and `role_name_taken` to identify the rejected input and is omitted from other errors. Error codes and messages are stable English API values; the Vietnamese UI maps codes to interface copy.
 
 ## Roles and permissions
 
@@ -96,9 +102,11 @@ Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_p
 | `notes:read` | List own Notes | `GET /api/notes` |
 | `notes:update` | Future Note editing; seeded but unused | None |
 | `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
-| `roles:manage` | RBAC administration; seeded but unused | None |
+| `roles:manage` | RBAC administration | `/api/permissions`, `/api/roles` |
 
-The built-in `admin` role holds all five permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`. Custom roles and role assignments can be stored in the tables, but there is no role-management or assignment API/UI yet.
+The built-in `admin` role holds all five permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
+
+Users with `roles:manage` can manage custom roles through the API and the Vietnamese admin screen: list the permission catalogue and roles, create custom roles, edit their names and permissions, and delete unassigned custom roles. Built-in roles stay immutable in both the API and the database. Role updates and deletions run under the singleton `instance_setup` row lock: edits that would leave no User with `roles:manage` return `409 last_admin_required`, and deleting an assigned role returns `409 role_in_use` before assignments can disappear, so concurrent edits cannot remove the final capability. Role create, update, delete, permission grant/revoke, and last-admin rejection events are logged without secrets. The header shows the "Quản trị" navigation only when `GET /api/auth/me` includes `roles:manage`; the server remains authoritative for every management request. There is no User role-assignment API/UI yet.
 
 A permission-aware extractor checks the required permission with a live SQL query before request-body or path validation, after CSRF and authentication checks. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. Permissions gate only the verb: every Note query stays owner-scoped, and another User's Note remains `404` even with all Note permissions.
 
@@ -123,7 +131,7 @@ Run the built binary directly as `notes-backend admin grant <email>` with `DATAB
 
 ## Auth limitations and security
 
-Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. First-run onboarding and the operator `admin grant` recovery CLI are available; there is no admin UI or role-management and role-assignment API/UI yet, so custom roles and assignments beyond onboarding and recovery are currently managed in the database.
+Registration and sign-in use local email and password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope. First-run onboarding, the operator `admin grant` recovery CLI, and role management through the API and Vietnamese admin screen are available. User role assignment and protected-owner enforcement are not built yet, so assigning Users to custom roles beyond onboarding and recovery is still an operator SQL action.
 
 Sessions are opaque server-side records in PostgreSQL. Sign-in and registration rotate the session identifier, activity extends the idle timeout, an absolute lifetime caps every session, and a background task deletes expired session records while the server runs. The cookie stores no User data and the browser never receives an API token. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, has no `Domain`, and is `Secure` unless `COOKIE_SECURE=false` is set for local HTTP development.
 
@@ -177,14 +185,14 @@ bun run acceptance
 
 `bun run acceptance` starts PostgreSQL through Docker Compose when it is not already running, recreates the dedicated `starter_acceptance` database for a clean run, starts the Axum backend with a fixed `SETUP_TOKEN` and the Vite frontend, and drives headless Chromium against the real same-origin `/api` path with no API, database, or frontend mocks. It stops the processes it started afterward and exits non-zero on any failure. It requires ports `3000` and `5173` to be free. The run raises `AUTH_IP_MAX_REQUESTS` to `1000` because all isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
 
-The driver first covers first-run onboarding at 390px and 1440px on the clean database: Vietnamese setup copy, password confirmation mismatch, validation and wrong-token errors, successful admin creation with automatic sign-in, and the setup screen hidden after completion. It then covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation and persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
+The driver first covers first-run onboarding at 390px and 1440px on the clean database: Vietnamese setup copy, password confirmation mismatch, validation and wrong-token errors, successful admin creation with automatic sign-in, and the setup screen hidden after completion. It then signs in as the onboarded admin at 390px and 1440px and covers the admin screen: permission catalogue and built-in roles, Vietnamese role-name validation, creating and editing a custom role, confirmed deletion, hidden admin controls for a member, and server `403 forbidden` enforcement on management endpoints. It then covers registration with automatic sign-in, Vietnamese registration and Note validation, Note creation and persistence across reload, cancelling deletion without a request, confirming deletion, sign-out and sign-in again, the generic sign-in error, and two isolated browser contexts proving each User sees only their own Notes and cannot delete the other's Note.
 
 Each run clears and regenerates `acceptance/artifacts/`:
 
 - `result.json` — machine-readable pass/fail scenario and check output.
-- `screenshots/` — 390px and 1440px views including onboarding, validation, created and deleted Note, login error, and isolation states.
-- `traces/` — Playwright traces for each main journey and onboarding width.
-- `videos/onboarding-1440.webm` and `videos/main-1440.webm` — desktop journey videos.
+- `screenshots/` — 390px and 1440px views including onboarding, admin role management and hidden-member controls, validation, created and deleted Note, login error, and isolation states.
+- `traces/` — Playwright traces for each onboarding, admin, main, and isolation run.
+- `videos/onboarding-1440.webm`, `videos/admin-1440.webm`, and `videos/main-1440.webm` — desktop journey videos.
 - `logs/` — backend and frontend logs.
 
 Artifacts are untracked and excluded by `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.

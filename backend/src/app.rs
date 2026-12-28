@@ -16,7 +16,7 @@ use crate::{
     error::AppError,
     features::{
         auth::{self, session::to_time_duration},
-        health, notes, setup,
+        health, notes, rbac, setup,
     },
     state::AppState,
 };
@@ -53,6 +53,7 @@ pub fn router(state: AppState) -> Router {
         .merge(auth::routes(state.clone()))
         .merge(setup::routes(state.clone()))
         .merge(notes::routes())
+        .merge(rbac::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::session::enforce_lifetime,

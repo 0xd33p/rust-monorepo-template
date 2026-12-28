@@ -1,4 +1,4 @@
-import { parseUser, type User } from './auth'
+import { fetchCurrentUser, parseUserSummary, type User } from './auth'
 import { ApiError, apiFetch, isRecord, readApiError } from './client'
 
 export interface SetupStatus {
@@ -49,5 +49,15 @@ export async function createFirstAdmin(input: SetupAdminInput): Promise<User> {
     throw await readApiError(response)
   }
 
-  return parseUser(await response.json(), response.status)
+  return resolveCurrentUser(response)
+}
+
+async function resolveCurrentUser(response: Response): Promise<User> {
+  const body: unknown = await response.json()
+  parseUserSummary(body, response.status)
+  const user = await fetchCurrentUser()
+  if (user === null) {
+    throw new ApiError(response.status, 'unauthorized')
+  }
+  return user
 }

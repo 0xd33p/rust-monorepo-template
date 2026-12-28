@@ -1,10 +1,10 @@
 # Features
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the code on 2026-12-27; that is not a production test. Tick a feature only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the code on 2026-12-28; that is not a production test. Tick a feature only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
 
-The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue; there is no role-management or user role-assignment UI yet, while operators can recover admin access with the `admin grant` CLI.
+The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue. Users with `roles:manage` can manage custom roles through the API and a Vietnamese admin screen, while operators can recover admin access with the `admin grant` CLI; user role assignment and protected-owner API guards are not built yet.
 
 ## Sign in and account
 
@@ -60,11 +60,11 @@ Code: `auth`, `setup`, `notes`, `rbac`, `cli`
 | ✅ | Setup token protection | Try setup with no token configured, a wrong or missing token, malformed input, an existing email, a replayed request, or two concurrent requests | Unset token returns `503 setup_unavailable`, wrong token `403 invalid_setup_token`, validation `422`, existing email `409 email_taken`, and only one replay/concurrent request can win; after completion setup stays permanently disabled with `409 setup_completed` |
 | ✅ | Setup status and unavailable UI | Request `GET /api/setup/status`, and open `/` while setup is pending with and without `SETUP_TOKEN` | Status is public, rate-limited, `Cache-Control: no-store`, and reports `required`/`token_configured`; the UI shows the Vietnamese setup screen, a clear unavailable message without a configured token, and never shows setup after completion |
 | ✅ | Registration during pending setup | Register a User before onboarding completes, then complete setup with a different email | Registration succeeds and assigns only `member`; onboarding never promotes the existing email and the member keeps Notes access |
-| 🟡 | Unlimited roles and fixed permissions | Inspect `permissions` and `roles` after startup, then insert a custom role via SQL | The migration seeds exactly five permissions and built-in `admin`/`member` roles; custom roles can be stored, but no role-management API or UI exists yet |
+| ✅ | Unlimited roles and fixed permissions | Sign in as an admin, open "Quản trị", view the permission catalogue and built-in roles, then create, edit, and delete a custom role | The migration seeds exactly five permissions and built-in `admin`/`member` roles; custom roles have trimmed case-insensitively unique 1-64 character names, valid permission sets, and the API returns the shared error envelope for conflicts and invalid input |
 | ✅ | Permission checks on Notes | Remove a User's `user_roles` rows (or use a role without the needed `notes:*` grant), then create, list or delete | Missing permission returns `403 forbidden` before body or path validation; multi-role grants combine, revocation applies on the next request, and another User's Note still returns `404` |
-| ❌ | Admin roles and permissions UI | None | Not built |
+| ✅ | Admin roles and permissions UI | Sign in with and without `roles:manage`, open `/`, press "Quản trị" when available | Users with `roles:manage` see "Quản trị", the permission catalogue, roles, and custom role create/edit/delete controls; other Users do not see the admin nav and management endpoints still return `403 forbidden` |
 | ❌ | User role assignment | None | Not built |
-| ❌ | Protected owner and last-admin guard | None | Not built |
+| 🟡 | Protected owner and last-admin guard | Try editing a custom role that is the final holder of `roles:manage`, including concurrent edits | Role edits that would remove the last `roles:manage` assignment return `409 last_admin_required` under the `instance_setup` row lock, and deleting an assigned role returns `409 role_in_use`; protected-owner protection for User assignments is not built yet |
 | ✅ | Operator `admin grant` recovery CLI | From `backend/`, run `cargo run -- admin grant <email>` for an existing User as an operator with `DATABASE_URL` configured | Missing argument, invalid email, or unknown User exits non-zero without creating a User or password; the command prints User ID, email, and creation time and waits for confirmation; declined confirmation aborts unchanged; confirmed grant adds the built-in `admin` role idempotently in one transaction under the setup lock, completes pending setup with `owner_user_id` set to that User, and concurrent onboarding cannot also win; passwords and tokens never appear in output |
 
 ## API and security
@@ -102,6 +102,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`
 - [ ] Verify Vietnamese validation errors and the generic sign-in error.
 - [ ] Verify two Users cannot see or delete each other's Notes.
 - [ ] Verify a User without a role gets `403 forbidden` on Notes while a `member` keeps access.
+- [ ] Verify admin role management at 390px and 1440px: permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, and hidden admin controls plus server `403 forbidden` for a member.
 - [ ] Verify the operator `admin grant` CLI for unknown User, declined confirmation, successful and idempotent grant, pending-setup completion, and concurrency with onboarding.
 - [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
 - [ ] Run backend checks, frontend checks, and browser acceptance before accepting.

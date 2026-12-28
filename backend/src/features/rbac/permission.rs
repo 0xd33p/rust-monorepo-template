@@ -25,4 +25,10 @@ impl Permission {
             Self::RolesManage => "roles:manage",
         }
     }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|permission| permission.code() == code)
+    }
 }
