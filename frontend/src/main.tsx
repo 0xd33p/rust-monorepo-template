@@ -6,19 +6,16 @@ import '@0xd33p/ui/styles.css'
 import App from './App.tsx'
 import { loadAdminInitialState } from './admin/session.ts'
 import { loadInitialState } from './bootstrap.ts'
-
-function isAdminPath(pathname: string): boolean {
-  return pathname === '/admin' || pathname.startsWith('/admin/')
-}
+import { isAdminPath } from './routing.ts'
 
 const adminPath = isAdminPath(window.location.pathname)
 const adminInitial = adminPath ? await loadAdminInitialState() : null
-const notesInitial = adminPath ? null : await loadInitialState()
+const appInitial = adminPath ? null : await loadInitialState()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App adminInitial={adminInitial} notesInitial={notesInitial} />
+      <App adminInitial={adminInitial} appInitial={appInitial} />
     </BrowserRouter>
   </StrictMode>,
 )

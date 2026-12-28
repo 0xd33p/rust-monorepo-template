@@ -2,15 +2,16 @@ import { Navigate, Route, Routes } from 'react-router'
 import AdminApp from './admin/AdminApp'
 import type { AdminState } from './admin/session'
 import type { AppState } from './bootstrap'
-import NotesApp from './notes/NotesApp'
+import { product } from './product'
+import SessionApp from './SessionApp'
 import './App.css'
 
 interface AppProps {
   adminInitial: AdminState | null
-  notesInitial: AppState | null
+  appInitial: AppState | null
 }
 
-export default function App({ adminInitial, notesInitial }: AppProps) {
+export default function App({ adminInitial, appInitial }: AppProps) {
   return (
     <Routes>
       <Route
@@ -26,8 +27,8 @@ export default function App({ adminInitial, notesInitial }: AppProps) {
       <Route
         path="/*"
         element={
-          notesInitial ? (
-            <NotesApp initialState={notesInitial} />
+          appInitial ? (
+            <SessionApp initialState={appInitial} product={product} />
           ) : (
             <Navigate to="/admin" replace />
           )

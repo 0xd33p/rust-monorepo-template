@@ -2,6 +2,7 @@ import type { Browser, Page } from 'playwright'
 import { AcceptanceRun, errorMessage, type Scenario } from './assertions'
 import { viewports, type Viewport } from './config'
 import { runAuthJourneySteps } from './main/auth'
+import { runNotesDataJourneySteps } from './main/notes-data'
 import { runSessionJourneySteps } from './main/session'
 import { runNoteComposerSteps } from './notes/composer'
 import { runNotesJourneySteps } from './notes/journey'
@@ -60,6 +61,7 @@ async function journey(
   const survivorBody = 'Nội dung còn lại sau đăng nhập lại.'
 
   await runAuthJourneySteps(scenario, page, viewport, email)
+  await runNotesDataJourneySteps(scenario, page, viewport, email)
   await runNoteComposerSteps(scenario, page, viewport, noteTitle, noteBody)
   await runNotesJourneySteps(scenario, page, viewport, {
     email,

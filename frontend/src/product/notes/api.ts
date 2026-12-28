@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, isRecord, readApiError } from './client'
+import { ApiError, apiFetch, isRecord, readApiError } from '../../api/client'
 
 export interface Note {
   id: string

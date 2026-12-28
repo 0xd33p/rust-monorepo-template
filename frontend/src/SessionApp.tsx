@@ -6,18 +6,18 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router'
-import type { User } from '../api/auth'
-import { SESSION_EXPIRED_MESSAGE } from '../api/messages'
-import AuthScreen, { type AuthMode } from '../auth/AuthScreen'
-import { loginPathFor, safeNextPath } from '../auth/next'
-import SessionErrorScreen from '../auth/SessionErrorScreen'
-import { loadSignedInSession } from '../auth/session'
-import { loadInitialState, type AppState } from '../bootstrap'
-import SetupScreen from '../setup/SetupScreen'
-import NotesShell from './NotesShell'
+import type { User } from './api/auth'
+import { SESSION_EXPIRED_MESSAGE } from './api/messages'
+import AuthScreen, { type AuthMode } from './auth/AuthScreen'
+import { loginPathFor, safeSignedInRedirect } from './auth/next'
+import SessionErrorScreen from './auth/SessionErrorScreen'
+import { loadInitialState, type AppState } from './bootstrap'
+import type { ProductModule } from './routing'
+import SetupScreen from './setup/SetupScreen'
 
-interface NotesAppProps {
+interface SessionAppProps {
   initialState: AppState
+  product: ProductModule
 }
 
 interface AuthRouteProps {
@@ -46,16 +46,18 @@ function AuthRoute({ mode, notice, onAuthenticated }: AuthRouteProps) {
   )
 }
 
-export default function NotesApp({ initialState }: NotesAppProps) {
+export default function SessionApp({
+  initialState,
+  product,
+}: SessionAppProps) {
   const [state, setState] = useState<AppState>(initialState)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const location = useLocation()
   const navigate = useNavigate()
 
   async function handleAuthenticated(user: User) {
-    const nextState = await loadSignedInSession(user)
-    setState(nextState)
     setNotice(undefined)
+    setState({ status: 'signed_in', user })
   }
 
   function handleSignedOut() {
@@ -134,10 +136,13 @@ export default function NotesApp({ initialState }: NotesAppProps) {
             />
           }
         />
-        <Route
-          path="notes"
-          element={<Navigate to={loginPathFor(location)} replace />}
-        />
+        {product.routes.map((route) => (
+          <Route
+            key={route.path}
+            path={route.path.slice(1)}
+            element={<Navigate to={loginPathFor(location)} replace />}
+          />
+        ))}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )
@@ -145,21 +150,33 @@ export default function NotesApp({ initialState }: NotesAppProps) {
 
   return (
     <Routes>
-      <Route
-        path="notes"
-        element={
-          <NotesShell
-            user={state.user}
-            initialNotes={state.notes}
-            onSignedOut={handleSignedOut}
-            onSessionExpired={handleSessionExpired}
+      {product.routes.map((route) => {
+        const Component = route.component
+        return (
+          <Route
+            key={route.path}
+            path={route.path.slice(1)}
+            element={
+              <Component
+                user={state.user}
+                onSignedOut={handleSignedOut}
+                onSessionExpired={handleSessionExpired}
+              />
+            }
           />
-        }
-      />
+        )
+      })}
       <Route
         path="*"
         element={
-          <Navigate to={safeNextPath(location.search) ?? '/notes'} replace />
+          <Navigate
+            to={safeSignedInRedirect(
+              location.pathname,
+              location.search,
+              product,
+            )}
+            replace
+          />
         }
       />
     </Routes>

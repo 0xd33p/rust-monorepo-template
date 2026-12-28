@@ -1,26 +1,23 @@
 import { Button } from '@0xd33p/ui'
-import { useState } from 'react'
-import { logout, type User } from '../api/auth'
-import { isUnauthorized } from '../api/client'
-import type { Note } from '../api/notes'
-import { authErrorMessage } from '../auth/messages'
-import '../app-shell.css'
-import NotesScreen from './NotesScreen'
+import { useState, type ReactNode } from 'react'
+import { logout, type User } from '../../api/auth'
+import { isUnauthorized } from '../../api/client'
+import { authErrorMessage } from '../../auth/messages'
+import '../../app-shell.css'
 
 interface NotesShellProps {
   user: User
-  initialNotes: Note[]
   onSignedOut: () => void
   onSessionExpired: () => void
+  children: ReactNode
 }
 
 export default function NotesShell({
   user,
-  initialNotes,
   onSignedOut,
   onSessionExpired,
+  children,
 }: NotesShellProps) {
-  const canReadNotes = user.permissions.includes('notes:read')
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -72,26 +69,7 @@ export default function NotesShell({
         </p>
       )}
 
-      {canReadNotes ? (
-        <NotesScreen
-          initialNotes={initialNotes}
-          onSessionExpired={onSessionExpired}
-        />
-      ) : (
-        <main className="notes-main">
-          <section className="notes-panel" aria-labelledby="no-notes-access">
-            <div className="panel-heading">
-              <p className="eyebrow">Quyền truy cập</p>
-              <h1 id="no-notes-access">
-                Tài khoản của bạn không có quyền sử dụng Sổ ghi chú
-              </h1>
-            </div>
-            <p className="lede">
-              Hãy liên hệ quản trị viên để được cấp quyền ghi chú phù hợp.
-            </p>
-          </section>
-        </main>
-      )}
+      {children}
     </div>
   )
 }
