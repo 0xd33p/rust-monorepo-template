@@ -1,4 +1,8 @@
-use std::{future::Future, time::Duration};
+use std::{
+    fmt::Display,
+    future::Future,
+    time::{Duration, Instant},
+};
 
 use sqlx::PgPool;
 use tokio::{
@@ -35,13 +39,41 @@ impl BackgroundTasks {
     }
 }
 
-pub fn spawn_session_cleanup(tasks: &mut BackgroundTasks, pool: PgPool, interval: Duration) {
+pub fn spawn_session_cleanup(
+    tasks: &mut BackgroundTasks,
+    pool: PgPool,
+    monitoring: Monitoring,
+    interval: Duration,
+) {
     let session_store = PostgresStore::new(pool);
+    let period = interval.max(Duration::from_millis(1));
     tasks.spawn(async move {
-        if let Err(error) = session_store.continuously_delete_expired(interval).await {
-            tracing::error!(error = %error, "session cleanup task stopped");
+        let mut ticker = tokio::time::interval(period);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        ticker.tick().await;
+        loop {
+            ticker.tick().await;
+            run_session_cleanup_cycle(&monitoring, || session_store.delete_expired()).await;
         }
     });
+}
+
+pub async fn run_session_cleanup_cycle<F, Fut, E>(monitoring: &Monitoring, cleanup: F)
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<(), E>>,
+    E: Display,
+{
+    let started = Instant::now();
+    let result = cleanup().await;
+    let duration = started.elapsed();
+    match result {
+        Ok(()) => monitoring.record_session_cleanup_success(duration),
+        Err(error) => {
+            tracing::error!(error = %error, "session cleanup cycle failed");
+            monitoring.record_session_cleanup_failure(duration);
+        }
+    }
 }
 
 pub fn spawn_monitoring_sampler(tasks: &mut BackgroundTasks, monitoring: Monitoring) {

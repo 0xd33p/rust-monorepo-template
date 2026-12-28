@@ -10,6 +10,7 @@ import {
 import { messages, type Viewport } from '../config'
 import { isOverviewRequestUrl } from './api'
 import { unavailableEmptyOverviewPayload } from './payloads'
+import { runBackgroundTaskErrorStep } from './telemetry'
 
 const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
 
@@ -223,6 +224,10 @@ export async function runScreenStates(
         'monitoring chart empty states',
       )
       await waitVisible(
+        page.getByText(messages.monitoringBackgroundEmpty, { exact: true }),
+        'monitoring background task empty state',
+      )
+      await waitVisible(
         page.getByText(messages.monitoringUnavailable, { exact: true }).first(),
         'monitoring unavailable telemetry state',
       )
@@ -240,4 +245,6 @@ export async function runScreenStates(
       assertEqual((await restored).status(), 200, 'restored overview status')
     },
   )
+
+  await runBackgroundTaskErrorStep(scenario, page)
 }

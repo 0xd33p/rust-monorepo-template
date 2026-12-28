@@ -9,6 +9,8 @@ import KpiCards from './kpis/KpiCards'
 import { MonitoringPoller } from './poller'
 import ResourcePanel from './resources/ResourcePanel'
 import ServiceStatus from './status/ServiceStatus'
+import AuthPanel from './telemetry/AuthPanel'
+import BackgroundTasksPanel from './telemetry/BackgroundTasksPanel'
 import './monitoring.css'
 
 const WINDOW_OPTIONS: Array<{ value: MonitoringWindow; label: string }> = [
@@ -117,6 +119,8 @@ export default function MonitoringScreen({
             <KpiCards overview={overview} />
             <ChartsPanel overview={overview} />
             <ResourcePanel overview={overview} />
+            <AuthPanel overview={overview} />
+            <BackgroundTasksPanel overview={overview} />
             <EndpointTable overview={overview} />
           </>
         )}

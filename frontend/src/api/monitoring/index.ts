@@ -3,6 +3,9 @@ import { parseOverview } from './parse'
 import type { MonitoringOverview, MonitoringWindow } from './types'
 
 export type {
+  AuthTelemetry,
+  BackgroundTaskStatus,
+  BackgroundTaskTelemetry,
   DatabasePoolTelemetry,
   DatabaseTelemetry,
   EndpointPerformance,

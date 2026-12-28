@@ -1,3 +1,4 @@
+mod auth_metrics;
 mod buckets;
 mod exposition;
 mod history;
@@ -5,7 +6,9 @@ mod http;
 mod metrics;
 mod overview;
 mod resources;
+mod session_cleanup_metrics;
 mod snapshot;
+mod telemetry;
 
 use std::{
     net::SocketAddr,
@@ -22,6 +25,9 @@ pub use history::{Clock, HistoryConfig, HistoryWindow, ManualClock, SystemClock}
 pub use http::record_request;
 pub use overview::router as routes;
 pub use resources::ProcessSample;
+pub use telemetry::{
+    AuthEvent, BackgroundTaskSnapshot, BackgroundTaskStatus, SESSION_CLEANUP_TASK,
+};
 
 use history::History;
 use resources::{ProcessSampler, ProcessSource, ResourcesSnapshot};
@@ -106,6 +112,27 @@ impl Monitoring {
         self.inner.render()
     }
 
+    pub fn record_auth_event(&self, event: AuthEvent) {
+        self.inner.record_auth_event(event);
+    }
+
+    pub fn auth_count(&self, event: AuthEvent) -> u64 {
+        self.inner.auth_count(event)
+    }
+
+    pub fn record_session_cleanup_success(&self, duration: Duration) {
+        let at = self.now();
+        self.inner.record_session_cleanup_success(at, duration);
+    }
+
+    pub fn record_session_cleanup_failure(&self, duration: Duration) {
+        self.inner.record_session_cleanup_failure(duration);
+    }
+
+    pub fn background_tasks(&self) -> Vec<BackgroundTaskSnapshot> {
+        self.inner.background_tasks()
+    }
+
     pub fn sample_interval(&self) -> Duration {
         self.config.interval
     }
@@ -150,6 +177,11 @@ impl Default for Monitoring {
     fn default() -> Self {
         Self::new()
     }
+}
+
+pub(super) fn round(value: f64, decimals: i32) -> f64 {
+    let factor = 10_f64.powi(decimals);
+    (value * factor).round() / factor
 }
 
 pub async fn bind_metrics_listener(addr: SocketAddr) -> std::io::Result<TcpListener> {

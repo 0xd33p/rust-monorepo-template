@@ -1,13 +1,18 @@
-use chrono::SecondsFormat;
 use serde::Serialize;
 
+use super::super::round;
 use super::super::{
-    HistoryWindow,
+    HistoryWindow, Monitoring,
     buckets::Buckets,
-    history::{Sample, WindowView, ratio},
-    resources::{PoolSample, ProcessSample, ResourcesSnapshot},
-    snapshot::{EndpointSnapshot, HttpSnapshot},
+    history::{WindowView, ratio},
+    resources::ResourcesSnapshot,
+    snapshot::HttpSnapshot,
 };
+use super::millis;
+use super::performance::{
+    DatabaseTelemetry, EndpointPerformance, PoolTelemetry, ProcessTelemetry, SeriesPoint,
+};
+use super::telemetry::{AuthTelemetry, BackgroundTaskTelemetry};
 
 #[derive(Serialize)]
 pub(super) struct OverviewResponse {
@@ -20,18 +25,33 @@ pub(super) struct OverviewResponse {
     process: ProcessTelemetry,
     database: DatabaseTelemetry,
     endpoints: Vec<EndpointPerformance>,
+    auth: AuthTelemetry,
+    background_tasks: Vec<BackgroundTaskTelemetry>,
+}
+
+pub(super) struct OverviewInput<'a> {
+    pub collected_at: String,
+    pub window: HistoryWindow,
+    pub database_ready: bool,
+    pub uptime_seconds: f64,
+    pub snapshot: &'a HttpSnapshot,
+    pub view: &'a WindowView,
+    pub resources: ResourcesSnapshot,
+    pub monitoring: &'a Monitoring,
 }
 
 impl OverviewResponse {
-    pub(super) fn new(
-        collected_at: String,
-        window: HistoryWindow,
-        database_ready: bool,
-        uptime_seconds: f64,
-        snapshot: &HttpSnapshot,
-        view: &WindowView,
-        resources: ResourcesSnapshot,
-    ) -> Self {
+    pub(super) fn new(input: OverviewInput<'_>) -> Self {
+        let OverviewInput {
+            collected_at,
+            window,
+            database_ready,
+            uptime_seconds,
+            snapshot,
+            view,
+            resources,
+            monitoring,
+        } = input;
         Self {
             collected_at,
             window: window.as_str(),
@@ -52,6 +72,12 @@ impl OverviewResponse {
                 .endpoints
                 .iter()
                 .map(EndpointPerformance::from_snapshot)
+                .collect(),
+            auth: AuthTelemetry::from_monitoring(monitoring),
+            background_tasks: monitoring
+                .background_tasks()
+                .iter()
+                .map(BackgroundTaskTelemetry::from_snapshot)
                 .collect(),
         }
     }
@@ -119,129 +145,18 @@ impl HttpKpis {
 }
 
 #[derive(Serialize)]
-struct LatencyPercentiles {
+pub(super) struct LatencyPercentiles {
     p50: f64,
     p95: f64,
     p99: f64,
 }
 
 impl LatencyPercentiles {
-    fn from_buckets(buckets: &Buckets) -> Self {
+    pub(super) fn from_buckets(buckets: &Buckets) -> Self {
         Self {
             p50: millis(buckets.quantile(0.50)),
             p95: millis(buckets.quantile(0.95)),
             p99: millis(buckets.quantile(0.99)),
         }
     }
-}
-
-#[derive(Serialize)]
-struct SeriesPoint {
-    timestamp: String,
-    request_rate: f64,
-    latency_ms: LatencyPercentiles,
-    rate_5xx: f64,
-    in_flight_requests: u64,
-    count_429: u64,
-    cpu_percent: Option<f64>,
-    resident_memory_bytes: Option<u64>,
-    pool_utilization: Option<f64>,
-}
-
-impl SeriesPoint {
-    fn from_sample(sample: &Sample) -> Self {
-        Self {
-            timestamp: sample
-                .timestamp
-                .to_rfc3339_opts(SecondsFormat::Millis, true),
-            request_rate: round(sample.request_rate(), 3),
-            latency_ms: LatencyPercentiles::from_buckets(&sample.buckets),
-            rate_5xx: round(sample.rate_5xx(), 4),
-            in_flight_requests: sample.in_flight,
-            count_429: sample.count_429,
-            cpu_percent: sample
-                .process
-                .cpu_ratio
-                .map(|ratio| round(ratio * 100.0, 3)),
-            resident_memory_bytes: sample.process.resident_memory_bytes,
-            pool_utilization: sample
-                .pool_utilization()
-                .map(|utilization| round(utilization, 4)),
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct ProcessTelemetry {
-    cpu_percent: Option<f64>,
-    resident_memory_bytes: Option<u64>,
-    threads: Option<u64>,
-    open_fds: Option<u64>,
-}
-
-impl ProcessTelemetry {
-    fn from_sample(sample: ProcessSample) -> Self {
-        Self {
-            cpu_percent: sample.cpu_ratio.map(|ratio| round(ratio * 100.0, 3)),
-            resident_memory_bytes: sample.resident_memory_bytes,
-            threads: sample.threads,
-            open_fds: sample.open_fds,
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct DatabaseTelemetry {
-    pool: Option<PoolTelemetry>,
-}
-
-#[derive(Serialize)]
-struct PoolTelemetry {
-    size: u64,
-    idle: u64,
-    active: u64,
-    max: u64,
-}
-
-impl PoolTelemetry {
-    fn from_sample(sample: PoolSample) -> Self {
-        Self {
-            size: sample.size,
-            idle: sample.idle,
-            active: sample.active,
-            max: sample.max,
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct EndpointPerformance {
-    method: String,
-    route: String,
-    requests: u64,
-    p95_latency_ms: f64,
-    rate_5xx: f64,
-    count_429: u64,
-}
-
-impl EndpointPerformance {
-    fn from_snapshot(endpoint: &EndpointSnapshot) -> Self {
-        Self {
-            method: endpoint.method.clone(),
-            route: endpoint.route.clone(),
-            requests: endpoint.requests,
-            p95_latency_ms: millis(endpoint.p95_seconds),
-            rate_5xx: ratio(endpoint.count_5xx, endpoint.requests),
-            count_429: endpoint.count_429,
-        }
-    }
-}
-
-fn millis(seconds: f64) -> f64 {
-    round(seconds * 1000.0, 3)
-}
-
-fn round(value: f64, decimals: i32) -> f64 {
-    let factor = 10_f64.powi(decimals);
-    (value * factor).round() / factor
 }

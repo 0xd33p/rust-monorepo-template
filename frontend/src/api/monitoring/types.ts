@@ -48,6 +48,26 @@ export interface EndpointPerformance {
   count_429: number
 }
 
+export type BackgroundTaskStatus = 'pending' | 'healthy' | 'error'
+
+export interface AuthTelemetry {
+  sign_in_success: number
+  sign_in_failure: number
+  sign_in_lockout: number
+  rate_limited: number
+  registration: number
+  setup_completed: number
+  csrf_rejected: number
+}
+
+export interface BackgroundTaskTelemetry {
+  name: string
+  status: BackgroundTaskStatus
+  last_success_at: string | null
+  last_duration_ms: number | null
+  consecutive_failures: number
+}
+
 export interface MonitoringSeriesPoint {
   timestamp: string
   request_rate: number
@@ -70,4 +90,6 @@ export interface MonitoringOverview {
   process: ProcessTelemetry
   database: DatabaseTelemetry
   endpoints: EndpointPerformance[]
+  auth: AuthTelemetry
+  background_tasks: BackgroundTaskTelemetry[]
 }

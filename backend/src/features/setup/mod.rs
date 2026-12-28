@@ -15,7 +15,10 @@ use crate::{
     config::SetupToken,
     error::AppError,
     extract::ApiJson,
-    features::auth::{self, AuthBackend, UserResponse},
+    features::{
+        auth::{self, AuthBackend, UserResponse},
+        monitoring::AuthEvent,
+    },
     state::AppState,
 };
 
@@ -130,5 +133,8 @@ async fn create_admin(
     )
     .await?;
 
+    state
+        .monitoring
+        .record_auth_event(AuthEvent::SetupCompleted);
     Ok((StatusCode::CREATED, Json(user.into())))
 }

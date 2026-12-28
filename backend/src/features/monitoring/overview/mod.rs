@@ -1,4 +1,6 @@
+mod performance;
 mod response;
+mod telemetry;
 
 use axum::{
     Json, Router,
@@ -17,7 +19,11 @@ use crate::{
     state::AppState,
 };
 
-use response::OverviewResponse;
+use response::{OverviewInput, OverviewResponse};
+
+pub(super) fn millis(seconds: f64) -> f64 {
+    super::round(seconds * 1000.0, 3)
+}
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/monitoring/overview", get(overview))
@@ -50,15 +56,16 @@ async fn overview(
     let now = state.monitoring.now();
     let view = state.monitoring.window(window, now);
 
-    let body = OverviewResponse::new(
-        now.to_rfc3339_opts(SecondsFormat::Millis, true),
+    let body = OverviewResponse::new(OverviewInput {
+        collected_at: now.to_rfc3339_opts(SecondsFormat::Millis, true),
         window,
         database_ready,
         uptime_seconds,
-        &snapshot,
-        &view,
+        snapshot: &snapshot,
+        view: &view,
         resources,
-    );
+        monitoring: &state.monitoring,
+    });
 
     Ok(([(CACHE_CONTROL, "no-store")], Json(body)).into_response())
 }

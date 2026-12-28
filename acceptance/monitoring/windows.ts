@@ -68,6 +68,15 @@ export async function runWindowSwitching(
           '15m KPI value',
         )
         assertEqual(requestedWindow, '15m', 'requested 15m window')
+        const healthyTask = page.locator(
+          '[data-background-task="session_cleanup"][data-task-status="healthy"]',
+        )
+        await waitVisible(
+          healthyTask.getByText(messages.monitoringBackgroundHealthy, {
+            exact: true,
+          }),
+          'healthy background task after window switch',
+        )
         const path15m = await page
           .locator('[data-chart="traffic"] path')
           .getAttribute('d')

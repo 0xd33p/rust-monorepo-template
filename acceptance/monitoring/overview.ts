@@ -6,13 +6,10 @@ import {
   waitVisible,
   type Scenario,
 } from '../assertions'
-import { acceptancePassword, messages, type Viewport } from '../config'
-import {
-  createNoteAsAdmin,
-  fetchOverviewFromPage,
-  isOverviewRequestUrl,
-} from './api'
-import { assertOverviewContract } from './contract'
+import { messages, type Viewport } from '../config'
+import { createNoteAsAdmin, isOverviewRequestUrl } from './api'
+import { runOverviewPrivacyStep } from './privacy'
+import { runAuthCounterUpdateStep } from './telemetry'
 import { assertWindowSelected, runWindowSwitching } from './windows'
 
 export async function openMonitoringForAdmin(
@@ -147,6 +144,54 @@ export async function openMonitoringForAdmin(
       }
       await assertText(
         page.getByRole('heading', {
+          name: messages.monitoringAuthHeading,
+          exact: true,
+        }),
+        messages.monitoringAuthHeading,
+        'monitoring auth heading',
+      )
+      for (const label of messages.monitoringAuthLabels) {
+        await waitVisible(
+          page.getByText(label, { exact: true }),
+          `auth event ${label}`,
+        )
+      }
+      await assertText(
+        page.getByRole('heading', {
+          name: messages.monitoringBackgroundHeading,
+          exact: true,
+        }),
+        messages.monitoringBackgroundHeading,
+        'monitoring background heading',
+      )
+      const cleanupTask = page.locator(
+        '[data-background-task="session_cleanup"]',
+      )
+      await waitVisible(cleanupTask, 'session cleanup task card')
+      await waitVisible(
+        cleanupTask.getByText(messages.monitoringSessionCleanupLabel, {
+          exact: true,
+        }),
+        'session cleanup task label',
+      )
+      await waitVisible(
+        cleanupTask.getByText(messages.monitoringBackgroundPending, {
+          exact: true,
+        }),
+        'session cleanup pending status',
+      )
+      for (const label of [
+        messages.monitoringTaskLastSuccessLabel,
+        messages.monitoringTaskDurationLabel,
+        messages.monitoringTaskFailuresLabel,
+      ]) {
+        await waitVisible(
+          cleanupTask.getByText(label, { exact: true }),
+          `session cleanup field ${label}`,
+        )
+      }
+      await assertText(
+        page.getByRole('heading', {
           name: messages.monitoringEndpointsHeading,
           exact: true,
         }),
@@ -164,48 +209,15 @@ export async function openMonitoringForAdmin(
     },
   )
 
-  await scenario.step(
-    'returns the live overview contract with no cache and no sensitive data',
-    async () => {
-      const response = await fetchOverviewFromPage(page)
-      assertEqual(response.status, 200, 'admin overview status')
-      assertEqual(response.cacheControl, 'no-store', 'overview cache-control')
-      assertOverviewContract(response, viewport)
-      const secrets = [
-        adminEmail,
-        acceptancePassword,
-        secretTitle,
-        secretBody,
-        noteId,
-      ]
-      for (const secret of secrets) {
-        assertEqual(
-          response.text.includes(secret),
-          false,
-          `overview leaks ${secret}`,
-        )
-      }
-      const mainText = await page.locator('main.monitoring-main').innerText()
-      for (const secret of [adminEmail, acceptancePassword, secretTitle, secretBody]) {
-        assertEqual(
-          mainText.includes(secret),
-          false,
-          `monitoring screen leaks ${secret}`,
-        )
-      }
-      const routes = await page
-        .locator('.monitoring-table-wrap code')
-        .allTextContents()
-      for (const route of routes) {
-        assertEqual(
-          /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(route),
-          false,
-          `raw UUID in endpoint route ${route}`,
-        )
-        assertEqual(route.includes('?'), false, `query string in route ${route}`)
-      }
-    },
+  await runOverviewPrivacyStep(
+    scenario,
+    page,
+    viewport,
+    adminEmail,
+    secretTitle,
+    secretBody,
+    noteId,
   )
-
+  await runAuthCounterUpdateStep(scenario, page, viewport, runId)
   await runWindowSwitching(scenario, page)
 }
