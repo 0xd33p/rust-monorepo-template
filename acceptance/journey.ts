@@ -4,6 +4,7 @@ import {
   assertCount,
   assertEqual,
   assertInputValue,
+  assertPath,
   assertText,
   errorMessage,
   waitDetached,
@@ -12,6 +13,7 @@ import {
 } from './assertions'
 import {
   acceptancePassword,
+  baseUrl,
   messages,
   viewports,
   type Viewport,
@@ -33,7 +35,7 @@ import {
   submitCreateNote,
   submitLogin,
   submitRegister,
-  switchToLogin,
+  switchToRegister,
   waitForAlert,
   waitForSignedIn,
 } from './ui'
@@ -99,18 +101,43 @@ async function journey(
     }
   })
 
-  await scenario.step('opens the Vietnamese registration screen', async () => {
-    await openApp(page)
-    await waitVisible(
-      page.getByText('Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.'),
-      'registration description',
-    )
-    await assertCount(
-      page.getByRole('button', { name: 'Đăng ký', exact: true }),
-      1,
-      'register button count',
-    )
-  })
+  await scenario.step(
+    'routes the root and guards Notes with a safe return path',
+    async () => {
+      await openApp(page)
+      await page.goto(`${baseUrl}/notes?from=guard`, {
+        waitUntil: 'domcontentloaded',
+      })
+      await waitVisible(
+        page.getByRole('heading', { name: messages.loginHeading, exact: true }),
+        'login heading for guarded Notes',
+      )
+      const guarded = new URL(page.url())
+      assertEqual(guarded.pathname, '/login', 'guarded Notes redirect pathname')
+      assertEqual(
+        guarded.searchParams.get('next'),
+        '/notes?from=guard',
+        'guarded Notes redirect next',
+      )
+      await switchToRegister(page)
+      assertEqual(
+        new URL(page.url()).searchParams.get('next'),
+        '/notes?from=guard',
+        'register preserves next',
+      )
+      await waitVisible(
+        page.getByText(
+          'Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.',
+        ),
+        'registration description',
+      )
+      await assertCount(
+        page.getByRole('button', { name: 'Đăng ký', exact: true }),
+        1,
+        'register button count',
+      )
+    },
+  )
 
   await scenario.step(
     'shows Vietnamese registration validation errors and keeps input',
@@ -140,6 +167,13 @@ async function journey(
     await fillRegisterForm(page, email, acceptancePassword)
     await submitRegister(page)
     await waitForSignedIn(page, email)
+    const landed = new URL(page.url())
+    assertEqual(landed.pathname, '/notes', 'register landing path')
+    assertEqual(
+      landed.searchParams.get('from'),
+      'guard',
+      'safe next used after registration',
+    )
     await assertEmptyNotes(page)
   })
 
@@ -166,6 +200,18 @@ async function journey(
     await assertNoteCount(page, 1)
     await scenario.screenshot(page, `main-${viewport.label}-note-created`)
   })
+
+  await scenario.step(
+    'redirects signed-in auth and setup visits to Notes',
+    async () => {
+      for (const path of ['/login', '/register', '/setup']) {
+        await page.goto(`${baseUrl}${path}`, {
+          waitUntil: 'domcontentloaded',
+        })
+        await waitForSignedIn(page, email)
+      }
+    },
+  )
 
   await scenario.step('reload keeps the session and the Note', async () => {
     await reloadSignedIn(page, email)
@@ -212,7 +258,15 @@ async function journey(
   })
 
   await scenario.step('shows the generic sign-in error in Vietnamese', async () => {
-    await switchToLogin(page)
+    await page.goto(
+      `${baseUrl}/login?next=${encodeURIComponent('https://evil.example/steal')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    await waitVisible(
+      page.getByRole('heading', { name: messages.loginHeading, exact: true }),
+      'login heading with unsafe next',
+    )
+    assertPath(page, '/login', 'unsafe next stays on login')
     await fillLoginForm(page, email, 'wrong password 123')
     await submitLogin(page)
     await waitForAlert(page, messages.invalidCredentials, 'invalid credentials error')
@@ -223,6 +277,7 @@ async function journey(
     await fillLoginForm(page, email, acceptancePassword)
     await submitLogin(page)
     await waitForSignedIn(page, email)
+    assertEqual(new URL(page.url()).search, '', 'unsafe next ignored')
     await waitVisible(
       page.getByRole('heading', { name: survivorTitle, exact: true }),
       'note after signing in again',

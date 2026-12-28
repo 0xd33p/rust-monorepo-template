@@ -3,6 +3,7 @@ import {
   assertCount,
   assertEqual,
   assertInputValue,
+  assertPath,
   assertText,
   waitDetached,
   waitVisible,
@@ -180,10 +181,15 @@ export async function runOnboardingJourney(
       await desktopPage.reload({ waitUntil: 'domcontentloaded' })
       await waitVisible(
         desktopPage.getByRole('heading', {
-          name: messages.registerHeading,
+          name: messages.loginHeading,
           exact: true,
         }),
         'auth heading after setup completion',
+      )
+      assertPath(
+        desktopPage,
+        '/login',
+        'setup route redirects to login after completion',
       )
       await assertCount(
         desktopPage.getByRole('heading', {

@@ -9,11 +9,13 @@ import {
 import { authErrorMessage } from './messages'
 import './auth.css'
 
-type AuthMode = 'register' | 'login'
+export type AuthMode = 'register' | 'login'
 
 interface AuthScreenProps {
+  mode: AuthMode
   notice?: string
   onAuthenticated: (user: User) => Promise<void>
+  onModeChange: () => void
 }
 
 interface FormErrors {
@@ -24,10 +26,11 @@ interface FormErrors {
 }
 
 export default function AuthScreen({
+  mode,
   notice,
   onAuthenticated,
+  onModeChange,
 }: AuthScreenProps) {
-  const [mode, setMode] = useState<AuthMode>('register')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -39,10 +42,7 @@ export default function AuthScreen({
     if (submitting) {
       return
     }
-    setMode(isRegister ? 'login' : 'register')
-    setPassword('')
-    setConfirmPassword('')
-    setErrors({})
+    onModeChange()
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

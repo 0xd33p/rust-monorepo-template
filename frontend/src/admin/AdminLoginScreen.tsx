@@ -86,7 +86,7 @@ export default function AdminLoginScreen({
         </form>
 
         <p className="auth-switch">
-          <a className="admin-back-link" href="/">
+          <a className="admin-back-link" href="/notes">
             Về Sổ ghi chú
           </a>
         </p>

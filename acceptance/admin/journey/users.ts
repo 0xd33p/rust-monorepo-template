@@ -14,7 +14,7 @@ import {
 import { removeOwnerRoles, restoreOwnerAdminRole } from '../../database'
 import {
   adminSignOut,
-  openApp,
+  openRegister,
   registerAndWait,
   signOut,
   signInAtAdminPortal,
@@ -31,7 +31,7 @@ export async function runUserAssignmentSteps(
 ): Promise<void> {
   await scenario.step('prepares a member User and returns to admin', async () => {
     await adminSignOut(page)
-    await openApp(page)
+    await openRegister(page)
     await registerAndWait(page, targetEmail, acceptancePassword)
     await signOut(page)
     await signInAtAdminPortal(page, adminEmail, acceptancePassword)

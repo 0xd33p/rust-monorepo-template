@@ -24,7 +24,7 @@ export default function App({ adminInitial, notesInitial }: AppProps) {
         }
       />
       <Route
-        path="/"
+        path="/*"
         element={
           notesInitial ? (
             <NotesApp initialState={notesInitial} />
@@ -33,7 +33,6 @@ export default function App({ adminInitial, notesInitial }: AppProps) {
           )
         }
       />
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

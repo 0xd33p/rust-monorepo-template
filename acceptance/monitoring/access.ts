@@ -16,7 +16,6 @@ import {
   signInAtAdminPortal,
   submitAdminLogin,
   submitLogin,
-  switchToLogin,
   waitForAlert,
   waitForSignedIn,
 } from '../ui'
@@ -53,7 +52,6 @@ async function assertNoAdminNavigation(page: Page): Promise<void> {
 
 async function signInAtNotes(page: Page, email: string): Promise<void> {
   await openApp(page)
-  await switchToLogin(page)
   await fillLoginForm(page, email, acceptancePassword)
   await submitLogin(page)
 }
@@ -162,10 +160,10 @@ export async function runAccessMatrix(
         .click()
       await waitVisible(
         page.getByRole('heading', {
-          name: messages.registerHeading,
+          name: messages.loginHeading,
           exact: true,
         }),
-        'register heading after monitoring-only Notes sign-out',
+        'login heading after monitoring-only Notes sign-out',
       )
 
       await signInAtAdminPortal(page, managerEmail, acceptancePassword)
