@@ -2,7 +2,7 @@
 
 Full-stack starter monorepo with a **Rust/Axum** API, a **React/Vite** SPA, **PostgreSQL 19**, secure session auth, role-based access control, and first-run admin onboarding.
 
-> **Purpose & maintenance:** This file is the project front door: what the starter is, its feature highlights, quick start, configuration, and checks. Keep it short, scannable, and current; update it when user-facing features, stack versions, setup commands, configuration, or doc links change, and delete stale lines. Do not duplicate the API contract, RBAC rules, operations runbook, or acceptance checklist from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/FEATURES.md](docs/FEATURES.md); link to them instead.
+> **Scope:** Project front door: what the starter is, feature highlights, quick start, configuration, and checks; maintenance rules live in [AGENTS.md](AGENTS.md#documentation-maintenance).
 
 ## 🎯 Goal
 
@@ -32,6 +32,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
 | 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
+| 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, and merge-based update pull requests (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -92,6 +93,10 @@ bun run dev
 Open <http://localhost:5173>. Vite proxies `/api` to the backend on `127.0.0.1:3000`.
 
 Stop PostgreSQL with `docker compose down`, or remove its data volume with `docker compose down -v`.
+
+## 🧬 Downstream products
+
+Create a product from the latest Template release with shared Git history and a fetch-only `template` remote, then merge tagged Template releases in dedicated pull requests. See [Downstream products](docs/ARCHITECTURE.md#downstream-products) for the ownership boundary, extension surface, migration rules, and update procedure.
 
 ## 👑 First-run admin
 

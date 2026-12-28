@@ -23,6 +23,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 - `compose.yaml` runs PostgreSQL 19 for development with a health check, loopback-only port, and named volume.
 - `backend/.env.example` is committed; `backend/.env` is local and ignored. Backend configuration comes from environment variables.
 - Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling, the acceptance driver command, and Playwright.
+- **Ownership:** this repository is the Template. In a Downstream product, change only product-owned areas (`backend/src/product/`, `backend/tests/product/`, `frontend/src/product/`, `frontend/public/`, `acceptance/product/`, and new append-only `backend/migrations/` files); template code, published migrations, `backend/.sqlx/`, template tests, CI, tooling, configuration, and docs are template-owned. Fix shared defects here first. See [Downstream products](docs/ARCHITECTURE.md#downstream-products).
 - Shared Rust lints apply to the backend package: `unsafe_code = "forbid"` and `clippy::all = deny`.
 
 ## Documentation
@@ -91,6 +92,7 @@ To apply Rust formatting, use `cargo fmt --all` without `--check`. Do not bypass
 - Work on a branch and open a pull request to `main`.
 - Run the relevant checks before pushing; PRs must pass `CI` and `Commitlint`.
 - Merge with rebase so every commit keeps a compliant commitlint header. Never squash or create a merge commit with a non-compliant message, and never rewrite baseline `b64f28c`.
+- Exception for Downstream products: merge a tagged Template release with a merge commit and its default `Merge tag '...' into ...` message, which commitlint ignores locally and in CI. Never rebase or squash a Template update, and keep all other work rebased.
 - Reference `Closes #<n>` in the PR body; after merge, comment the result and verify or close the issue as described in `docs/agents/issue-tracker.md`.
 
 ## Local cleanup

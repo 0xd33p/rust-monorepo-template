@@ -35,6 +35,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run build
+      - name: Install root dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
       - name: Run root harness checks
         working-directory: .
         run: bun run test

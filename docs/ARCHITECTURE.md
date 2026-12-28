@@ -2,7 +2,7 @@
 
 Notes Starter is a full-stack monorepo with a Rust/Axum API, a React/TypeScript Vite SPA, and PostgreSQL 19. This document is a living map that gives agents and contributors a quick, comprehensive understanding of the codebase for navigation and effective contribution; update it as the system evolves.
 
-> **Maintenance:** Keep this file lean and current. Record only what is important, durable, and non-obvious enough to change how someone understands or changes the system; merge or rewrite entries as facts change and delete stale content. Feature behaviour belongs in issues, specs, and [FEATURES.md](FEATURES.md); hard-to-reverse trade-offs belong in `docs/adr/`. When in doubt, leave it out.
+> **Scope:** System architecture, API contract, operations, security, domain language, and durable decisions; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
 ## Contents
 
@@ -15,7 +15,7 @@ Notes Starter is a full-stack monorepo with a Rust/Axum API, a React/TypeScript 
 | [5. External Integrations](#5-external-integrations--apis) | Third-party dependencies |
 | [6. Deployment & Infrastructure](#6-deployment--infrastructure) | Configuration, setup, recovery, ownership transfer, CI |
 | [7. Security Considerations](#7-security-considerations) | Auth, sessions, CSRF, throttling, RBAC, ownership |
-| [8. Development & Testing](#8-development--testing-environment) | Local setup, SQLx cache, acceptance, checks, Notes removal |
+| [8. Development & Testing](#8-development--testing-environment) | Local setup, SQLx cache, acceptance, checks, downstream products, Notes removal |
 | [9. Future Considerations](#9-future-considerations--roadmap) | Known gaps and planned work |
 | [10. Project Identification](#10-project-identification) | Project metadata |
 | [11. Glossary / Acronyms](#11-glossary--acronyms) | Canonical terms and acronyms |
@@ -54,7 +54,7 @@ This section maps the repository by architectural layer and major functional are
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys and sample-product check
-│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts
+│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts, commitlint.test.ts
 │   ├── sample-product/      # Temporary-copy sample product generator, boundary check, and runner
 │   ├── recording.ts, assertions.ts, api.ts, config.ts, database.ts
 │   ├── onboarding.ts, onboarding/
@@ -282,7 +282,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 - **Type:** PostgreSQL 19, run locally through Docker Compose
 - **Purpose:** Domain data, authentication, RBAC, setup state, sessions, and sign-in throttling
 - **Key schemas/collections:** `users`, `instance_setup`, `roles`, `permissions`, `role_permissions`, `user_roles`, `notes`, `login_throttle`, `tower_sessions.session`
-- **Migrations:** SQLx migrations applied on backend startup
+- **Migrations:** SQLx migrations applied on backend startup; published migrations are append-only (see [Downstream products](#downstream-products))
 - **Schema facts:** built-in roles are protected by database triggers; custom role names are unique case-insensitively; `instance_setup.owner_user_id` uses `ON DELETE RESTRICT`
 
 SQLx queries in feature code are compile-time checked. The committed offline cache lives in `backend/.sqlx/`; `SQLX_OFFLINE=true` lets clean builds run without a live database.
@@ -503,7 +503,7 @@ The closed permission catalogue is mirrored by `rbac::Permission`, which combine
 
 ### SQLx offline cache
 
-SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL:
+SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache instead of editing or hand-merging generated files:
 
 ```sh
 cd backend
@@ -641,11 +641,81 @@ bun run sample-product
 
 The check copies the current files to a temporary directory, applies the documented forward-only Notes removal, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend, frontend, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; the check asserts the source repository's git status is unchanged and removes the temporary copy and throwaway database. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19.
 
+### Downstream products
+
+A **Template** is this upstream repository. A **Downstream product** shares its Git history, keeps its features in product-owned areas, and takes Template updates by merging tagged Template releases.
+
+#### Ownership and extension surface
+
+| Area | Owner | Extension surface |
+| --- | --- | --- |
+| `backend/src/product/` | Downstream product | Yes: backend product module contract |
+| `frontend/src/product/`, `frontend/public/` | Downstream product | Yes: frontend product module contract and its public assets |
+| `backend/tests/product/`, `acceptance/product/` | Downstream product | No: product backend and browser acceptance tests |
+| New `backend/migrations/<UTC timestamp>_<description>.sql` files | Downstream product | No: append-only product migrations |
+| Configuration variables and required upgrade steps | Template | Yes: changes to required setup or upgrade steps |
+| Everything else | Template | No: shared code, published migrations, `backend/.sqlx/`, template tests, acceptance harness, docs, CI, and tooling |
+
+Template code depends on product-owned modules only through the extension surface: the backend product module exports (`routes`, `ProductDatabaseOperation`, `ProductPermission`, and permission wrapper types implementing the Template `RequiredPermission` trait, re-exported from `backend/src/product/`) and the frontend `defineProductModule` contract (`name`, `pageTitle`, `logo`, `homePath`, `permissionLabels`, `authCopy`, and `routes`). While the version is below 1.0, a breaking change to the extension surface, configuration, or required upgrade steps raises the minor version; compatible changes and fixes raise the patch version. Template and product migrations share one history: template migrations must never assume a product migration has not run and must not reference product tables.
+
+#### Create a product
+
+Create an empty repository on GitHub, then clone the Template and start from the latest release tag so Git shares history:
+
+```sh
+git clone https://github.com/0xd33p/rust-monorepo-template.git my-product
+cd my-product
+git checkout -B main v0.1.0
+git remote rename origin template
+git remote set-url --push template DISABLED
+git remote add origin <product-repository-url>
+git push -u origin main
+```
+
+`DISABLED` is a non-existent push URL that makes accidental pushes to the Template fail; fetch releases and tags explicitly with `git fetch template --tags`. Do not use GitHub's "Use this template" action or a squashed import: both discard the shared history needed to merge later releases.
+
+#### Take a Template update
+
+Take one tagged Template release at a time in a dedicated pull request, separate from product feature work:
+
+```sh
+git fetch template --tags
+git switch main
+git pull --ff-only origin main
+git switch -c chore/template-v0.2.0
+git merge --no-commit v0.2.0
+```
+
+Resolve conflicts, regenerate `backend/.sqlx/` against the migrated database (see [SQLx offline cache](#sqlx-offline-cache)) instead of editing or hand-merging generated files, then finish the merge with its default message and run the product checks:
+
+```sh
+git add -A
+git commit --no-edit
+```
+
+Push the branch and open the pull request. Merge it with a merge commit; never squash or rebase a Template update. The default merge message `Merge tag 'v0.2.0' into ...` is ignored by commitlint locally and in CI. Template updates use a merge commit because it records the tagged release as a second parent. Rebasing or squashing an update discards that parent, so Git no longer knows which Template release the product contains, the next update replays the same history, and resolved conflicts can return. All other work, in the Template and in Downstream products, keeps the rebase rule.
+
+#### Release a Template version
+
+Release only after all checks pass on `main`. Tag the semantic version (`git tag -a vX.Y.Z -m vX.Y.Z`) and publish a GitHub Release whose notes cover:
+
+- **Security fixes:** advisories addressed, dependency updates, and any accepted audit exceptions.
+- **Migrations:** new Template migrations and what a product migration must do.
+- **Configuration:** added, changed, or removed environment variables.
+- **Extension surface:** product module contract, configuration, or upgrade-step changes, and whether the version is minor or patch.
+- **Required product actions:** concrete steps before or after merging, such as SQLx cache regeneration, permission or data migration, environment changes, or repository settings.
+
+#### Migrations
+
+Published migrations are append-only in both repositories: never edit or delete a migration that has been applied. Add migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_description.sql`), not sequence-style suffixes, so Template and product migrations rarely collide. SQLx 0.9 applies unapplied migrations even when their version is lower than the latest applied migration, so a Template migration older than an applied product migration still applies. Regenerate `backend/.sqlx/` after a merge or a removal.
+
+#### Shared and emergency fixes
+
+Fix shared defects in the Template first, release the fix, and take the tagged release in the Downstream product through the normal update pull request. For an emergency, a Downstream product may apply the fix locally first, then submit the same change to the Template; when the Template release arrives, take the Template version and remove the local duplicate.
+
 ### Removing the Notes sample
 
 Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Remove it forward-only: keep every published migration, including `backend/migrations/20261227000003_create_notes.sql`, and never reset a deployed database to match a shortened history.
-
-Add product migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_description.sql`), not sequence-style suffixes, so template and product migrations rarely collide. SQLx 0.9 applies unapplied migrations even when their version is lower than the latest applied one, so template migrations must never assume a product migration has not run and must not reference product tables.
 
 1. **Backend product module:** delete `backend/src/product/notes/` and `backend/tests/product/`; remove Notes routes, permissions, guards, and database operations from `backend/src/product/`, and add the replacement feature and its tests under those product-owned paths. Template feature code and template tests need no edits.
 2. **Forward migration:** add `backend/migrations/<UTC timestamp>_remove_notes.sql` using this SQL, which SQLx executes in the migration transaction:
@@ -664,13 +734,7 @@ Add product migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_
    ```
    The trigger is disabled only inside the migration transaction and restored before commit, so the application gains no reusable bypass. Fresh databases apply the original Notes migration and then this removal; existing databases apply only the removal, preserving Users, custom Roles, and unrelated grants while removing built-in and custom `notes:*` grants, `notes:*` permissions, and the `notes` table. Built-in Role protection is active again immediately after the transaction.
 3. **Feature permission and UI:** add any new product permission in another product migration (insert into `permissions`, grant `admin`, and grant `member` only for ordinary permissions), register its backend route and guard in `backend/src/product/`, and configure its route, home path, permission labels, auth copy, branding, and public assets under `frontend/src/product/` and `frontend/public/`. Delete `frontend/src/product/notes/` and replace product-owned acceptance files under `acceptance/product/`.
-4. **SQLx cache:** after deleting Notes queries, regenerate the offline cache instead of editing generated files by hand:
-   ```sh
-   cd backend
-   DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features
-   DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
-   SQLX_OFFLINE=true cargo check
-   ```
+4. **SQLx cache:** after deleting Notes queries, regenerate the offline cache against the migrated database instead of editing generated files by hand (see [SQLx offline cache](#sqlx-offline-cache)); a clean build with `SQLX_OFFLINE=true` must pass.
 5. **Verify:** run the backend and frontend checks above; `/api/health`, `/api/ready`, auth, RBAC, admin, and monitoring remain working. From the repository root, `bun run sample-product` repeats this procedure in a temporary copy, regenerates the SQLx cache, and runs the sample product's backend, frontend, and root checks without touching the working tree.
 
 ## 9. Future Considerations / Roadmap
@@ -687,11 +751,17 @@ Add product migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_
 - **Project Name:** Notes Starter
 - **Repository URL:** <https://github.com/0xd33p/rust-monorepo-template>
 - **Primary Contact/Team:** Repository maintainers
-- **Date of Last Update:** 2026-12-28
+- **Date of Last Update:** 2026-12-29
 
 ## 11. Glossary / Acronyms
 
 ### Domain language
+
+**Template**: This upstream repository; it owns the shared foundation (authentication, sessions, CSRF, throttling, RBAC, first-run setup, monitoring, admin portal, CI, and shared tooling) and publishes tagged releases.
+_Avoid_: starter, boilerplate, upstream package.
+
+**Downstream product**: A product repository that shares Git history with the Template, owns its features, permissions, routes, navigation, branding, copy, tests, and append-only migrations in product-owned areas, and takes Template updates by merging tagged releases.
+_Avoid_: consumer app, fork, derived copy.
 
 **Note**: A text entry with a title and body, owned by exactly one user.
 _Avoid_: memo, item, card.
@@ -716,6 +786,7 @@ _Avoid_: account.
 
 ## 12. Architectural Decisions
 
+- **Foundation packaging**: the foundation is not split into published crates or npm packages. Authentication, RBAC, setup, monitoring, migrations, and the admin portal share application state and one PostgreSQL schema, so package extraction would add versioning and release overhead before a second Downstream product proves the interfaces; Downstream products share Git history and merge tagged Template releases instead.
 - **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Sessions expire after 7 days idle and 30 days absolute, both configurable. OIDC, email verification, password reset, MFA, and passkeys are out of MVP scope.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
