@@ -94,6 +94,24 @@ export async function signInAsAdmin(
     'requires a fresh admin login at /admin',
     async () => {
       await openAdminPortal(page)
+      const loginButton = page.getByRole('button', {
+        name: messages.adminLoginSubmit,
+        exact: true,
+      })
+      assertEqual(
+        await loginButton.evaluate(
+          (element) => getComputedStyle(element).fontWeight,
+        ),
+        '700',
+        'admin login button design-system weight',
+      )
+      assertEqual(
+        await page
+          .getByLabel('Email', { exact: true })
+          .evaluate((element) => getComputedStyle(element).fontSize),
+        '15px',
+        'admin login input design-system size',
+      )
       await assertText(
         page.getByText(messages.adminLoginDescription, { exact: true }),
         messages.adminLoginDescription,
