@@ -6,7 +6,7 @@ use axum::{
 };
 use url::Url;
 
-use crate::{error::AppError, state::AppState};
+use crate::{error::AppError, features::monitoring::AuthEvent, state::AppState};
 
 pub async fn protect(
     State(state): State<AppState>,
@@ -14,6 +14,7 @@ pub async fn protect(
     next: Next,
 ) -> Result<Response, AppError> {
     if is_unsafe(request.method()) && !is_valid(&request, &state.app_origin) {
+        state.monitoring.record_auth_event(AuthEvent::CsrfRejected);
         return Err(AppError::csrf_failed());
     }
 

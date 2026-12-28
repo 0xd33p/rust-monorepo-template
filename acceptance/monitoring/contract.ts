@@ -147,4 +147,44 @@ export function assertOverviewContract(
     false,
     'monitoring overview route excluded from endpoints',
   )
+  const auth = body.auth as Record<string, unknown>
+  for (const field of [
+    'sign_in_success',
+    'sign_in_failure',
+    'sign_in_lockout',
+    'rate_limited',
+    'registration',
+    'setup_completed',
+    'csrf_rejected',
+  ]) {
+    assertEqual(typeof auth[field], 'number', `auth ${field} field`)
+  }
+  const backgroundTasks = body.background_tasks as Array<Record<string, unknown>>
+  assertEqual(Array.isArray(backgroundTasks), true, 'background_tasks array')
+  const cleanup = backgroundTasks.find(
+    (task) => task.name === 'session_cleanup',
+  )
+  assertEqual(cleanup !== undefined, true, 'session_cleanup task field')
+  assertEqual(
+    ['pending', 'healthy', 'error'].includes(String(cleanup?.status)),
+    true,
+    'session_cleanup status field',
+  )
+  assertEqual(
+    cleanup?.last_success_at === null ||
+      typeof cleanup?.last_success_at === 'string',
+    true,
+    'session_cleanup last_success_at field',
+  )
+  assertEqual(
+    cleanup?.last_duration_ms === null ||
+      typeof cleanup?.last_duration_ms === 'number',
+    true,
+    'session_cleanup last_duration_ms field',
+  )
+  assertEqual(
+    typeof cleanup?.consecutive_failures,
+    'number',
+    'session_cleanup consecutive_failures field',
+  )
 }

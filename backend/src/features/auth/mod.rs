@@ -9,7 +9,12 @@ use axum_login::AuthSession;
 use serde::Deserialize;
 use tower_sessions::Session;
 
-use crate::{error::AppError, extract::ApiJson, features::rbac, state::AppState};
+use crate::{
+    error::AppError,
+    extract::ApiJson,
+    features::{monitoring::AuthEvent, rbac},
+    state::AppState,
+};
 
 mod backend;
 pub mod password;
@@ -75,6 +80,7 @@ async fn register(
     )
     .await?;
 
+    state.monitoring.record_auth_event(AuthEvent::Registration);
     Ok((StatusCode::CREATED, Json(user.into())))
 }
 
@@ -90,8 +96,12 @@ async fn login(
     };
     let user = match auth_session.authenticate(credentials).await {
         Ok(Some(user)) => user,
-        Ok(None) => return Err(AppError::invalid_credentials()),
+        Ok(None) => {
+            state.monitoring.record_auth_event(AuthEvent::SignInFailure);
+            return Err(AppError::invalid_credentials());
+        }
         Err(axum_login::Error::Backend(BackendError::RateLimited)) => {
+            state.monitoring.record_auth_event(AuthEvent::SignInLockout);
             return Err(AppError::rate_limited());
         }
         Err(error) => {
@@ -109,6 +119,7 @@ async fn login(
     )
     .await?;
 
+    state.monitoring.record_auth_event(AuthEvent::SignInSuccess);
     Ok((StatusCode::OK, Json(user.into())))
 }
 

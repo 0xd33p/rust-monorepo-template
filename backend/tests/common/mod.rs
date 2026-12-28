@@ -206,6 +206,12 @@ pub async fn setup_with_monitoring(pool: PgPool) -> (Router, Monitoring) {
     (setup_router(state).await, monitoring)
 }
 
+pub async fn setup_with_monitoring_instance(pool: PgPool, monitoring: Monitoring) -> Router {
+    let mut state = state(pool);
+    state.monitoring = monitoring;
+    setup_router(state).await
+}
+
 pub async fn setup_with_lifetimes(
     pool: PgPool,
     cookie_secure: bool,
@@ -227,6 +233,15 @@ pub async fn setup_with_throttle(pool: PgPool, throttle: ThrottleConfig) -> Rout
 
 pub async fn setup_with_setup_token(pool: PgPool, setup_token: Option<&str>) -> Router {
     setup_router(state_with_setup_token(pool, setup_token)).await
+}
+
+pub async fn setup_with_monitoring_and_setup_token(
+    pool: PgPool,
+    setup_token: Option<&str>,
+) -> (Router, Monitoring) {
+    let state = state_with_setup_token(pool, setup_token);
+    let monitoring = state.monitoring.clone();
+    (setup_router(state).await, monitoring)
 }
 
 pub async fn setup_with_setup_token_and_throttle(

@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Utc};
 use prometheus::{
     CounterVec, Encoder, Gauge, GaugeVec, HistogramVec, IntGaugeVec, Registry, TextEncoder,
     register_counter_vec_with_registry, register_gauge_with_registry,
@@ -7,8 +8,11 @@ use prometheus::{
 };
 use sqlx::PgPool;
 
+use super::auth_metrics::AuthMetrics;
 use super::resources::{PoolSample, ProcessSource, ResourcesSnapshot};
+use super::session_cleanup_metrics::SessionCleanupMetrics;
 use super::snapshot::{HttpRaw, HttpSnapshot, http_raw, http_snapshot};
+use super::telemetry::{AuthEvent, BackgroundTaskSnapshot};
 
 pub(super) struct Metrics {
     registry: Registry,
@@ -22,6 +26,8 @@ pub(super) struct Metrics {
     process_threads: Option<GaugeVec>,
     process_open_fds: Option<GaugeVec>,
     database_pool_connections: IntGaugeVec,
+    auth: AuthMetrics,
+    session_cleanup: SessionCleanupMetrics,
     pool: Option<PgPool>,
     process: ProcessSource,
 }
@@ -88,6 +94,8 @@ impl Metrics {
             &["state"],
             registry
         )?;
+        let auth = AuthMetrics::new(&registry)?;
+        let session_cleanup = SessionCleanupMetrics::new(&registry)?;
 
         let started_at = Instant::now();
         uptime_seconds.set(0.0);
@@ -104,6 +112,8 @@ impl Metrics {
             process_threads,
             process_open_fds,
             database_pool_connections,
+            auth,
+            session_cleanup,
             pool,
             process,
         })
@@ -127,6 +137,26 @@ impl Metrics {
         self.http_request_duration_seconds
             .with_label_values(&labels)
             .observe(duration.as_secs_f64());
+    }
+
+    pub(super) fn record_auth_event(&self, event: AuthEvent) {
+        self.auth.record(event);
+    }
+
+    pub(super) fn auth_count(&self, event: AuthEvent) -> u64 {
+        self.auth.count(event)
+    }
+
+    pub(super) fn record_session_cleanup_success(&self, at: DateTime<Utc>, duration: Duration) {
+        self.session_cleanup.record_success(at, duration);
+    }
+
+    pub(super) fn record_session_cleanup_failure(&self, duration: Duration) {
+        self.session_cleanup.record_failure(duration);
+    }
+
+    pub(super) fn background_tasks(&self) -> Vec<BackgroundTaskSnapshot> {
+        vec![self.session_cleanup.snapshot()]
     }
 
     pub(super) fn render(&self) -> Result<Vec<u8>, prometheus::Error> {

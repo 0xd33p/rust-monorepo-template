@@ -13,7 +13,7 @@ use axum::{
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{error::AppError, state::AppState};
+use crate::{error::AppError, features::monitoring::AuthEvent, state::AppState};
 
 const MAX_TRACKED_IPS: usize = 10_000;
 
@@ -79,6 +79,7 @@ pub async fn limit_by_ip(
         state.throttle.auth_ip_max_requests,
         state.throttle.auth_ip_window,
     ) {
+        state.monitoring.record_auth_event(AuthEvent::RateLimited);
         return Err(AppError::rate_limited());
     }
 

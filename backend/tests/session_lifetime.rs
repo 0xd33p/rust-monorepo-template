@@ -3,7 +3,10 @@ mod common;
 use std::time::Duration;
 
 use axum::{Router, http::StatusCode};
-use notes_backend::background::{BackgroundTasks, spawn_session_cleanup};
+use notes_backend::{
+    background::{BackgroundTasks, spawn_session_cleanup},
+    features::monitoring::Monitoring,
+};
 use sqlx::PgPool;
 
 async fn register_cookie(app: &Router, email: &str) -> String {
@@ -97,8 +100,14 @@ async fn background_cleanup_removes_expired_sessions_and_stops_cleanly(pool: PgP
 
     tokio::time::sleep(Duration::from_millis(300)).await;
 
+    let monitoring = Monitoring::with_pool(pool.clone());
     let mut tasks = BackgroundTasks::new();
-    spawn_session_cleanup(&mut tasks, pool.clone(), Duration::from_millis(25));
+    spawn_session_cleanup(
+        &mut tasks,
+        pool.clone(),
+        monitoring,
+        Duration::from_millis(25),
+    );
     let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
     loop {
         let count: i64 = sqlx::query_scalar("select count(*) from tower_sessions.session")

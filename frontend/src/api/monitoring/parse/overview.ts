@@ -1,22 +1,18 @@
-import { ApiError, isRecord } from '../client'
+import { ApiError, isRecord } from '../../client'
 import type {
   DatabasePoolTelemetry,
   DatabaseTelemetry,
   EndpointPerformance,
   HttpKpis,
   LatencyPercentiles,
-  MonitoringOverview,
   MonitoringSeriesPoint,
   MonitoringWindow,
   ProcessTelemetry,
   ServiceStatus,
-} from './types'
+} from '../types'
+import { isFiniteNumber, parseOptionalNumber } from './primitives'
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function parseService(value: unknown, status: number): ServiceStatus {
+export function parseService(value: unknown, status: number): ServiceStatus {
   if (
     isRecord(value) &&
     typeof value.status === 'string' &&
@@ -46,7 +42,7 @@ function parseLatency(value: unknown, status: number): LatencyPercentiles {
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseHttp(value: unknown, status: number): HttpKpis {
+export function parseHttp(value: unknown, status: number): HttpKpis {
   if (
     isRecord(value) &&
     isFiniteNumber(value.request_rate) &&
@@ -65,17 +61,7 @@ function parseHttp(value: unknown, status: number): HttpKpis {
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseOptionalNumber(value: unknown, status: number): number | null {
-  if (value === null) {
-    return null
-  }
-  if (isFiniteNumber(value)) {
-    return value
-  }
-  throw new ApiError(status, 'invalid_response')
-}
-
-function parseProcess(value: unknown, status: number): ProcessTelemetry {
+export function parseProcess(value: unknown, status: number): ProcessTelemetry {
   if (!isRecord(value)) {
     throw new ApiError(status, 'invalid_response')
   }
@@ -114,7 +100,10 @@ function parsePool(
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseDatabase(value: unknown, status: number): DatabaseTelemetry {
+export function parseDatabase(
+  value: unknown,
+  status: number,
+): DatabaseTelemetry {
   if (!isRecord(value)) {
     throw new ApiError(status, 'invalid_response')
   }
@@ -123,7 +112,10 @@ function parseDatabase(value: unknown, status: number): DatabaseTelemetry {
   }
 }
 
-function parseEndpoint(value: unknown, status: number): EndpointPerformance {
+export function parseEndpoint(
+  value: unknown,
+  status: number,
+): EndpointPerformance {
   if (
     isRecord(value) &&
     typeof value.method === 'string' &&
@@ -145,14 +137,17 @@ function parseEndpoint(value: unknown, status: number): EndpointPerformance {
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseWindow(value: unknown, status: number): MonitoringWindow {
+export function parseWindow(
+  value: unknown,
+  status: number,
+): MonitoringWindow {
   if (value === '5m' || value === '15m' || value === '1h') {
     return value
   }
   throw new ApiError(status, 'invalid_response')
 }
 
-function parseSeriesPoint(
+export function parseSeriesPoint(
   value: unknown,
   status: number,
 ): MonitoringSeriesPoint {
@@ -177,30 +172,6 @@ function parseSeriesPoint(
         status,
       ),
       pool_utilization: parseOptionalNumber(value.pool_utilization, status),
-    }
-  }
-  throw new ApiError(status, 'invalid_response')
-}
-
-export function parseOverview(body: unknown, status: number): MonitoringOverview {
-  if (
-    isRecord(body) &&
-    typeof body.collected_at === 'string' &&
-    Array.isArray(body.endpoints) &&
-    Array.isArray(body.series)
-  ) {
-    return {
-      collected_at: body.collected_at,
-      window: parseWindow(body.window, status),
-      service: parseService(body.service, status),
-      http: parseHttp(body.http, status),
-      window_kpis: parseHttp(body.window_kpis, status),
-      series: body.series.map((point) => parseSeriesPoint(point, status)),
-      process: parseProcess(body.process, status),
-      database: parseDatabase(body.database, status),
-      endpoints: body.endpoints.map((endpoint) =>
-        parseEndpoint(endpoint, status),
-      ),
     }
   }
   throw new ApiError(status, 'invalid_response')

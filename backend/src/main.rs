@@ -65,6 +65,7 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
     spawn_session_cleanup(
         &mut background_tasks,
         state.pool.clone(),
+        state.monitoring.clone(),
         SESSION_CLEANUP_INTERVAL,
     );
     spawn_monitoring_sampler(&mut background_tasks, state.monitoring.clone());

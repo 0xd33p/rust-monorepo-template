@@ -26,6 +26,16 @@ export function unavailableEmptyOverviewPayload() {
     },
     database: { pool: null },
     endpoints: [],
+    auth: {
+      sign_in_success: 0,
+      sign_in_failure: 0,
+      sign_in_lockout: 0,
+      rate_limited: 0,
+      registration: 0,
+      setup_completed: 0,
+      csrf_rejected: 0,
+    },
+    background_tasks: [],
   }
 }
 
@@ -92,5 +102,37 @@ export function windowedOverviewPayload(window: keyof typeof WINDOW_RATES) {
     },
     database: { pool: { size: 2, idle: 1, active: 1, max: 10 } },
     endpoints: [],
+    auth: {
+      sign_in_success: 3,
+      sign_in_failure: 2,
+      sign_in_lockout: 1,
+      rate_limited: 0,
+      registration: 4,
+      setup_completed: 1,
+      csrf_rejected: 1,
+    },
+    background_tasks: [
+      {
+        name: 'session_cleanup',
+        status: 'healthy',
+        last_success_at: '2026-01-01T00:00:00.000Z',
+        last_duration_ms: 12.5,
+        consecutive_failures: 0,
+      },
+    ],
   }
+}
+
+export function errorBackgroundTaskOverviewPayload() {
+  const payload = windowedOverviewPayload('5m')
+  payload.background_tasks = [
+    {
+      name: 'session_cleanup',
+      status: 'error',
+      last_success_at: '2026-01-01T00:00:00.000Z',
+      last_duration_ms: 25,
+      consecutive_failures: 2,
+    },
+  ]
+  return payload
 }
