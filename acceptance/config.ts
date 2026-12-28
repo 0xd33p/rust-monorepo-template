@@ -165,6 +165,7 @@ export const messages = {
   adminDeleteConfirm: 'Xóa vai trò này?',
   adminConfirmDelete: 'Xác nhận xóa',
   adminUserSearchLabel: 'Tìm theo email',
+  adminUserSearchRequired: 'Vui lòng nhập email cần tìm.',
   adminUserSearchSubmit: 'Tìm người dùng',
   adminSaveRoles: 'Lưu vai trò',
   adminOwnerBadge: 'Chủ sở hữu được bảo vệ',

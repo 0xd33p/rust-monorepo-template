@@ -1,17 +1,14 @@
-import type { Page, Response } from 'playwright'
+import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
+  assertFontSize,
   assertText,
   waitVisible,
   type Scenario,
-} from '../../assertions'
-import {
-  acceptancePassword,
-  messages,
-  type Viewport,
-} from '../../config'
-import { removeOwnerRoles, restoreOwnerAdminRole } from '../../database'
+} from '../../../assertions'
+import { acceptancePassword, messages, type Viewport } from '../../../config'
+import { removeOwnerRoles, restoreOwnerAdminRole } from '../../../database'
 import {
   adminSignOut,
   openRegister,
@@ -19,8 +16,21 @@ import {
   signOut,
   signInAtAdminPortal,
   waitForAlert,
-} from '../../ui'
-import { openAdminUsers, signInAs, userItem } from './session'
+} from '../../../ui'
+import {
+  assertDescribedByText,
+  assertDesignButton,
+  assertDesignCheckboxLabel,
+  assertDesignField,
+} from '../design-system'
+import { openAdminUsers, signInAs, userItem } from '../session'
+import {
+  findUser,
+  findUserWithLoading,
+  saveUserRoles,
+  saveUserRolesWithLoading,
+  searchUser,
+} from './actions'
 
 export async function runUserAssignmentSteps(
   scenario: Scenario,
@@ -38,8 +48,59 @@ export async function runUserAssignmentSteps(
     await openAdminUsers(page)
   })
 
+  await scenario.step(
+    'shows design-system user search controls and validation ARIA',
+    async () => {
+      const searchInput = page.getByLabel(messages.adminUserSearchLabel, {
+        exact: true,
+      })
+      await assertDesignField(
+        searchInput,
+        page.getByText(messages.adminUserSearchLabel, { exact: true }).first(),
+        'user search input',
+      )
+      await assertDesignButton(
+        page.getByRole('button', {
+          name: messages.adminUserSearchSubmit,
+          exact: true,
+        }),
+        'user search submit',
+      )
+      const response = await searchUser(page, '')
+      await assertEqual(response.status(), 422, 'empty user search status')
+      await waitForAlert(
+        page,
+        messages.adminUserSearchRequired,
+        'empty user search error',
+      )
+      assertEqual(
+        await searchInput.getAttribute('aria-invalid'),
+        'true',
+        'empty user search aria-invalid',
+      )
+      await assertDescribedByText(
+        searchInput,
+        messages.adminUserSearchRequired,
+        'empty user search describedby',
+      )
+      const errorAlert = page
+        .getByRole('alert')
+        .filter({ hasText: messages.adminUserSearchRequired })
+      await assertText(
+        errorAlert,
+        messages.adminUserSearchRequired,
+        'user search error alert',
+      )
+      await assertFontSize(
+        errorAlert,
+        '13px',
+        'user search error design-system size',
+      )
+    },
+  )
+
   await scenario.step('searches Users by email and assigns the Admin role', async () => {
-    const { response: searchResponse, item } = await findUser(
+    const { response: searchResponse, item } = await findUserWithLoading(
       page,
       targetEmail.toUpperCase(),
       targetEmail,
@@ -50,6 +111,10 @@ export async function runUserAssignmentSteps(
     const admin = item.getByRole('checkbox', { name: /Admin/ })
     await assertEqual(await member.isChecked(), true, 'member role checked')
     await assertEqual(await admin.isChecked(), false, 'admin role unchecked')
+    await assertDesignCheckboxLabel(
+      item.getByText('Member', { exact: true }),
+      'role checkbox label',
+    )
     await assertCount(
       item.getByText(messages.adminOwnerBadge, { exact: true }),
       0,
@@ -57,7 +122,14 @@ export async function runUserAssignmentSteps(
     )
 
     await admin.check()
-    const saveResponse = await saveUserRoles(page, targetEmail)
+    await assertDesignButton(
+      item.getByRole('button', {
+        name: messages.adminSaveRoles,
+        exact: true,
+      }),
+      'save user roles button',
+    )
+    const saveResponse = await saveUserRolesWithLoading(page, targetEmail)
     await assertEqual(saveResponse.status(), 200, 'save user roles status')
     await waitVisible(
       item.getByText(messages.adminUserSaved, { exact: true }),
@@ -152,48 +224,4 @@ export async function runUserAssignmentSteps(
       'revoked user roles status',
     )
   })
-}
-
-async function findUser(
-  page: Page,
-  email: string,
-  expectedEmail: string,
-  headingLabel: string,
-): Promise<{ response: Response; item: ReturnType<typeof userItem> }> {
-  const response = await searchUser(page, email)
-  const item = userItem(page, expectedEmail)
-  await waitVisible(
-    item.getByRole('heading', { name: expectedEmail, exact: true }),
-    headingLabel,
-  )
-  return { response, item }
-}
-
-async function searchUser(page: Page, email: string): Promise<Response> {
-  await page
-    .getByLabel(messages.adminUserSearchLabel, { exact: true })
-    .fill(email)
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'GET' &&
-      new URL(response.url()).pathname === '/api/users',
-  )
-  await page
-    .getByRole('button', { name: messages.adminUserSearchSubmit, exact: true })
-    .click()
-  return responsePromise
-}
-
-async function saveUserRoles(page: Page, email: string): Promise<Response> {
-  const item = userItem(page, email)
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      new URL(response.url()).pathname.startsWith('/api/users/') &&
-      new URL(response.url()).pathname.endsWith('/roles'),
-  )
-  await item
-    .getByRole('button', { name: messages.adminSaveRoles, exact: true })
-    .click()
-  return responsePromise
 }
