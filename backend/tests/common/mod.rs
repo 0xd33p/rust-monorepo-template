@@ -111,6 +111,7 @@ fn state_with_settings(
     throttle: ThrottleConfig,
     setup_token: Option<SetupToken>,
 ) -> AppState {
+    let monitoring = Monitoring::with_pool(pool.clone());
     AppState {
         pool,
         app_origin: APP_ORIGIN.to_owned(),
@@ -120,7 +121,7 @@ fn state_with_settings(
         throttle,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
         setup_token,
-        monitoring: Monitoring::new(),
+        monitoring,
     }
 }
 

@@ -21,6 +21,24 @@ export interface HttpKpis {
   count_429: number
 }
 
+export interface ProcessTelemetry {
+  cpu_percent: number | null
+  resident_memory_bytes: number | null
+  threads: number | null
+  open_fds: number | null
+}
+
+export interface DatabasePoolTelemetry {
+  size: number
+  idle: number
+  active: number
+  max: number
+}
+
+export interface DatabaseTelemetry {
+  pool: DatabasePoolTelemetry | null
+}
+
 export interface EndpointPerformance {
   method: string
   route: string
@@ -34,6 +52,8 @@ export interface MonitoringOverview {
   collected_at: string
   service: ServiceStatus
   http: HttpKpis
+  process: ProcessTelemetry
+  database: DatabaseTelemetry
   endpoints: EndpointPerformance[]
 }
 
@@ -90,6 +110,67 @@ function parseHttp(value: unknown, status: number): HttpKpis {
   throw new ApiError(status, 'invalid_response')
 }
 
+function parseOptionalNumber(
+  value: unknown,
+  status: number,
+): number | null {
+  if (value === null) {
+    return null
+  }
+  if (isFiniteNumber(value)) {
+    return value
+  }
+  throw new ApiError(status, 'invalid_response')
+}
+
+function parseProcess(value: unknown, status: number): ProcessTelemetry {
+  if (!isRecord(value)) {
+    throw new ApiError(status, 'invalid_response')
+  }
+  return {
+    cpu_percent: parseOptionalNumber(value.cpu_percent, status),
+    resident_memory_bytes: parseOptionalNumber(
+      value.resident_memory_bytes,
+      status,
+    ),
+    threads: parseOptionalNumber(value.threads, status),
+    open_fds: parseOptionalNumber(value.open_fds, status),
+  }
+}
+
+function parsePool(
+  value: unknown,
+  status: number,
+): DatabasePoolTelemetry | null {
+  if (value === null) {
+    return null
+  }
+  if (
+    isRecord(value) &&
+    isFiniteNumber(value.size) &&
+    isFiniteNumber(value.idle) &&
+    isFiniteNumber(value.active) &&
+    isFiniteNumber(value.max)
+  ) {
+    return {
+      size: value.size,
+      idle: value.idle,
+      active: value.active,
+      max: value.max,
+    }
+  }
+  throw new ApiError(status, 'invalid_response')
+}
+
+function parseDatabase(value: unknown, status: number): DatabaseTelemetry {
+  if (!isRecord(value)) {
+    throw new ApiError(status, 'invalid_response')
+  }
+  return {
+    pool: parsePool(value.pool, status),
+  }
+}
+
 function parseEndpoint(value: unknown, status: number): EndpointPerformance {
   if (
     isRecord(value) &&
@@ -122,6 +203,8 @@ function parseOverview(body: unknown, status: number): MonitoringOverview {
       collected_at: body.collected_at,
       service: parseService(body.service, status),
       http: parseHttp(body.http, status),
+      process: parseProcess(body.process, status),
+      database: parseDatabase(body.database, status),
       endpoints: body.endpoints.map((endpoint) =>
         parseEndpoint(endpoint, status),
       ),

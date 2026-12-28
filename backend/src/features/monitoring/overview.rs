@@ -8,6 +8,7 @@ use axum::{
 use chrono::{SecondsFormat, Utc};
 use serde::Serialize;
 
+use super::resources::{PoolSample, ProcessSample};
 use crate::{
     features::rbac::{MonitoringRead, PermissionUser},
     state::AppState,
@@ -25,6 +26,7 @@ async fn overview(
         .fetch_one(&state.pool)
         .await
         .is_ok();
+    let resources = state.monitoring.resources();
     let snapshot = state.monitoring.snapshot();
     let uptime_seconds = state.monitoring.uptime_seconds();
     let request_rate = if uptime_seconds > 0.0 {
@@ -65,6 +67,10 @@ async fn overview(
             in_flight_requests: snapshot.in_flight,
             count_429: snapshot.count_429,
         },
+        process: ProcessTelemetry::from_sample(resources.process),
+        database: DatabaseTelemetry {
+            pool: resources.pool.map(PoolTelemetry::from_sample),
+        },
         endpoints,
     };
 
@@ -76,6 +82,8 @@ struct OverviewResponse {
     collected_at: String,
     service: ServiceStatus,
     http: HttpKpis,
+    process: ProcessTelemetry,
+    database: DatabaseTelemetry,
     endpoints: Vec<EndpointPerformance>,
 }
 
@@ -101,6 +109,49 @@ struct LatencyPercentiles {
     p50: f64,
     p95: f64,
     p99: f64,
+}
+
+#[derive(Serialize)]
+struct ProcessTelemetry {
+    cpu_percent: Option<f64>,
+    resident_memory_bytes: Option<u64>,
+    threads: Option<u64>,
+    open_fds: Option<u64>,
+}
+
+impl ProcessTelemetry {
+    fn from_sample(sample: ProcessSample) -> Self {
+        Self {
+            cpu_percent: sample.cpu_ratio.map(|ratio| round(ratio * 100.0, 3)),
+            resident_memory_bytes: sample.resident_memory_bytes,
+            threads: sample.threads,
+            open_fds: sample.open_fds,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct DatabaseTelemetry {
+    pool: Option<PoolTelemetry>,
+}
+
+#[derive(Serialize)]
+struct PoolTelemetry {
+    size: u64,
+    idle: u64,
+    active: u64,
+    max: u64,
+}
+
+impl PoolTelemetry {
+    fn from_sample(sample: PoolSample) -> Self {
+        Self {
+            size: sample.size,
+            idle: sample.idle,
+            active: sample.active,
+            max: sample.max,
+        }
+    }
 }
 
 #[derive(Serialize)]

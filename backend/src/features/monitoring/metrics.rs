@@ -1,11 +1,13 @@
 use std::time::{Duration, Instant};
 
 use prometheus::{
-    CounterVec, Encoder, Gauge, HistogramVec, IntGaugeVec, Registry, TextEncoder,
+    CounterVec, Encoder, Gauge, GaugeVec, HistogramVec, IntGaugeVec, Registry, TextEncoder,
     register_counter_vec_with_registry, register_gauge_with_registry,
     register_histogram_vec_with_registry, register_int_gauge_vec_with_registry,
 };
+use sqlx::PgPool;
 
+use super::resources::{PoolSample, ProcessSource, ResourcesSnapshot};
 use super::snapshot::{HttpSnapshot, http_snapshot};
 
 pub(super) struct Metrics {
@@ -15,10 +17,20 @@ pub(super) struct Metrics {
     http_requests_total: CounterVec,
     http_request_duration_seconds: HistogramVec,
     http_requests_in_flight: IntGaugeVec,
+    process_cpu_usage_ratio: Option<GaugeVec>,
+    process_resident_memory_bytes: Option<GaugeVec>,
+    process_threads: Option<GaugeVec>,
+    process_open_fds: Option<GaugeVec>,
+    database_pool_connections: IntGaugeVec,
+    pool: Option<PgPool>,
+    process: ProcessSource,
 }
 
 impl Metrics {
-    pub(super) fn new() -> Result<Self, prometheus::Error> {
+    pub(super) fn new(
+        pool: Option<PgPool>,
+        process: ProcessSource,
+    ) -> Result<Self, prometheus::Error> {
         let registry = Registry::new();
         let uptime_seconds = register_gauge_with_registry!(
             "app_uptime_seconds",
@@ -53,6 +65,29 @@ impl Metrics {
             &["method", "route"],
             registry
         )?;
+        let process_cpu_usage_ratio = register_optional_gauge(
+            "process_cpu_usage_ratio",
+            "Process CPU usage as a ratio of one core.",
+            &registry,
+        )?;
+        let process_resident_memory_bytes = register_optional_gauge(
+            "process_resident_memory_bytes",
+            "Process resident memory in bytes.",
+            &registry,
+        )?;
+        let process_threads =
+            register_optional_gauge("process_threads", "Number of process threads.", &registry)?;
+        let process_open_fds = register_optional_gauge(
+            "process_open_fds",
+            "Number of open file descriptors.",
+            &registry,
+        )?;
+        let database_pool_connections = register_int_gauge_vec_with_registry!(
+            "database_pool_connections",
+            "Current database pool connections by state.",
+            &["state"],
+            registry
+        )?;
 
         let started_at = Instant::now();
         uptime_seconds.set(0.0);
@@ -64,6 +99,13 @@ impl Metrics {
             http_requests_total,
             http_request_duration_seconds,
             http_requests_in_flight,
+            process_cpu_usage_ratio,
+            process_resident_memory_bytes,
+            process_threads,
+            process_open_fds,
+            database_pool_connections,
+            pool,
+            process,
         })
     }
 
@@ -90,6 +132,7 @@ impl Metrics {
     pub(super) fn render(&self) -> Result<Vec<u8>, prometheus::Error> {
         self.uptime_seconds
             .set(self.started_at.elapsed().as_secs_f64());
+        self.resources();
         let families = self.registry.gather();
         let mut buffer = Vec::new();
         TextEncoder::new().encode(&families, &mut buffer)?;
@@ -102,5 +145,61 @@ impl Metrics {
 
     pub(super) fn snapshot(&self) -> HttpSnapshot {
         http_snapshot(&self.registry)
+    }
+
+    pub(super) fn resources(&self) -> ResourcesSnapshot {
+        let process = self.process.sample();
+        set_optional_gauge(&self.process_cpu_usage_ratio, process.cpu_ratio);
+        set_optional_gauge(
+            &self.process_resident_memory_bytes,
+            process.resident_memory_bytes.map(|value| value as f64),
+        );
+        set_optional_gauge(
+            &self.process_threads,
+            process.threads.map(|value| value as f64),
+        );
+        set_optional_gauge(
+            &self.process_open_fds,
+            process.open_fds.map(|value| value as f64),
+        );
+        let pool = self.pool.as_ref().map(PoolSample::from_pool);
+        if let Some(pool) = pool {
+            for (state, value) in [
+                ("size", pool.size),
+                ("idle", pool.idle),
+                ("active", pool.active),
+                ("max", pool.max),
+            ] {
+                self.database_pool_connections
+                    .with_label_values(&[state])
+                    .set(value as i64);
+            }
+        }
+        ResourcesSnapshot { process, pool }
+    }
+}
+
+fn register_optional_gauge(
+    name: &str,
+    help: &str,
+    registry: &Registry,
+) -> Result<Option<GaugeVec>, prometheus::Error> {
+    if !cfg!(target_os = "linux") {
+        return Ok(None);
+    }
+    let gauge = GaugeVec::new(prometheus::Opts::new(name, help), &[])?;
+    registry.register(Box::new(gauge.clone()))?;
+    Ok(Some(gauge))
+}
+
+fn set_optional_gauge(gauge: &Option<GaugeVec>, value: Option<f64>) {
+    let Some(gauge) = gauge else {
+        return;
+    };
+    let labels: &[&str] = &[];
+    if let Some(value) = value {
+        gauge.with_label_values(labels).set(value);
+    } else {
+        let _ = gauge.remove_label_values(labels);
     }
 }

@@ -1,6 +1,7 @@
 mod access;
 mod contract;
 mod privacy;
+mod resources;
 
 use axum::http::StatusCode;
 use sqlx::PgPool;

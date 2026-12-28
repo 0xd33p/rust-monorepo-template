@@ -2,15 +2,20 @@ mod exposition;
 mod http;
 mod metrics;
 mod overview;
+mod resources;
 mod snapshot;
 
 use std::{net::SocketAddr, sync::Arc};
 
+use sqlx::PgPool;
 use tokio::net::TcpListener;
 
 pub use exposition::router as metrics_router;
 pub use http::record_request;
 pub use overview::router as routes;
+pub use resources::ProcessSample;
+
+use resources::{ProcessSampler, ProcessSource, ResourcesSnapshot};
 
 #[derive(Clone)]
 pub struct Monitoring {
@@ -19,9 +24,22 @@ pub struct Monitoring {
 
 impl Monitoring {
     pub fn new() -> Self {
+        Self::build(None, ProcessSource::Live(ProcessSampler::new()))
+    }
+
+    pub fn with_pool(pool: PgPool) -> Self {
+        Self::build(Some(pool), ProcessSource::Live(ProcessSampler::new()))
+    }
+
+    pub fn with_process_sample(pool: PgPool, sample: ProcessSample) -> Self {
+        Self::build(Some(pool), ProcessSource::Fixed(sample))
+    }
+
+    fn build(pool: Option<PgPool>, process: ProcessSource) -> Self {
         Self {
             inner: Arc::new(
-                metrics::Metrics::new().expect("application metrics registration should succeed"),
+                metrics::Metrics::new(pool, process)
+                    .expect("application metrics registration should succeed"),
             ),
         }
     }
@@ -36,6 +54,10 @@ impl Monitoring {
 
     fn snapshot(&self) -> snapshot::HttpSnapshot {
         self.inner.snapshot()
+    }
+
+    fn resources(&self) -> ResourcesSnapshot {
+        self.inner.resources()
     }
 }
 
