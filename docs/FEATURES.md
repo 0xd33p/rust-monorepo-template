@@ -110,6 +110,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 | ✅ | SQLx offline cache | A clean build with `SQLX_OFFLINE=true` passes without a live database; the cache matches checked queries |
 | ✅ | Backend checks | `cargo fmt --all -- --check`, Clippy with warnings denied, and tests against real PostgreSQL pass |
 | ✅ | Frontend checks | `bun run lint` and `bun run build` pass |
+| ✅ | Design-system admin login | Install frontend from public npm, open `/admin` at 390px and 1440px, and submit wrong and allowed credentials | Frontend pins `@0xd33p/ui@0.2.0` from public npm with no registry token; its stylesheet is imported once; the admin login gate uses `Button`, `Input`, and `Field` while preserving Vietnamese labels, form errors, loading/disabled behavior, and admin auth; lint, build, and browser acceptance pass |
 | ✅ | Browser acceptance | `bun run acceptance` runs the real PostgreSQL + backend + Vite stack, produces result, screenshots, traces, video and logs, and exits non-zero on failure |
 | ✅ | CI and commit lint | Backend, frontend and commitlint workflows run for changes; local hooks enforce the icon-header commit format |
 
@@ -117,6 +118,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 
 - [ ] Onboard the first admin on a clean database at 390px and 1440px, including validation errors, replay/concurrent setup yielding one admin, and hidden-after-completion.
 - [ ] Verify `/` redirects to `/setup`, `/login`, or `/notes` by state; `/notes` redirects signed-out visitors to `/login?next=...`; internal `next` is restored, external `next` is ignored, and signed-in `/login`, `/register`, and `/setup` redirect to `/notes`.
+- [ ] Verify the design-system admin login at 390px and 1440px: public-npm `@0xd33p/ui@0.2.0`, Vietnamese labels/copy, loading state, wrong-credential error, and member rejection remain unchanged.
 - [ ] Sign up, sign out, sign in again.
 - [ ] Create, reload, cancel-delete and confirm-delete a Note.
 - [ ] Verify Vietnamese validation errors and the generic sign-in error.

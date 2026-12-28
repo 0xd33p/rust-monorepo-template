@@ -1,6 +1,6 @@
+import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import type { User } from '../api/auth'
-import AuthField from '../auth/AuthField'
 import '../auth/auth.css'
 import { adminLoginErrorMessage } from './messages'
 import { signInAdmin } from './session'
@@ -60,29 +60,31 @@ export default function AdminLoginScreen({
             </p>
           )}
 
-          <AuthField
-            id="admin-email"
-            label="Email"
-            name="admin-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={setEmail}
-          />
+          <Field id="admin-email" label="Email">
+            <Input
+              name="admin-email"
+              type="email"
+              autoComplete="email"
+              aria-required="true"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </Field>
 
-          <AuthField
-            id="admin-password"
-            label="Mật khẩu"
-            name="admin-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={setPassword}
-          />
+          <Field id="admin-password" label="Mật khẩu">
+            <Input
+              name="admin-password"
+              type="password"
+              autoComplete="current-password"
+              aria-required="true"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </Field>
 
-          <button className="primary-button" type="submit" disabled={submitting}>
+          <Button type="submit" size="lg" loading={submitting}>
             {submitting ? 'Đang đăng nhập…' : 'Đăng nhập quản trị'}
-          </button>
+          </Button>
         </form>
 
         <p className="auth-switch">
