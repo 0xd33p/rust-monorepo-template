@@ -1,7 +1,10 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::support::{member_permission_codes, permission_catalogue_codes, role_permission_codes};
+use crate::support::{
+    MEMBER_DENIED_PERMISSIONS, add_permission, grant_permission, member_permission_codes,
+    permission_catalogue_codes, role_permission_codes,
+};
 
 async fn execute(pool: &PgPool, sql: &'static str, key: &str) -> Result<(), sqlx::Error> {
     sqlx::query(sql).bind(key).execute(pool).await.map(|_| ())
@@ -50,28 +53,52 @@ async fn builtin_roles_are_immutable_and_undeletable(pool: PgPool) {
     .await;
     assert!(modify_member_grant.is_err());
 
-    sqlx::query("insert into permissions (code, description) values ('audit:read', 'Read audit')")
-        .execute(&pool)
-        .await
-        .expect("new permission");
-    sqlx::query(
+    add_permission(&pool, "audit:read", "Read audit").await;
+    let modify_admin_grant = sqlx::query(
         r#"
-        insert into role_permissions (role_id, permission_code)
-        select id, 'audit:read' from roles where key = 'admin'
-        "#,
-    )
-    .execute(&pool)
-    .await
-    .expect("admin receives every permission");
-    let grant_member = sqlx::query(
-        r#"
-        insert into role_permissions (role_id, permission_code)
-        select id, 'audit:read' from roles where key = 'member'
+        update role_permissions
+        set permission_code = 'audit:read'
+        where role_id = (select id from roles where key = 'admin')
+          and permission_code = 'notes:read'
         "#,
     )
     .execute(&pool)
     .await;
-    assert!(grant_member.is_err());
+    assert!(modify_admin_grant.is_err());
+}
+
+#[sqlx::test]
+async fn member_accepts_new_ordinary_grants_but_rejects_admin_permissions(pool: PgPool) {
+    add_permission(&pool, "products:read", "Read products").await;
+    grant_permission(&pool, "admin", "products:read")
+        .await
+        .expect("admin receives every permission");
+    grant_permission(&pool, "member", "products:read")
+        .await
+        .expect("member receives an ordinary permission");
+
+    for denied in MEMBER_DENIED_PERMISSIONS {
+        assert!(
+            grant_permission(&pool, "member", denied).await.is_err(),
+            "member must not receive {denied}"
+        );
+    }
+
+    assert!(
+        role_permission_codes(&pool, "admin")
+            .await
+            .contains(&"products:read".to_owned())
+    );
+    assert_eq!(
+        role_permission_codes(&pool, "member").await,
+        vec![
+            "notes:create".to_owned(),
+            "notes:delete".to_owned(),
+            "notes:read".to_owned(),
+            "notes:update".to_owned(),
+            "products:read".to_owned(),
+        ]
+    );
 }
 
 #[sqlx::test]

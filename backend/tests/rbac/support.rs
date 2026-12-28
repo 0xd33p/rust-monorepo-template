@@ -48,6 +48,35 @@ pub fn member_permission_codes() -> Vec<&'static str> {
     vec!["notes:create", "notes:delete", "notes:read", "notes:update"]
 }
 
+pub const MEMBER_DENIED_PERMISSIONS: [&str; 2] = ["roles:manage", "monitoring:read"];
+
+pub async fn add_permission(pool: &PgPool, code: &str, description: &str) {
+    sqlx::query("insert into permissions (code, description) values ($1, $2)")
+        .bind(code)
+        .bind(description)
+        .execute(pool)
+        .await
+        .expect("insert permission");
+}
+
+pub async fn grant_permission(
+    pool: &PgPool,
+    role_key: &str,
+    code: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        insert into role_permissions (role_id, permission_code)
+        select id, $2 from roles where key = $1
+        "#,
+    )
+    .bind(role_key)
+    .bind(code)
+    .execute(pool)
+    .await
+    .map(|_| ())
+}
+
 pub async fn role_permission_codes(pool: &PgPool, key: &str) -> Vec<String> {
     sqlx::query_scalar(
         r#"
