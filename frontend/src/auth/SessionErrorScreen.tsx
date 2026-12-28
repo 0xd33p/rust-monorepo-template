@@ -29,15 +29,16 @@ export default function SessionErrorScreen({
         <p className="lede" role="alert">
           {message}
         </p>
-        <Button
-          type="button"
-          size="lg"
-          loading={retrying}
-          onClick={onRetry}
-          className="session-error-action"
-        >
-          {retrying ? 'Đang thử lại…' : 'Thử lại'}
-        </Button>
+        <div className="session-error-action">
+          <Button
+            type="button"
+            size="lg"
+            loading={retrying}
+            onClick={onRetry}
+          >
+            {retrying ? 'Đang thử lại…' : 'Thử lại'}
+          </Button>
+        </div>
       </section>
     </main>
   )

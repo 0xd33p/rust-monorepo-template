@@ -1,57 +1,54 @@
-.user-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
+@layer template {
+  .user-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+  }
 
-.user-search-field {
-  flex: 1 1 240px;
-  min-width: 0;
-}
+  .user-search-field {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
 
-.user-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  .user-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-.user-item {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: clamp(16px, 2.5vw, 22px);
-  border: 1px solid #dce4dd;
-  border-radius: 16px;
-  background: #fbfcfb;
-}
+  .user-item {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: clamp(16px, 2.5vw, 22px);
+    border: 1px solid #dce4dd;
+    border-radius: 16px;
+    background: #fbfcfb;
+  }
 
-.user-item-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  min-width: 0;
-}
+  .user-item-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    min-width: 0;
+  }
 
-.user-item-header h3 {
-  margin: 0;
-  color: #101812;
-  font-size: 1.02rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
+  .user-item-header h3 {
+    margin: 0;
+    color: #101812;
+    font-size: 1.02rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
 
-.owner-badge {
-  color: #7a4a00;
-  background: #fdf3df;
-}
-
-.user-role-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  .user-role-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 }

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { deleteRole, type Role } from '../api/admin'
 import { isUnauthorized } from '../api/client'
 import { adminErrorMessage, permissionLabel } from './messages'
+import './styles/badges.css'
 
 interface RoleItemProps {
   role: Role
@@ -48,7 +49,7 @@ export default function RoleItem({
       <div className="role-item-header">
         <div className="role-title">
           <h3>{role.name}</h3>
-          <span className="role-badge">
+          <span className="admin-badge role-badge">
             {builtIn ? 'Hệ thống' : 'Tùy chỉnh'}
           </span>
         </div>

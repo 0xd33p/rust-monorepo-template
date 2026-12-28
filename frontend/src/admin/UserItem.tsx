@@ -7,6 +7,7 @@ import {
 } from '../api/admin'
 import { isUnauthorized } from '../api/client'
 import { adminErrorMessage } from './messages'
+import './styles/badges.css'
 
 interface UserItemProps {
   user: AdminUser
@@ -64,7 +65,7 @@ export default function UserItem({
       <div className="user-item-header">
         <h3>{user.email}</h3>
         {user.is_owner && (
-          <span className="role-badge owner-badge">
+          <span className="admin-badge owner-badge">
             Chủ sở hữu được bảo vệ
           </span>
         )}

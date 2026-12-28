@@ -16,6 +16,7 @@ import {
   type Viewport,
 } from '../config'
 import {
+  assertDesignRoot,
   assertEmptyNotes,
   fillRegisterForm,
   openApp,
@@ -50,6 +51,7 @@ export async function runAuthJourneySteps(
         }),
         'session error heading',
       )
+      await assertDesignRoot(page, `main-${viewport.label}`)
       const retryButton = page.getByRole('button', {
         name: 'Thử lại',
         exact: true,

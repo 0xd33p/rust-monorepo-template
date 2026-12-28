@@ -44,5 +44,6 @@ export {
   assertDesignDescription,
   assertDesignField,
   assertDesignFieldError,
+  assertDesignRoot,
   assertLoadingButton,
 } from './design-system'

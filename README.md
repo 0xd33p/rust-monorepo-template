@@ -26,7 +26,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screens for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
-| 🎨 UI foundation | Public-npm `@0xd33p/ui@0.3.0` design-system styles and controls adopted incrementally; current screen coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
+| 🎨 UI foundation | Public-npm `@0xd33p/ui@0.3.0` design-system styles and controls across auth, setup, admin, Notes, and monitoring screens; current coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |

@@ -1,4 +1,4 @@
-import type { Locator } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import {
   assertEqual,
   assertFontSize,
@@ -73,4 +73,37 @@ export async function assertLoadingButton(
   await waitVisible(button, label)
   assertEqual(await button.isDisabled(), true, `${label} disabled`)
   assertEqual(await button.getAttribute('aria-busy'), 'true', `${label} aria-busy`)
+}
+
+export async function assertDesignRoot(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const actual = await page.evaluate(() => {
+    const root = document.getElementById('root')
+    if (!root) {
+      return null
+    }
+    const style = window.getComputedStyle(root)
+    return {
+      backgroundColor: style.backgroundColor,
+      color: style.color,
+      fontFamily: style.fontFamily,
+    }
+  })
+  assertEqual(
+    actual?.backgroundColor,
+    'rgb(244, 246, 243)',
+    `${label} design-system root background`,
+  )
+  assertEqual(
+    actual?.color,
+    'rgb(23, 33, 27)',
+    `${label} design-system root text color`,
+  )
+  assertEqual(
+    actual?.fontFamily.includes('system-ui'),
+    true,
+    `${label} design-system root font family`,
+  )
 }

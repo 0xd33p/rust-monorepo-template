@@ -46,14 +46,18 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── notes/            # Notes route guards, workspace shell, composer, list, delete confirmation
 │   │   ├── admin/            # `/admin` login gate, layout, roles and user-role screens
 │   │   ├── monitoring/       # "Giám sát" screen, window selector, SVG charts, database operations table, 5-second poller
-│   │   ├── App.tsx, main.tsx, app-shell.css, styles
+│   │   ├── App.tsx, main.tsx, index.css, App.css, app-shell.css
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys against the real stack
-│   ├── run.ts, stack.ts, process.ts
-│   ├── onboarding.ts, journey.ts, admin.ts, admin/, monitoring.ts, monitoring/, isolation.ts, recording.ts
-│   ├── ui.ts, assertions.ts, config.ts
+│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts
+│   ├── recording.ts, assertions.ts, config.ts, database.ts
+│   ├── onboarding.ts, onboarding/
+│   ├── admin.ts, admin/
+│   ├── monitoring.ts, monitoring/
+│   ├── journey.ts, main/, notes/, ui/
+│   ├── isolation.ts
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
@@ -102,7 +106,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | `/admin`, `/admin/*` | Separate admin login gate and admin-scoped screens |
 
 - **Technologies:** React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.3.0, Oxlint, plain CSS
-- **Design system:** `@0xd33p/ui` 0.3.0 is installed from public npm, and its stylesheet is imported once in `frontend/src/main.tsx`. Controls are adopted incrementally while keeping Vietnamese copy, field and form errors, ARIA alerts, loading/disabled states, and existing behavior; current screen coverage and acceptance criteria live in [FEATURES.md](FEATURES.md).
+- **Design system:** `@0xd33p/ui` 0.3.0 is installed from public npm, and its stylesheet is imported once in `frontend/src/main.tsx`. Template stylesheets are plain CSS inside `@layer template`, declared before `tdb.reset`, `tdb.base`, and `tdb.components` in `frontend/src/index.css`; the root element uses `.tdb-root` for token font, text color, and background. Design-system controls are adopted across auth, setup, admin, Notes, and monitoring screens while keeping Vietnamese copy, field and form errors, ARIA alerts, loading/disabled states, and existing behavior; native panels, cards, tables, badges, charts, and meters stay template CSS. Current screen coverage and acceptance criteria live in [FEATURES.md](FEATURES.md).
 - **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/setup`, `/login`, `/register`, `/notes`, `/admin`, and `/admin/*`
 
 ### 3.2 Backend API
@@ -290,7 +294,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | --- | --- |
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
-| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint and production build, and commitlint; Lefthook validates commit messages locally |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, production build, root harness checks, and commitlint; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
@@ -523,6 +527,7 @@ bun run acceptance
 | Area | What is covered |
 | --- | --- |
 | Onboarding | Vietnamese setup screen at `/setup` after `/` redirect at 390px/1440px, validation errors, admin creation with automatic sign-in to `/notes`, setup hidden after completion |
+| Design system | `.tdb-root` token font, color, and background; computed typography for buttons, fields, checkboxes, descriptions, and errors; field error `role="alert"` and `aria-describedby` wiring; loading/`aria-busy` states across auth, setup, admin, Notes, and monitoring at 390px/1440px |
 | Admin | No admin entry in Notes; `/admin` requires a fresh admin sign-in; notes-session admin APIs return `401`; permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, URL navigation between roles and users, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, member admin-login `403 forbidden`, server `403 forbidden` |
 | Monitoring | "Giám sát" inside `/admin/monitoring` with permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop while another admin section or Notes is active, loading/empty/error/stale states, re-login after leaving admin, no sensitive data |
 | Auth & Notes | `/` redirect gate to `/setup`, `/login`, or `/notes`; `/login` and `/register` routes with mode switch; protected `/notes` redirect with validated internal `next` and ignored external `next`; registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
