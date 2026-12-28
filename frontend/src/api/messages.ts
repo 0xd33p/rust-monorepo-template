@@ -5,6 +5,7 @@ export const SESSION_EXPIRED_MESSAGE =
 
 const GENERIC_MESSAGES: Record<string, string> = {
   bad_request: 'Dữ liệu gửi lên chưa hợp lệ. Vui lòng thử lại.',
+  method_not_allowed: 'Phương thức yêu cầu không được hỗ trợ.',
   csrf_failed:
     'Yêu cầu không thể xác minh. Vui lòng tải lại trang và thử lại.',
   unauthorized: SESSION_EXPIRED_MESSAGE,
