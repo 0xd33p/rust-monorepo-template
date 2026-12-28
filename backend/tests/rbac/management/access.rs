@@ -1,11 +1,14 @@
-use app_backend::features::rbac::Permission;
+use app_backend::features::rbac::{Permission, TemplatePermission};
 use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
 use crate::{
     common::{self, management_api},
-    support::{clear_roles, create_role, register_admin, register_user, replace_roles},
+    support::{
+        clear_roles, create_role, member_permission_codes, register_admin, register_user,
+        replace_roles,
+    },
 };
 
 fn assert_error(response: &common::TestResponse, status: StatusCode, code: &str) {
@@ -22,10 +25,7 @@ async fn me_includes_sorted_effective_permission_codes(pool: PgPool) {
     assert_eq!(member.status, StatusCode::OK);
     let body = member.json();
     assert_eq!(body["email"], "permissions-me@example.com");
-    assert_eq!(
-        body["permissions"],
-        json!(["notes:create", "notes:delete", "notes:read", "notes:update"])
-    );
+    assert_eq!(body["permissions"], json!(member_permission_codes()));
     assert_eq!(
         body.as_object()
             .expect("object")
@@ -38,20 +38,20 @@ async fn me_includes_sorted_effective_permission_codes(pool: PgPool) {
     let reader = create_role(
         &pool,
         "Reader",
-        &[Permission::NotesRead, Permission::RolesManage],
+        &[Permission::Template(TemplatePermission::MonitoringRead)],
     )
     .await;
     let writer = create_role(
         &pool,
         "Writer",
-        &[Permission::NotesCreate, Permission::NotesDelete],
+        &[Permission::Template(TemplatePermission::RolesManage)],
     )
     .await;
     replace_roles(&pool, user.id, &[reader, writer]).await;
     let combined = common::send(&app, common::me_request(Some(&user.cookie))).await;
     assert_eq!(
         combined.json()["permissions"],
-        json!(["notes:create", "notes:delete", "notes:read", "roles:manage"])
+        json!(["monitoring:read", "roles:manage"])
     );
 
     clear_roles(&pool, user.id).await;
@@ -62,7 +62,7 @@ async fn me_includes_sorted_effective_permission_codes(pool: PgPool) {
 #[sqlx::test]
 async fn management_endpoints_require_a_session(pool: PgPool) {
     let app = common::setup(pool).await;
-    let payload = management_api::role_payload("Custom", &["notes:read"]);
+    let payload = management_api::role_payload("Custom", &["monitoring:read"]);
     let id = "00000000-0000-0000-0000-000000000000";
 
     for request in [
@@ -99,7 +99,12 @@ async fn management_endpoints_forbid_users_without_roles_manage_before_input_che
         assert_error(&response, StatusCode::FORBIDDEN, "forbidden");
     }
 
-    let custom = create_role(&pool, "Role manager", &[Permission::RolesManage]).await;
+    let custom = create_role(
+        &pool,
+        "Role manager",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
     replace_roles(&pool, member.id, &[custom]).await;
     let admin_cookie = common::admin_login_cookie(&app, "member-admin-check@example.com").await;
     let allowed = common::send(&app, management_api::roles_request(Some(&admin_cookie))).await;

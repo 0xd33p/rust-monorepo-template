@@ -1,4 +1,4 @@
-use app_backend::features::rbac::Permission;
+use app_backend::features::rbac::{Permission, TemplatePermission};
 use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
@@ -6,7 +6,10 @@ use uuid::Uuid;
 
 use crate::{
     common::{self, database::user_roles, management_api},
-    support::{create_role, register_admin, register_user, replace_roles, role_id_by_key},
+    support::{
+        create_role, member_permission_codes, register_admin, register_user, replace_roles,
+        role_id_by_key,
+    },
 };
 
 #[sqlx::test]
@@ -15,7 +18,12 @@ async fn replacing_user_roles_is_transactional_validated_and_applies_on_next_req
     let admin = register_admin(&app, &pool, "assign-admin@example.com").await;
     let target = register_user(&app, "assign-target@example.com").await;
     let member = role_id_by_key(&pool, "member").await;
-    let custom = create_role(&pool, "Reader", &[Permission::NotesRead]).await;
+    let custom = create_role(
+        &pool,
+        "Reader",
+        &[Permission::Template(TemplatePermission::MonitoringRead)],
+    )
+    .await;
 
     let unauthenticated = common::send(
         &app,
@@ -131,10 +139,10 @@ async fn replacing_user_roles_is_transactional_validated_and_applies_on_next_req
     assert_eq!(actual_roles, expected_roles);
 
     let me = common::send(&app, common::me_request(Some(&target.cookie))).await;
-    assert_eq!(
-        me.json()["permissions"],
-        json!(["notes:create", "notes:delete", "notes:read", "notes:update"])
-    );
+    let mut expected_permissions = member_permission_codes();
+    expected_permissions.push("monitoring:read");
+    expected_permissions.sort_unstable();
+    assert_eq!(me.json()["permissions"], json!(expected_permissions));
 
     let revoked = common::send(
         &app,
@@ -147,7 +155,7 @@ async fn replacing_user_roles_is_transactional_validated_and_applies_on_next_req
     .await;
     assert_eq!(revoked.status, StatusCode::OK);
     let after = common::send(&app, common::me_request(Some(&target.cookie))).await;
-    assert_eq!(after.json()["permissions"], json!(["notes:read"]));
+    assert_eq!(after.json()["permissions"], json!(["monitoring:read"]));
 
     let clear = common::send(
         &app,
@@ -170,8 +178,18 @@ async fn concurrent_user_role_replacements_cannot_remove_the_final_roles_manage_
     let app = common::setup(pool.clone()).await;
     let first_user = register_user(&app, "concurrent-assign-first@example.com").await;
     let second_user = register_user(&app, "concurrent-assign-second@example.com").await;
-    let first_role = create_role(&pool, "Manager one", &[Permission::RolesManage]).await;
-    let second_role = create_role(&pool, "Manager two", &[Permission::RolesManage]).await;
+    let first_role = create_role(
+        &pool,
+        "Manager one",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
+    let second_role = create_role(
+        &pool,
+        "Manager two",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
     replace_roles(&pool, first_user.id, &[first_role]).await;
     replace_roles(&pool, second_user.id, &[second_role]).await;
     let first_cookie =

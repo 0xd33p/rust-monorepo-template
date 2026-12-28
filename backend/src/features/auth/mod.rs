@@ -14,7 +14,7 @@ use crate::{
     extract::ApiJson,
     features::{
         monitoring::{AuthEvent, DatabaseOperation},
-        rbac::{self, Permission},
+        rbac::{self, TemplatePermission},
     },
     state::AppState,
 };
@@ -232,7 +232,8 @@ async fn load_permissions(state: &AppState, user_id: uuid::Uuid) -> Result<Vec<S
 
 fn can_access_admin(permissions: &[String]) -> bool {
     permissions.iter().any(|code| {
-        code == Permission::RolesManage.code() || code == Permission::MonitoringRead.code()
+        code == TemplatePermission::RolesManage.code()
+            || code == TemplatePermission::MonitoringRead.code()
     })
 }
 

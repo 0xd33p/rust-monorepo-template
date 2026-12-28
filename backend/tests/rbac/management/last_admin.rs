@@ -1,4 +1,4 @@
-use app_backend::features::rbac::Permission;
+use app_backend::features::rbac::{Permission, TemplatePermission};
 use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
@@ -15,7 +15,10 @@ async fn removing_roles_manage_from_the_last_holder_is_rejected_under_lock(pool:
     let manager = create_role(
         &pool,
         "Manager",
-        &[Permission::RolesManage, Permission::NotesRead],
+        &[
+            Permission::Template(TemplatePermission::RolesManage),
+            Permission::Template(TemplatePermission::MonitoringRead),
+        ],
     )
     .await;
     replace_roles(&pool, user.id, &[manager]).await;
@@ -26,7 +29,7 @@ async fn removing_roles_manage_from_the_last_holder_is_rejected_under_lock(pool:
         management_api::update_role_request(
             Some(&admin_cookie),
             &manager.to_string(),
-            json!({"name": "Renamed manager", "permissions": ["notes:read"]}),
+            json!({"name": "Renamed manager", "permissions": ["monitoring:read"]}),
         ),
     )
     .await;
@@ -52,7 +55,7 @@ async fn removing_roles_manage_from_the_last_holder_is_rejected_under_lock(pool:
     .await
     .expect("stored role");
     assert_eq!(stored.0, "Manager");
-    assert_eq!(stored.1, vec!["notes:read", "roles:manage"]);
+    assert_eq!(stored.1, vec!["monitoring:read", "roles:manage"]);
 
     let still_allowed =
         common::send(&app, management_api::roles_request(Some(&admin_cookie))).await;
@@ -64,8 +67,18 @@ async fn concurrent_role_edits_cannot_remove_the_final_roles_manage_capability(p
     let app = common::setup(pool.clone()).await;
     let first_user = register_user(&app, "concurrent-first@example.com").await;
     let second_user = register_user(&app, "concurrent-second@example.com").await;
-    let first_role = create_role(&pool, "Manager one", &[Permission::RolesManage]).await;
-    let second_role = create_role(&pool, "Manager two", &[Permission::RolesManage]).await;
+    let first_role = create_role(
+        &pool,
+        "Manager one",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
+    let second_role = create_role(
+        &pool,
+        "Manager two",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
     replace_roles(&pool, first_user.id, &[first_role]).await;
     replace_roles(&pool, second_user.id, &[second_role]).await;
     let first_cookie = common::admin_login_cookie(&app, "concurrent-first@example.com").await;
@@ -120,7 +133,12 @@ async fn removing_manage_permission_is_allowed_when_another_role_grants_it(pool:
     let app = common::setup(pool.clone()).await;
     let first_user = register_user(&app, "allowed-first@example.com").await;
     let second_user = register_user(&app, "allowed-second@example.com").await;
-    let first_role = create_role(&pool, "Delegated", &[Permission::RolesManage]).await;
+    let first_role = create_role(
+        &pool,
+        "Delegated",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
     let admin_role = crate::support::role_id_by_key(&pool, "admin").await;
     replace_roles(&pool, first_user.id, &[first_role]).await;
     assign_role(&pool, second_user.id, admin_role).await;
@@ -131,7 +149,7 @@ async fn removing_manage_permission_is_allowed_when_another_role_grants_it(pool:
         management_api::update_role_request(
             Some(&first_cookie),
             &first_role.to_string(),
-            json!({"name": "Delegated", "permissions": ["notes:read"]}),
+            json!({"name": "Delegated", "permissions": ["monitoring:read"]}),
         ),
     )
     .await;

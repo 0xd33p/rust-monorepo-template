@@ -1,4 +1,4 @@
-use app_backend::features::rbac::Permission;
+use app_backend::product::ProductPermission;
 use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
@@ -7,7 +7,7 @@ use crate::{
     common,
     support::{
         create_note_request, create_role, delete_note_request, list_notes_request, note_payload,
-        register_user, replace_roles,
+        product_permission, register_user, replace_roles,
     },
 };
 
@@ -20,10 +20,10 @@ async fn all_note_permissions_still_keep_notes_owner_scoped(pool: PgPool) {
         &pool,
         "All notes",
         &[
-            Permission::NotesCreate,
-            Permission::NotesRead,
-            Permission::NotesUpdate,
-            Permission::NotesDelete,
+            product_permission(ProductPermission::NotesCreate),
+            product_permission(ProductPermission::NotesRead),
+            product_permission(ProductPermission::NotesUpdate),
+            product_permission(ProductPermission::NotesDelete),
         ],
     )
     .await;

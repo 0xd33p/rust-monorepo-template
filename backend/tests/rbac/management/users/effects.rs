@@ -1,4 +1,4 @@
-use app_backend::features::rbac::Permission;
+use app_backend::features::rbac::{Permission, TemplatePermission};
 use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
@@ -16,7 +16,12 @@ async fn assigning_roles_manage_takes_effect_on_the_next_request(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let admin = register_admin(&app, &pool, "grant-admin@example.com").await;
     let target = register_user(&app, "grant-target@example.com").await;
-    let manager = create_role(&pool, "Assignment manager", &[Permission::RolesManage]).await;
+    let manager = create_role(
+        &pool,
+        "Assignment manager",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
 
     let before = common::send(&app, management_api::roles_request(Some(&target.cookie))).await;
     assert_eq!(before.status, StatusCode::FORBIDDEN);
@@ -94,7 +99,7 @@ async fn monitoring_read_is_manageable_and_independent_of_roles_manage(pool: PgP
             role_id,
             json!({
                 "name": "Monitor",
-                "permissions": ["notes:read", "monitoring:read"]
+                "permissions": ["monitoring:read", "roles:manage"]
             }),
         ),
     )
@@ -102,10 +107,15 @@ async fn monitoring_read_is_manageable_and_independent_of_roles_manage(pool: PgP
     assert_eq!(updated.status, StatusCode::OK);
     assert_eq!(
         updated.json()["permissions"],
-        json!(["monitoring:read", "notes:read"])
+        json!(["monitoring:read", "roles:manage"])
     );
 
-    let manager = create_role(&pool, "Role manager", &[Permission::RolesManage]).await;
+    let manager = create_role(
+        &pool,
+        "Role manager",
+        &[Permission::Template(TemplatePermission::RolesManage)],
+    )
+    .await;
     replace_roles(&pool, target.id, &[manager]).await;
     let manager_me = common::send(&app, common::me_request(Some(&target.cookie))).await;
     assert_eq!(manager_me.json()["permissions"], json!(["roles:manage"]));

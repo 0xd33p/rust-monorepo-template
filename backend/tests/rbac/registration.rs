@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::{
     common,
-    support::{add_permission, grant_permission},
+    support::{add_permission, grant_permission, member_permission_codes},
 };
 
 #[sqlx::test]
@@ -65,16 +65,10 @@ async fn member_product_permission_applies_to_existing_and_new_users_on_next_req
     ] {
         let me = common::send(&app, common::me_request(Some(&cookie))).await;
         assert_eq!(me.status, StatusCode::OK);
-        assert_eq!(
-            me.json()["permissions"],
-            json!([
-                "notes:create",
-                "notes:delete",
-                "notes:read",
-                "notes:update",
-                "products:read"
-            ])
-        );
+        let mut expected = member_permission_codes();
+        expected.push("products:read");
+        expected.sort_unstable();
+        assert_eq!(me.json()["permissions"], json!(expected));
     }
 }
 

@@ -62,17 +62,20 @@ async fn creates_updates_and_deletes_a_custom_role(pool: PgPool) {
         management_api::create_role_request(
             Some(&admin.cookie),
             json!({
-                "name": "  Note editor  ",
-                "permissions": ["notes:read", "notes:update", "notes:read"]
+                "name": "  Monitor  ",
+                "permissions": ["monitoring:read", "roles:manage", "monitoring:read"]
             }),
         ),
     )
     .await;
     assert_eq!(created.status, StatusCode::CREATED);
     let role = created.json();
-    assert_eq!(role["name"], "Note editor");
+    assert_eq!(role["name"], "Monitor");
     assert_eq!(role["key"], serde_json::Value::Null);
-    assert_eq!(role["permissions"], json!(["notes:read", "notes:update"]));
+    assert_eq!(
+        role["permissions"],
+        json!(["monitoring:read", "roles:manage"])
+    );
     let role_id = Uuid::parse_str(role["id"].as_str().expect("role id")).expect("role UUID");
     DateTime::parse_from_rfc3339(role["created_at"].as_str().expect("created_at"))
         .expect("RFC 3339 timestamp");
@@ -83,8 +86,8 @@ async fn creates_updates_and_deletes_a_custom_role(pool: PgPool) {
             Some(&admin.cookie),
             &role_id.to_string(),
             json!({
-                "name": "  Note publisher ",
-                "permissions": ["notes:create", "notes:delete"]
+                "name": "  Monitor viewer ",
+                "permissions": ["monitoring:read"]
             }),
         ),
     )
@@ -92,16 +95,13 @@ async fn creates_updates_and_deletes_a_custom_role(pool: PgPool) {
     assert_eq!(updated.status, StatusCode::OK);
     let updated_role = updated.json();
     assert_eq!(updated_role["id"], role_id.to_string());
-    assert_eq!(updated_role["name"], "Note publisher");
-    assert_eq!(
-        updated_role["permissions"],
-        json!(["notes:create", "notes:delete"])
-    );
+    assert_eq!(updated_role["name"], "Monitor viewer");
+    assert_eq!(updated_role["permissions"], json!(["monitoring:read"]));
 
     let listed = common::send(&app, management_api::roles_request(Some(&admin.cookie))).await;
     assert_eq!(
-        role_by_name(&listed.json(), "Note publisher")["permissions"],
-        json!(["notes:create", "notes:delete"])
+        role_by_name(&listed.json(), "Monitor viewer")["permissions"],
+        json!(["monitoring:read"])
     );
 
     let deleted = common::send(

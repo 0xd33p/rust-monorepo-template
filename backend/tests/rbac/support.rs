@@ -1,14 +1,9 @@
-use app_backend::features::rbac::Permission;
+use app_backend::{features::rbac::Permission, product::ProductPermission};
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::common;
-
-pub use crate::common::notes::{
-    create_note_body_request, create_note_request, delete_note_request, list_notes_request,
-    note_payload,
-};
 
 pub struct RegisteredUser {
     pub id: Uuid,
@@ -34,18 +29,15 @@ pub async fn role_id_by_key(pool: &PgPool, key: &str) -> Uuid {
 }
 
 pub fn permission_catalogue_codes() -> Vec<&'static str> {
-    vec![
-        "monitoring:read",
-        "notes:create",
-        "notes:delete",
-        "notes:read",
-        "notes:update",
-        "roles:manage",
-    ]
+    let mut codes: Vec<&'static str> = Permission::ALL.iter().map(|p| p.code()).collect();
+    codes.sort_unstable();
+    codes
 }
 
 pub fn member_permission_codes() -> Vec<&'static str> {
-    vec!["notes:create", "notes:delete", "notes:read", "notes:update"]
+    let mut codes: Vec<&'static str> = ProductPermission::ALL.iter().map(|p| p.code()).collect();
+    codes.sort_unstable();
+    codes
 }
 
 pub const MEMBER_DENIED_PERMISSIONS: [&str; 2] = ["roles:manage", "monitoring:read"];

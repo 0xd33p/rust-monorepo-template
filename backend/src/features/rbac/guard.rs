@@ -7,7 +7,7 @@ use sqlx::PgPool;
 use tower_sessions::Session;
 use uuid::Uuid;
 
-use super::Permission;
+use super::{Permission, TemplatePermission};
 use crate::{
     error::AppError,
     features::{
@@ -22,29 +22,14 @@ pub trait RequiredPermission {
 }
 
 pub struct MonitoringRead;
-pub struct NotesCreate;
-pub struct NotesRead;
-pub struct NotesDelete;
 pub struct RolesManage;
 
 impl RequiredPermission for MonitoringRead {
-    const PERMISSION: Permission = Permission::MonitoringRead;
-}
-
-impl RequiredPermission for NotesCreate {
-    const PERMISSION: Permission = Permission::NotesCreate;
-}
-
-impl RequiredPermission for NotesRead {
-    const PERMISSION: Permission = Permission::NotesRead;
-}
-
-impl RequiredPermission for NotesDelete {
-    const PERMISSION: Permission = Permission::NotesDelete;
+    const PERMISSION: Permission = Permission::Template(TemplatePermission::MonitoringRead);
 }
 
 impl RequiredPermission for RolesManage {
-    const PERMISSION: Permission = Permission::RolesManage;
+    const PERMISSION: Permission = Permission::Template(TemplatePermission::RolesManage);
 }
 
 pub struct PermissionUser<M: RequiredPermission> {

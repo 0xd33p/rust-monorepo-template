@@ -1,9 +1,10 @@
+use app_backend::features::rbac::Permission;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::support::{
-    MEMBER_DENIED_PERMISSIONS, add_permission, grant_permission, member_permission_codes,
-    permission_catalogue_codes, role_permission_codes,
+    MEMBER_DENIED_PERMISSIONS, add_permission, grant_permission, permission_catalogue_codes,
+    role_permission_codes,
 };
 
 async fn execute(pool: &PgPool, sql: &'static str, key: &str) -> Result<(), sqlx::Error> {
@@ -12,6 +13,14 @@ async fn execute(pool: &PgPool, sql: &'static str, key: &str) -> Result<(), sqlx
 
 #[sqlx::test]
 async fn builtin_roles_are_immutable_and_undeletable(pool: PgPool) {
+    add_permission(&pool, "audit:read", "Read audit").await;
+    grant_permission(&pool, "admin", "audit:read")
+        .await
+        .expect("admin receives every permission");
+    grant_permission(&pool, "member", "audit:read")
+        .await
+        .expect("member receives an ordinary permission");
+
     for key in ["admin", "member"] {
         assert!(
             execute(
@@ -46,20 +55,19 @@ async fn builtin_roles_are_immutable_and_undeletable(pool: PgPool) {
         update role_permissions
         set permission_code = 'roles:manage'
         where role_id = (select id from roles where key = 'member')
-          and permission_code = 'notes:read'
+          and permission_code = 'audit:read'
         "#,
     )
     .execute(&pool)
     .await;
     assert!(modify_member_grant.is_err());
 
-    add_permission(&pool, "audit:read", "Read audit").await;
     let modify_admin_grant = sqlx::query(
         r#"
         update role_permissions
-        set permission_code = 'audit:read'
+        set permission_code = 'monitoring:read'
         where role_id = (select id from roles where key = 'admin')
-          and permission_code = 'notes:read'
+          and permission_code = 'audit:read'
         "#,
     )
     .execute(&pool)
@@ -69,6 +77,8 @@ async fn builtin_roles_are_immutable_and_undeletable(pool: PgPool) {
 
 #[sqlx::test]
 async fn member_accepts_new_ordinary_grants_but_rejects_admin_permissions(pool: PgPool) {
+    let before = role_permission_codes(&pool, "member").await;
+
     add_permission(&pool, "products:read", "Read products").await;
     grant_permission(&pool, "admin", "products:read")
         .await
@@ -89,20 +99,16 @@ async fn member_accepts_new_ordinary_grants_but_rejects_admin_permissions(pool: 
             .await
             .contains(&"products:read".to_owned())
     );
-    assert_eq!(
-        role_permission_codes(&pool, "member").await,
-        vec![
-            "notes:create".to_owned(),
-            "notes:delete".to_owned(),
-            "notes:read".to_owned(),
-            "notes:update".to_owned(),
-            "products:read".to_owned(),
-        ]
-    );
+    let mut expected = before;
+    expected.push("products:read".to_owned());
+    expected.sort();
+    assert_eq!(role_permission_codes(&pool, "member").await, expected);
 }
 
 #[sqlx::test]
-async fn seeded_roles_grant_admin_all_permissions_and_member_only_notes_permissions(pool: PgPool) {
+async fn seeded_roles_grant_admin_every_permission_and_member_no_template_admin_permissions(
+    pool: PgPool,
+) {
     let roles: Vec<(Option<String>, String)> =
         sqlx::query_as("select key, name from roles order by key")
             .fetch_all(&pool)
@@ -116,12 +122,19 @@ async fn seeded_roles_grant_admin_all_permissions_and_member_only_notes_permissi
         ]
     );
 
-    for (key, expected) in [
-        ("admin", permission_catalogue_codes()),
-        ("member", member_permission_codes()),
-    ] {
-        let granted = role_permission_codes(&pool, key).await;
-        assert_eq!(granted, expected, "{key}");
+    let admin = role_permission_codes(&pool, "admin").await;
+    assert_eq!(admin, permission_catalogue_codes(), "admin");
+
+    let member = role_permission_codes(&pool, "member").await;
+    for code in &member {
+        assert!(
+            Permission::from_code(code).is_some(),
+            "member grant {code} is outside the catalogue"
+        );
+        assert!(
+            !MEMBER_DENIED_PERMISSIONS.contains(&code.as_str()),
+            "member must not hold {code}"
+        );
     }
 }
 
@@ -169,14 +182,14 @@ async fn role_permissions_and_user_roles_enforce_foreign_keys_and_cascades(pool:
     assert!(unknown_permission.is_err());
 
     sqlx::query(
-        "insert into role_permissions (role_id, permission_code) values ($1, 'notes:read')",
+        "insert into role_permissions (role_id, permission_code) values ($1, 'monitoring:read')",
     )
     .bind(custom_role)
     .execute(&pool)
     .await
     .expect("grant custom role");
 
-    let delete_permission = sqlx::query("delete from permissions where code = 'notes:read'")
+    let delete_permission = sqlx::query("delete from permissions where code = 'monitoring:read'")
         .execute(&pool)
         .await;
     assert!(delete_permission.is_err());

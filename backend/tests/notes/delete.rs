@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::{
     common,
-    support::{NoteFixture, delete_note_request, notes_request, register},
+    support::{NoteFixture, delete_note_request, list_notes_request, register},
 };
 
 #[sqlx::test]
@@ -55,7 +55,7 @@ async fn delete_note_requires_ownership_and_reports_foreign_notes_as_not_found(p
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     assert!(deleted.body.is_empty());
 
-    let listed = common::send(&fixture.app, notes_request(Some(&fixture.cookie))).await;
+    let listed = common::send(&fixture.app, list_notes_request(Some(&fixture.cookie))).await;
     assert_eq!(listed.json(), json!([]));
     let note_count: i64 = sqlx::query_scalar("select count(*) from notes")
         .fetch_one(&fixture.pool)

@@ -73,7 +73,7 @@ async fn member_grant_migration_preserves_existing_users_and_grants(pool: PgPool
             .await
             .expect("custom role");
     sqlx::query(
-        "insert into role_permissions (role_id, permission_code) values ($1, 'notes:read')",
+        "insert into role_permissions (role_id, permission_code) values ($1, 'monitoring:read')",
     )
     .bind(custom_role_id)
     .execute(&pool)
@@ -125,7 +125,7 @@ async fn member_grant_migration_preserves_existing_users_and_grants(pool: PgPool
     .fetch_all(&pool)
     .await
     .expect("custom role permissions");
-    assert_eq!(custom_grants, vec!["notes:read".to_owned()]);
+    assert_eq!(custom_grants, vec!["monitoring:read".to_owned()]);
 
     add_permission(&pool, "products:read", "Read products").await;
     grant_permission(&pool, "member", "products:read")
@@ -153,7 +153,7 @@ async fn monitoring_read_migration_grants_only_builtin_admin(pool: PgPool) {
             .await
             .expect("legacy custom role");
     sqlx::query(
-        "insert into role_permissions (role_id, permission_code) values ($1, 'notes:read')",
+        "insert into role_permissions (role_id, permission_code) values ($1, 'roles:manage')",
     )
     .bind(custom_role_id)
     .execute(&pool)
@@ -177,5 +177,5 @@ async fn monitoring_read_migration_grants_only_builtin_admin(pool: PgPool) {
     .fetch_all(&pool)
     .await
     .expect("custom role permissions");
-    assert_eq!(custom_grants, vec!["notes:read".to_owned()]);
+    assert_eq!(custom_grants, vec!["roles:manage".to_owned()]);
 }
