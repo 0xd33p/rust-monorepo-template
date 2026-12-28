@@ -1,0 +1,67 @@
+.monitoring-main {
+  flex: 1;
+  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 56px) 64px;
+}
+
+.monitoring-layout {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.5vw, 24px);
+  width: min(100%, 1180px);
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.monitoring-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.monitoring-header h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+}
+
+.monitoring-lede {
+  max-width: 58ch;
+  color: #516057;
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+
+.monitoring-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.monitoring-window-selector {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dce4dd;
+  border-radius: 12px;
+  background: #f5f8f5;
+}
+
+@media (max-width: 780px) {
+  .monitoring-main {
+    padding: 16px 16px 48px;
+  }
+
+  .monitoring-controls {
+    width: 100%;
+  }
+
+  .monitoring-window-selector {
+    width: 100%;
+  }
+
+  .monitoring-controls button {
+    flex: 1;
+  }
+}

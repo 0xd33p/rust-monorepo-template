@@ -47,19 +47,6 @@
   white-space: nowrap;
 }
 
-.secondary-button {
-  flex-shrink: 0;
-  padding: 10px 16px;
-  border: 1px solid #cbd6cd;
-  color: #1b3527;
-  background: #ffffff;
-}
-
-.secondary-button:hover:not(:disabled) {
-  border-color: #9fb3a5;
-  background: #f5f8f5;
-}
-
 .shell-error {
   margin: 12px clamp(16px, 5vw, 56px) 0;
 }

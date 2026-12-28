@@ -1,79 +1,3 @@
-.monitoring-main {
-  flex: 1;
-  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 56px) 64px;
-}
-
-.monitoring-layout {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(18px, 2.5vw, 24px);
-  width: min(100%, 1180px);
-  min-width: 0;
-  margin: 0 auto;
-}
-
-.monitoring-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px 24px;
-}
-
-.monitoring-header h1 {
-  margin: 4px 0 8px;
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-}
-
-.monitoring-lede {
-  max-width: 58ch;
-  color: #516057;
-  font-size: 0.96rem;
-  line-height: 1.5;
-}
-
-.monitoring-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.monitoring-window-selector {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid #dce4dd;
-  border-radius: 12px;
-  background: #f5f8f5;
-}
-
-.monitoring-window-button {
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 9px;
-  color: #4d6b58;
-  background: transparent;
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
-.monitoring-window-button:hover {
-  color: #17211b;
-  background: #eaf4ee;
-}
-
-.monitoring-window-button-active,
-.monitoring-window-button-active:hover {
-  color: #ffffff;
-  background: #1c6b45;
-}
-
-.monitoring-window-button:focus-visible {
-  outline: 3px solid #9bd4b3;
-  outline-offset: 2px;
-}
-
 .monitoring-panel {
   min-width: 0;
   padding: clamp(20px, 3vw, 30px);
@@ -266,25 +190,9 @@
 }
 
 @media (max-width: 780px) {
-  .monitoring-main {
-    padding: 16px 16px 48px;
-  }
-
   .monitoring-panel {
     padding: 20px;
     border-radius: 18px;
-  }
-
-  .monitoring-controls {
-    width: 100%;
-  }
-
-  .monitoring-window-selector {
-    width: 100%;
-  }
-
-  .monitoring-controls button {
-    flex: 1;
   }
 
   .monitoring-facts {

@@ -16,6 +16,10 @@ import {
   waitForAdminArea,
 } from '../ui'
 import { OVERVIEW_ROUTE, isOverviewRequestUrl } from './api'
+import {
+  assertMonitoringResumeDesignSystem,
+  clickMonitoringRetry,
+} from './design-system'
 import { openAdminRolesView, openMonitoringView } from './navigation'
 import { unavailableEmptyOverviewPayload } from './payloads'
 import { runBackgroundTaskErrorStep } from './telemetry'
@@ -59,6 +63,7 @@ export async function runScreenStates(
         page.getByRole('button', { name: messages.monitoringResume, exact: true }),
         'resume polling button',
       )
+      await assertMonitoringResumeDesignSystem(page)
       const pausedCount = overviewRequests.length
       await page.waitForTimeout(5_600)
       assertEqual(
@@ -77,10 +82,10 @@ export async function runScreenStates(
       await page
         .getByRole('button', { name: messages.monitoringRefresh, exact: true })
         .click()
-      await waitVisible(
-        page.getByText(new RegExp(messages.monitoringStalePrefix)),
-        'stale data notice',
-      )
+      const staleNotice = page
+        .getByRole('status')
+        .filter({ hasText: messages.monitoringStalePrefix })
+      await waitVisible(staleNotice, 'stale data notice')
       await assertText(
         page.getByRole('heading', {
           name: messages.monitoringStable,
@@ -97,10 +102,7 @@ export async function runScreenStates(
         .getByRole('button', { name: messages.monitoringRefresh, exact: true })
         .click()
       assertEqual((await recovered).status(), 200, 'recovered overview status')
-      await waitDetached(
-        page.getByText(new RegExp(messages.monitoringStalePrefix)),
-        'stale data notice after recovery',
-      )
+      await waitDetached(staleNotice, 'stale data notice after recovery')
     },
   )
 
@@ -150,7 +152,9 @@ export async function runScreenStates(
       })
       await openMonitoringView(page)
       await waitVisible(
-        page.getByText(messages.monitoringLoading, { exact: true }),
+        page
+          .getByRole('status')
+          .filter({ hasText: messages.monitoringLoading }),
         'monitoring loading state',
       )
       await waitVisible(
@@ -166,27 +170,21 @@ export async function runScreenStates(
       await page.route(OVERVIEW_ROUTE, (route) => route.abort())
       await openMonitoringView(page)
       await waitVisible(
-        page.getByRole('heading', {
-          name: messages.monitoringErrorHeading,
-          exact: true,
-        }),
+        page
+          .getByRole('alert')
+          .filter({ hasText: messages.monitoringErrorHeading }),
         'monitoring error state',
       )
-      await page
-        .getByRole('button', { name: messages.monitoringRetry, exact: true })
-        .click()
+      await clickMonitoringRetry(page)
       await waitVisible(
-        page.getByRole('heading', {
-          name: messages.monitoringErrorHeading,
-          exact: true,
-        }),
+        page
+          .getByRole('alert')
+          .filter({ hasText: messages.monitoringErrorHeading }),
         'monitoring error state while retry is blocked',
       )
       await scenario.screenshot(page, `monitoring-${viewport.label}-error`)
       await page.unroute(OVERVIEW_ROUTE)
-      await page
-        .getByRole('button', { name: messages.monitoringRetry, exact: true })
-        .click()
+      await clickMonitoringRetry(page)
       await waitVisible(
         page.getByRole('heading', {
           name: messages.monitoringStable,

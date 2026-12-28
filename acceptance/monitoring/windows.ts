@@ -2,6 +2,7 @@ import type { Page } from 'playwright'
 import { assertEqual, waitDetached, waitVisible, type Scenario } from '../assertions'
 import { messages } from '../config'
 import { OVERVIEW_PATH, OVERVIEW_ROUTE } from './api'
+import { assertWindowPressed } from './design-system'
 import { windowedOverviewPayload } from './payloads'
 
 export async function assertWindowSelected(
@@ -9,14 +10,7 @@ export async function assertWindowSelected(
   label: string,
   expected: string,
 ): Promise<void> {
-  await waitVisible(
-    page.getByRole('button', { name: label, exact: true }),
-    `window option ${label}`,
-  )
-  const pressed = await page
-    .getByRole('button', { name: label, exact: true })
-    .getAttribute('aria-pressed')
-  assertEqual(pressed, 'true', `window option ${label} pressed`)
+  await assertWindowPressed(page, label)
   await waitVisible(
     page.getByText(`${messages.monitoringKpiWindow} ${expected}`, {
       exact: true,
