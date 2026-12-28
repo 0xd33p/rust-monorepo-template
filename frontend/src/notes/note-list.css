@@ -1,72 +1,74 @@
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: clamp(24px, 4vw, 40px);
-  border: 1px dashed #cbd6cd;
-  border-radius: 18px;
-  background: #f8faf8;
-}
+@layer template {
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: clamp(24px, 4vw, 40px);
+    border: 1px dashed #cbd6cd;
+    border-radius: 18px;
+    background: #f8faf8;
+  }
 
-.empty-state h3 {
-  margin: 0;
-  color: #17211b;
-  font-size: 1.12rem;
-}
+  .empty-state h3 {
+    margin: 0;
+    color: #17211b;
+    font-size: 1.12rem;
+  }
 
-.notes-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  .notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-.note-item {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: clamp(16px, 2.5vw, 22px);
-  border: 1px solid #dce4dd;
-  border-radius: 16px;
-  background: #fbfcfb;
-}
+  .note-item {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: clamp(16px, 2.5vw, 22px);
+    border: 1px solid #dce4dd;
+    border-radius: 16px;
+    background: #fbfcfb;
+  }
 
-.note-item-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 16px;
-}
+  .note-item-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
 
-.note-item h3 {
-  margin: 0;
-  color: #101812;
-  font-size: 1.08rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
+  .note-item h3 {
+    margin: 0;
+    color: #101812;
+    font-size: 1.08rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
 
-.note-item time {
-  color: #66766c;
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
+  .note-item time {
+    color: #66766c;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
 
-.note-body {
-  margin: 0;
-  color: #35463b;
-  font-size: 0.96rem;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
+  .note-body {
+    margin: 0;
+    color: #35463b;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
 
-.note-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  .note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
 }

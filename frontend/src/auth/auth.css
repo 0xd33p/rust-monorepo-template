@@ -78,7 +78,7 @@
   }
 
   .session-error-action {
-    width: 100%;
+    display: grid;
   }
 
   @media (max-width: 640px) {

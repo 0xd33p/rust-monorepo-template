@@ -1,75 +1,77 @@
-.shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 18px clamp(20px, 5vw, 56px);
-  border-bottom: 1px solid #dce4dd;
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.brand {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.brand .eyebrow {
-  font-size: 0.7rem;
-}
-
-.brand-title {
-  color: #101812;
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.user {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-
-.user-email {
-  max-width: 36ch;
-  overflow: hidden;
-  color: #35463b;
-  font-size: 0.94rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shell-error {
-  margin: 12px clamp(16px, 5vw, 56px) 0;
-}
-
-.shell-loading {
-  margin: 24px clamp(16px, 5vw, 56px);
-  color: #516057;
-  font-size: 0.96rem;
-}
-
-@media (max-width: 640px) {
-  .app-header {
-    align-items: flex-start;
+@layer template {
+  .shell {
+    display: flex;
     flex-direction: column;
-    padding: 16px 18px;
+    min-height: 100vh;
+  }
+
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px clamp(20px, 5vw, 56px);
+    border-bottom: 1px solid #dce4dd;
+    background: rgba(255, 255, 255, 0.92);
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .brand .eyebrow {
+    font-size: 0.7rem;
+  }
+
+  .brand-title {
+    color: #101812;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
 
   .user {
-    width: 100%;
-    justify-content: space-between;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
   }
 
   .user-email {
-    max-width: calc(100% - 126px);
+    max-width: 36ch;
+    overflow: hidden;
+    color: #35463b;
+    font-size: 0.94rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shell-error {
+    margin: 12px clamp(16px, 5vw, 56px) 0;
+  }
+
+  .shell-loading {
+    margin: 24px clamp(16px, 5vw, 56px);
+    color: #516057;
+    font-size: 0.96rem;
+  }
+
+  @media (max-width: 640px) {
+    .app-header {
+      align-items: flex-start;
+      flex-direction: column;
+      padding: 16px 18px;
+    }
+
+    .user {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .user-email {
+      max-width: calc(100% - 126px);
+    }
   }
 }

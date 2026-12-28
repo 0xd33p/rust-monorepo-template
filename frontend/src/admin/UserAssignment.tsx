@@ -57,20 +57,21 @@ export default function UserAssignment({
         <h2 id="user-assignment-title">Phân quyền người dùng</h2>
       </div>
       <form className="user-search" onSubmit={handleSearch} noValidate>
-        <Field
-          id="admin-user-email"
-          label="Tìm theo email"
-          className="user-search-field"
-          error={error ? <span role="alert">{error}</span> : undefined}
-        >
-          <Input
-            name="user-email"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="nguoi@example.com"
-            autoComplete="off"
-          />
-        </Field>
+        <div className="user-search-field">
+          <Field
+            id="admin-user-email"
+            label="Tìm theo email"
+            error={error ? <span role="alert">{error}</span> : undefined}
+          >
+            <Input
+              name="user-email"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="nguoi@example.com"
+              autoComplete="off"
+            />
+          </Field>
+        </div>
         <Button type="submit" loading={searching}>
           {searching ? 'Đang tìm…' : 'Tìm người dùng'}
         </Button>

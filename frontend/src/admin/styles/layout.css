@@ -1,132 +1,134 @@
-.admin-main {
-  flex: 1;
-  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 56px) 64px;
-}
-
-.admin-page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: min(100%, 1180px);
-  margin: 0 auto;
-}
-
-.admin-page-users {
-  width: min(100%, 920px);
-}
-
-.admin-page-heading {
-  gap: 8px;
-}
-
-.admin-page-heading h1 {
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-}
-
-.admin-page .admin-layout {
-  width: 100%;
-  margin: 0;
-}
-
-.admin-denied {
-  width: min(100%, 720px);
-  margin: 0 auto;
-}
-
-.admin-layout {
-  display: grid;
-  grid-template-columns: minmax(290px, 390px) minmax(0, 1fr);
-  gap: clamp(20px, 3vw, 32px);
-  align-items: start;
-  width: min(100%, 1180px);
-  margin: 0 auto;
-}
-
-.admin-stack {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(20px, 3vw, 28px);
-  min-width: 0;
-}
-
-.admin-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-  padding: clamp(20px, 3vw, 30px);
-  border: 1px solid #dce4dd;
-  border-radius: 22px;
-  background: #ffffff;
-  box-shadow: 0 14px 40px rgba(23, 33, 27, 0.06);
-}
-
-.admin-layout > .admin-panel:first-child {
-  position: sticky;
-  top: 24px;
-}
-
-.admin-panel h1 {
-  font-size: clamp(1.7rem, 4vw, 2.2rem);
-}
-
-.admin-panel h2 {
-  margin: 0;
-  color: #101812;
-  font-size: clamp(1.3rem, 3vw, 1.65rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.role-form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.permission-fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.permission-fieldset legend {
-  margin-bottom: 9px;
-  color: #17211b;
-  font-size: 0.94rem;
-  font-weight: 700;
-}
-
-.permission-options {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.permission-chip code,
-.permission-catalogue code {
-  color: #4d6b58;
-  font-size: 0.78rem;
-  overflow-wrap: anywhere;
-}
-
-.role-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-@media (max-width: 780px) {
-  .admin-layout {
-    grid-template-columns: minmax(0, 1fr);
+@layer template {
+  .admin-main {
+    flex: 1;
+    padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 56px) 64px;
   }
 
-  .admin-layout > .admin-panel:first-child {
-    position: static;
+  .admin-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: min(100%, 1180px);
+    margin: 0 auto;
+  }
+
+  .admin-page-users {
+    width: min(100%, 920px);
+  }
+
+  .admin-page-heading {
+    gap: 8px;
+  }
+
+  .admin-page-heading h1 {
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+  }
+
+  .admin-page .admin-layout {
+    width: 100%;
+    margin: 0;
+  }
+
+  .admin-denied {
+    width: min(100%, 720px);
+    margin: 0 auto;
+  }
+
+  .admin-layout {
+    display: grid;
+    grid-template-columns: minmax(290px, 390px) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 32px);
+    align-items: start;
+    width: min(100%, 1180px);
+    margin: 0 auto;
+  }
+
+  .admin-stack {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(20px, 3vw, 28px);
+    min-width: 0;
   }
 
   .admin-panel {
-    padding: 20px;
-    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    padding: clamp(20px, 3vw, 30px);
+    border: 1px solid #dce4dd;
+    border-radius: 22px;
+    background: #ffffff;
+    box-shadow: 0 14px 40px rgba(23, 33, 27, 0.06);
+  }
+
+  .admin-layout > .admin-panel:first-child {
+    position: sticky;
+    top: 24px;
+  }
+
+  .admin-panel h1 {
+    font-size: clamp(1.7rem, 4vw, 2.2rem);
+  }
+
+  .admin-panel h2 {
+    margin: 0;
+    color: #101812;
+    font-size: clamp(1.3rem, 3vw, 1.65rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .role-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .permission-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .permission-fieldset legend {
+    margin-bottom: 9px;
+    color: #17211b;
+    font-size: 0.94rem;
+    font-weight: 700;
+  }
+
+  .permission-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .permission-chip code,
+  .permission-catalogue code {
+    color: #4d6b58;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .role-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  @media (max-width: 780px) {
+    .admin-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-layout > .admin-panel:first-child {
+      position: static;
+    }
+
+    .admin-panel {
+      padding: 20px;
+      border-radius: 18px;
+    }
   }
 }

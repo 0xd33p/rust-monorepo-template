@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "acceptance": "bun run acceptance/run.ts",
-    "test": "bun test acceptance/process.test.ts"
+    "test": "bun test acceptance"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

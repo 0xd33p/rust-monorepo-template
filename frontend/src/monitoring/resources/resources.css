@@ -1,72 +1,74 @@
-.monitoring-resources {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
+@layer template {
+  .monitoring-resources {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
 
-.monitoring-resource-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 16px;
-}
+  .monitoring-resource-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+  }
 
-.monitoring-resource-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid #dce4dd;
-  border-radius: 18px;
-  background: #fbfcfb;
-}
+  .monitoring-resource-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid #dce4dd;
+    border-radius: 18px;
+    background: #fbfcfb;
+  }
 
-.monitoring-resource-card h3 {
-  margin: 0;
-  color: #101812;
-  font-size: 1rem;
-  line-height: 1.3;
-}
+  .monitoring-resource-card h3 {
+    margin: 0;
+    color: #101812;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
 
-.monitoring-resource-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-}
+  .monitoring-resource-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+  }
 
-.monitoring-resource-list > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 14px;
-}
+  .monitoring-resource-list > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 14px;
+  }
 
-.monitoring-resource-list dt {
-  color: #516057;
-  font-size: 0.84rem;
-  line-height: 1.35;
-}
+  .monitoring-resource-list dt {
+    color: #516057;
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
 
-.monitoring-resource-list dd {
-  margin: 0;
-  color: #17211b;
-  font-size: 0.92rem;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
+  .monitoring-resource-list dd {
+    margin: 0;
+    color: #17211b;
+    font-size: 0.92rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
 
-.monitoring-pool-meter {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e5ece6;
-}
+  .monitoring-pool-meter {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e5ece6;
+  }
 
-.monitoring-pool-meter span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #1c6b45;
+  .monitoring-pool-meter span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #1c6b45;
+  }
 }
