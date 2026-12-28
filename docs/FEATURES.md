@@ -74,7 +74,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Health and readiness | Request `GET /api/health` and `GET /api/ready` | Health returns `200` without touching the database; readiness checks PostgreSQL and returns `200` or `503 service_unavailable` |
-| ✅ | Uniform error envelope | Send malformed JSON, an unknown API route, or an invalid Note UUID | Responses use `{"error":{"code","message"}}` with stable English codes; validation errors also include `field` |
+| ✅ | Uniform error envelope | Send malformed JSON, an unknown API route, an unsupported HTTP method, or an invalid Note UUID | Responses use `{"error":{"code","message"}}` with stable English codes; validation errors also include `field`; unsupported methods return `405 method_not_allowed` |
 | ✅ | CSRF protection | Send an unsafe API request from another origin, without `X-CSRF`, or with a cross-site fetch header | The request is rejected with `403 csrf_failed`; same-origin requests with `X-CSRF: 1` succeed |
 | ✅ | Session cookie safety | Inspect the Set-Cookie header after sign-in | Cookie is HttpOnly, SameSite=Lax, Path=/, has no Domain, and is Secure unless local `COOKIE_SECURE=false` is set |
 | ✅ | Session cleanup | Run the server past session expiry | Expired session records are deleted by the background task; shutdown stops the task cleanly |

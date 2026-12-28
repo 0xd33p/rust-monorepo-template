@@ -131,3 +131,18 @@ async fn unknown_api_route_returns_not_found_envelope(pool: PgPool) {
             .is_some_and(|message| !message.is_empty())
     );
 }
+
+#[sqlx::test]
+async fn unsupported_method_returns_method_not_allowed_envelope(pool: PgPool) {
+    let app = common::setup(pool).await;
+    let response = common::send(&app, common::get("/api/auth/login")).await;
+    let body = response.json();
+
+    assert_eq!(response.status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(body["error"]["code"], "method_not_allowed");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .is_some_and(|message| !message.is_empty())
+    );
+}

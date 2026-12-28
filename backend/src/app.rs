@@ -69,6 +69,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .nest("/api", api)
         .fallback(not_found)
+        .method_not_allowed_fallback(method_not_allowed)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(RequestSpan)
@@ -89,4 +90,8 @@ async fn auth_error_envelope(request: axum::extract::Request, next: Next) -> Res
 
 async fn not_found() -> AppError {
     AppError::not_found()
+}
+
+async fn method_not_allowed() -> AppError {
+    AppError::method_not_allowed()
 }
