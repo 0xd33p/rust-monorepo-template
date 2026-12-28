@@ -8,11 +8,9 @@ import {
   type Scenario,
 } from '../assertions'
 import { messages, type Viewport } from '../config'
-import { isOverviewRequestUrl } from './api'
+import { OVERVIEW_ROUTE, isOverviewRequestUrl } from './api'
 import { unavailableEmptyOverviewPayload } from './payloads'
 import { runBackgroundTaskErrorStep } from './telemetry'
-
-const OVERVIEW_ROUTE = /\/api\/monitoring\/overview(\?.*)?$/
 
 function isOverviewResponse(response: Response): boolean {
   return (

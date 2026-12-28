@@ -28,7 +28,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
-| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, and background session cleanup telemetry plus the lazy-loaded Vietnamese "Giám sát" screen with 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
+| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen with green/warning/critical alert panel, 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -133,6 +133,10 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `SQLX_OFFLINE` | Build from committed SQLx query metadata | `true` |
 
 For production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, and remove `SETUP_TOKEN` after onboarding.
+
+### Monitoring overview
+
+`METRICS_BIND_ADDR` enables the optional internal Prometheus listener and stays disabled unless set; never expose it through the public reverse proxy. The authenticated `GET /api/monitoring/overview` powers the Vietnamese "Giám sát" screen, including computed alerts. See [Monitoring](docs/ARCHITECTURE.md#monitoring) for the contract and alert thresholds, and [Measuring performance](docs/ARCHITECTURE.md#measuring-performance) for the repeatable benchmark workflow.
 
 ## 🧪 Checks and acceptance
 

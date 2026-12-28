@@ -1,5 +1,6 @@
 import { ApiError, isRecord } from '../../client'
 import type { MonitoringOverview } from '../types'
+import { parseAlerts } from './alerts'
 import {
   parseDatabase,
   parseEndpoint,
@@ -17,7 +18,8 @@ export function parseOverview(body: unknown, status: number): MonitoringOverview
     typeof body.collected_at === 'string' &&
     Array.isArray(body.endpoints) &&
     Array.isArray(body.series) &&
-    Array.isArray(body.background_tasks)
+    Array.isArray(body.background_tasks) &&
+    Array.isArray(body.alerts)
   ) {
     return {
       collected_at: body.collected_at,
@@ -33,6 +35,7 @@ export function parseOverview(body: unknown, status: number): MonitoringOverview
       ),
       auth: parseAuth(body.auth, status),
       background_tasks: parseBackgroundTasks(body.background_tasks, status),
+      alerts: parseAlerts(body.alerts, status),
     }
   }
   throw new ApiError(status, 'invalid_response')

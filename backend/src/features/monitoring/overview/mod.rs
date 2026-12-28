@@ -9,7 +9,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use chrono::SecondsFormat;
 use serde::Deserialize;
 
 use super::HistoryWindow;
@@ -57,7 +56,7 @@ async fn overview(
     let view = state.monitoring.window(window, now);
 
     let body = OverviewResponse::new(OverviewInput {
-        collected_at: now.to_rfc3339_opts(SecondsFormat::Millis, true),
+        now,
         window,
         database_ready,
         uptime_seconds,

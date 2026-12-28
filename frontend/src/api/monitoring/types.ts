@@ -76,6 +76,14 @@ export interface BackgroundTaskTelemetry {
   consecutive_failures: number
 }
 
+export type AlertSeverity = 'warning' | 'critical'
+
+export interface MonitoringAlert {
+  code: string
+  severity: AlertSeverity
+  task: string | null
+}
+
 export interface MonitoringSeriesPoint {
   timestamp: string
   request_rate: number
@@ -100,4 +108,5 @@ export interface MonitoringOverview {
   endpoints: EndpointPerformance[]
   auth: AuthTelemetry
   background_tasks: BackgroundTaskTelemetry[]
+  alerts: MonitoringAlert[]
 }

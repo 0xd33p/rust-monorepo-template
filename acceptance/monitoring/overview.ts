@@ -69,6 +69,17 @@ export async function openMonitoringForAdmin(
         'monitoring last-updated label',
       )
       await waitVisible(
+        page.getByRole('heading', {
+          name: messages.monitoringAlertsHeading,
+          exact: true,
+        }),
+        'monitoring alerts heading',
+      )
+      await waitVisible(
+        page.locator('.monitoring-alerts[data-alert-state]'),
+        'monitoring alert panel',
+      )
+      await waitVisible(
         page.getByRole('group', {
           name: messages.monitoringWindowGroup,
         }),

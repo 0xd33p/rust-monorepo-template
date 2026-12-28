@@ -1,8 +1,10 @@
+use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
 
 use super::super::round;
 use super::super::{
     HistoryWindow, Monitoring,
+    alerts::{Alert, AlertInput, compute},
     buckets::Buckets,
     history::{WindowView, ratio},
     resources::ResourcesSnapshot,
@@ -28,10 +30,11 @@ pub(super) struct OverviewResponse {
     endpoints: Vec<EndpointPerformance>,
     auth: AuthTelemetry,
     background_tasks: Vec<BackgroundTaskTelemetry>,
+    alerts: Vec<Alert>,
 }
 
 pub(super) struct OverviewInput<'a> {
-    pub collected_at: String,
+    pub now: DateTime<Utc>,
     pub window: HistoryWindow,
     pub database_ready: bool,
     pub uptime_seconds: f64,
@@ -44,7 +47,7 @@ pub(super) struct OverviewInput<'a> {
 impl OverviewResponse {
     pub(super) fn new(input: OverviewInput<'_>) -> Self {
         let OverviewInput {
-            collected_at,
+            now,
             window,
             database_ready,
             uptime_seconds,
@@ -53,8 +56,19 @@ impl OverviewResponse {
             resources,
             monitoring,
         } = input;
+        let background_tasks = monitoring.background_tasks();
+        let alerts = compute(AlertInput {
+            database_ready,
+            requests_total: snapshot.requests_total,
+            count_5xx: snapshot.count_5xx,
+            p95_seconds: snapshot.p95_seconds,
+            pool_utilization: resources.pool.and_then(|pool| pool.utilization()),
+            cpu_ratio: resources.process.cpu_ratio,
+            background_tasks: &background_tasks,
+            now,
+        });
         Self {
-            collected_at,
+            collected_at: now.to_rfc3339_opts(SecondsFormat::Millis, true),
             window: window.as_str(),
             service: ServiceStatus {
                 status: if database_ready { "ok" } else { "degraded" },
@@ -80,11 +94,11 @@ impl OverviewResponse {
                 .map(EndpointPerformance::from_snapshot)
                 .collect(),
             auth: AuthTelemetry::from_monitoring(monitoring),
-            background_tasks: monitoring
-                .background_tasks()
+            background_tasks: background_tasks
                 .iter()
                 .map(BackgroundTaskTelemetry::from_snapshot)
                 .collect(),
+            alerts,
         }
     }
 }
@@ -164,5 +178,50 @@ impl LatencyPercentiles {
             p95: millis(buckets.quantile(0.95)),
             p99: millis(buckets.quantile(0.99)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{TimeZone, Utc};
+
+    use super::{OverviewInput, OverviewResponse};
+    use crate::features::monitoring::{HistoryWindow, Monitoring};
+
+    #[test]
+    fn overview_serializes_database_unavailable_alert_from_readiness() {
+        let monitoring = Monitoring::new();
+        let now = Utc
+            .with_ymd_and_hms(2026, 1, 1, 0, 0, 0)
+            .single()
+            .expect("valid timestamp");
+        let snapshot = monitoring.snapshot();
+        let view = monitoring.window(HistoryWindow::FiveMinutes, now);
+        let resources = monitoring.resources();
+        let response = OverviewResponse::new(OverviewInput {
+            now,
+            window: HistoryWindow::FiveMinutes,
+            database_ready: false,
+            uptime_seconds: 1.0,
+            snapshot: &snapshot,
+            view: &view,
+            resources,
+            monitoring: &monitoring,
+        });
+        let body = serde_json::to_value(response).expect("overview serializes");
+        assert_eq!(body["service"]["status"], "degraded");
+        assert!(
+            body["alerts"]
+                .as_array()
+                .expect("alerts array")
+                .iter()
+                .any(|alert| {
+                    alert["code"] == "database_unavailable"
+                        && alert["severity"] == "critical"
+                        && alert["task"].is_null()
+                }),
+            "expected database_unavailable critical alert: {}",
+            body["alerts"]
+        );
     }
 }
