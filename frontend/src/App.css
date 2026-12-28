@@ -24,6 +24,12 @@ h1 {
   line-height: 1.55;
 }
 
+.field-hint {
+  color: #66766c;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .field-error,
 .form-error {
   color: #9b1c1c;

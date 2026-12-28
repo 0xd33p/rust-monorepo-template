@@ -40,6 +40,13 @@ export const messages = {
   registerHeading: 'Đăng ký',
   loginHeading: 'Đăng nhập',
   notesHeading: 'Tạo ghi chú',
+  notesTitleLabel: 'Tiêu đề',
+  notesTitleHint:
+    'Từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
+  notesBodyLabel: 'Nội dung',
+  notesBodyHint: 'Tối đa 10.000 ký tự. Nội dung có thể để trống.',
+  notesCreateSubmit: 'Tạo ghi chú',
+  notesCreateLoading: 'Đang lưu…',
   emptyNotesHeading: 'Chưa có ghi chú nào',
   setupHeading: 'Thiết lập ban đầu',
   setupDescription:
@@ -55,6 +62,12 @@ export const messages = {
     'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
   invalidTitle:
     'Tiêu đề cần từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
+  invalidBody: 'Nội dung không được vượt quá 10.000 ký tự.',
+  serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
+  signOut: 'Đăng xuất',
+  signOutLoading: 'Đang đăng xuất…',
+  notesNoAccessCopy:
+    'Hãy liên hệ quản trị viên để được cấp quyền ghi chú phù hợp.',
   adminLoginHeading: 'Đăng nhập quản trị',
   adminLoginSubmit: 'Đăng nhập quản trị',
   adminLoginDescription:

@@ -10,8 +10,11 @@ import {
   type Scenario,
 } from '../../../assertions'
 import { messages, type Viewport } from '../../../config'
-import { waitForAlert } from '../../../ui'
-import { assertDescribedByText, assertDesignButton } from '../design-system'
+import {
+  assertDescribedByText,
+  assertDesignButton,
+  waitForAlert,
+} from '../../../ui'
 import { roleItem } from '../session'
 import {
   confirmRoleDeleteWithLoading,
