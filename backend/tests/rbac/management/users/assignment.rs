@@ -174,14 +174,18 @@ async fn concurrent_user_role_replacements_cannot_remove_the_final_roles_manage_
     let second_role = create_role(&pool, "Manager two", &[Permission::RolesManage]).await;
     replace_roles(&pool, first_user.id, &[first_role]).await;
     replace_roles(&pool, second_user.id, &[second_role]).await;
+    let first_cookie =
+        common::admin_login_cookie(&app, "concurrent-assign-first@example.com").await;
+    let second_cookie =
+        common::admin_login_cookie(&app, "concurrent-assign-second@example.com").await;
 
     let first_request = management_api::replace_user_roles_request(
-        Some(&first_user.cookie),
+        Some(&first_cookie),
         &first_user.id.to_string(),
         &[],
     );
     let second_request = management_api::replace_user_roles_request(
-        Some(&second_user.cookie),
+        Some(&second_cookie),
         &second_user.id.to_string(),
         &[],
     );

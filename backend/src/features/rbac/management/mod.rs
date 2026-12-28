@@ -7,7 +7,7 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::{PermissionUser, RolesManage};
+use super::{AdminPermissionUser, RolesManage};
 use crate::{
     error::AppError, extract::ApiJson, features::monitoring::DatabaseOperation, state::AppState,
 };
@@ -33,7 +33,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 async fn list_permissions(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<PermissionEntry>>, AppError> {
     let permissions = state
@@ -48,7 +48,7 @@ async fn list_permissions(
 }
 
 async fn list_roles(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Role>>, AppError> {
     let roles = state
@@ -63,7 +63,7 @@ async fn list_roles(
 }
 
 async fn create_role(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
     ApiJson(payload): ApiJson<RoleRequest>,
 ) -> Result<(StatusCode, Json<Role>), AppError> {
@@ -83,7 +83,7 @@ async fn create_role(
 }
 
 async fn update_role(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
     Path(id): Path<String>,
     ApiJson(payload): ApiJson<RoleRequest>,
@@ -105,7 +105,7 @@ async fn update_role(
 }
 
 async fn remove_role(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {

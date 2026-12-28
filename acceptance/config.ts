@@ -55,7 +55,20 @@ export const messages = {
     'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
   invalidTitle:
     'Tiêu đề cần từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
-  adminNav: 'Quản trị',
+  adminLoginHeading: 'Đăng nhập quản trị',
+  adminLoginSubmit: 'Đăng nhập quản trị',
+  adminLoginDescription:
+    'Nhập lại email và mật khẩu để mở khu vực quản trị hệ thống.',
+  adminNavLabel: 'Khu vực quản trị',
+  adminNavRoles: 'Vai trò & quyền',
+  adminNavUsers: 'Người dùng',
+  adminBackToNotes: 'Về Sổ ghi chú',
+  adminForbidden:
+    'Tài khoản này không có quyền truy cập khu vực quản trị.',
+  adminNoAccessHeading:
+    'Tài khoản của bạn không có quyền sử dụng Sổ ghi chú',
+  adminRolesPageHeading: 'Vai trò & quyền',
+  adminUsersPageHeading: 'Người dùng',
   monitoringNav: 'Giám sát',
   monitoringHeading: 'Giám sát',
   monitoringStatusLabel: 'Trạng thái hệ thống',

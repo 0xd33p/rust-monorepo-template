@@ -3,6 +3,36 @@
   padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 56px) 64px;
 }
 
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(100%, 1180px);
+  margin: 0 auto;
+}
+
+.admin-page-users {
+  width: min(100%, 920px);
+}
+
+.admin-page-heading {
+  gap: 8px;
+}
+
+.admin-page-heading h1 {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+}
+
+.admin-page .admin-layout {
+  width: 100%;
+  margin: 0;
+}
+
+.admin-denied {
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+
 .admin-layout {
   display: grid;
   grid-template-columns: minmax(290px, 390px) minmax(0, 1fr);
@@ -151,10 +181,6 @@
 
   .admin-layout > .admin-panel:first-child {
     position: static;
-  }
-
-  .admin-main {
-    padding: 16px 16px 48px;
   }
 
   .admin-panel {

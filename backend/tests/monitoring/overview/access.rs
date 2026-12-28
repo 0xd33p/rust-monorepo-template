@@ -40,9 +40,10 @@ async fn overview_enforces_authentication_and_monitoring_read_before_query_check
 
     let monitor_role = create_role(&pool, "Monitor only", &["monitoring:read"]).await;
     replace_roles(&pool, member.id, &[monitor_role]).await;
+    let monitor_cookie = common::admin_login_cookie(&app, "overview-member@example.com").await;
     let monitor_response = common::send(
         &app,
-        common::monitoring::overview_request(Some(&member.cookie)),
+        common::monitoring::overview_request(Some(&monitor_cookie)),
     )
     .await;
     assert_eq!(monitor_response.status, StatusCode::OK);

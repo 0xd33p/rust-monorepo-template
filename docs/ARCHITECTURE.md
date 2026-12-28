@@ -40,13 +40,13 @@ This section maps the repository by architectural layer and major functional are
 │   └── Cargo.toml, Cargo.lock
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint)
 │   ├── src/
-│   │   ├── api/              # Same-origin fetch, CSRF header, error parsing
-│   │   ├── auth/             # Auth screen, session shell, error mapping
+│   │   ├── api/              # Same-origin fetch, CSRF header, error parsing, admin session client
+│   │   ├── auth/             # Auth screen, session helpers, error mapping
 │   │   ├── setup/            # Vietnamese first-run onboarding screen
-│   │   ├── notes/            # Notes composer, list, delete confirmation
-│   │   ├── admin/            # Roles and user-role management screen
+│   │   ├── notes/            # Notes workspace shell, composer, list, delete confirmation
+│   │   ├── admin/            # `/admin` login gate, layout, roles and user-role screens
 │   │   ├── monitoring/       # "Giám sát" screen, window selector, SVG charts, database operations table, 5-second poller
-│   │   ├── App.tsx, main.tsx, styles
+│   │   ├── App.tsx, main.tsx, app-shell.css, styles
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
@@ -90,9 +90,9 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, the admin screen, and the "Giám sát" monitoring screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows "Quản trị" only when `GET /api/auth/me` includes `roles:manage` and "Giám sát" only when it includes `monitoring:read`, opens the admin screen on demand, and lazily loads the monitoring screen with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` skip Notes loading and land on monitoring when they have access.
-- **Technologies:** React 19, TypeScript, Vite 8, Oxlint, plain CSS
-- **Deployment:** static production build served same-origin with the API behind a reverse proxy
+- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, and the `/admin` area. Notes lives at `/` and never links to admin. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections, and leaving the admin area clears the admin scope before returning to Notes. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
+- **Technologies:** React 19, TypeScript, React Router, Vite 8, Oxlint, plain CSS
+- **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/admin` and `/admin/*`
 
 ### 3.2 Backend API
 
@@ -103,7 +103,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 
 | Module | Responsibility |
 | --- | --- |
-| `features/auth` | Registration, sign-in, password policy, sessions, throttling, `me`, logout |
+| `features/auth` | Registration, sign-in, admin portal session re-authentication, password policy, sessions, throttling, `me`, logout |
 | `features/setup` | Setup status, token validation, admin onboarding |
 | `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
 | `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
@@ -173,6 +173,9 @@ Validation precedence is fixed: CSRF (`csrf_failed`) → session (`unauthorized`
 | `POST` | `/api/auth/login` | Public, rate-limited | `{"email","password"}` → `200 User` | Starts a new session with a rotated id. Unknown email and wrong password both return `401 invalid_credentials`; throttling or lockout returns `429 rate_limited` |
 | `GET` | `/api/auth/me` | Signed-in | — → `200 {"id","email","created_at","permissions":[...]}` | `permissions` is sorted effective permission codes; `401 unauthorized` |
 | `POST` | `/api/auth/logout` | Signed-in | — → `204` | Revokes only the current server-side session and clears the cookie; `401 unauthorized` |
+| `POST` | `/api/admin/session` | Public, rate-limited | `{"email","password"}` → `200 {"id","email","created_at","permissions":[...]}` | Fresh admin sign-in: authenticates credentials, requires `roles:manage` or `monitoring:read` (`403 forbidden` otherwise without replacing an existing Notes session), replaces the session, rotates its id, and marks it admin-scoped. `401 invalid_credentials`, `429 rate_limited` |
+| `GET` | `/api/admin/session` | Signed-in + admin scope | — → `200 {"id","email","created_at","permissions":[...]}` | Returns the admin-scoped session User and sorted permissions; `401 unauthorized` without a session or admin scope, `403 forbidden` if the scope remains but admin permissions were revoked |
+| `DELETE` | `/api/admin/session` | Signed-in + admin scope | — → `204` | Clears only the admin scope and keeps the Notes session active; `401 unauthorized` without a session or admin scope |
 
 **Notes**
 
@@ -186,7 +189,7 @@ Validation precedence is fixed: CSRF (`csrf_failed`) → session (`unauthorized`
 
 **RBAC**
 
-All RBAC endpoints require a signed-in User with `roles:manage`; anonymous callers get `401 unauthorized`, callers without the permission get `403 forbidden` before input or path validation.
+RBAC endpoints require a signed-in User with `roles:manage` and an admin-scoped session created by `POST /api/admin/session`. Anonymous callers and normal Notes sessions without admin scope get `401 unauthorized`; callers without `roles:manage` get `403 forbidden` before input or path validation (permission is checked before admin scope).
 
 | Method | Path | Request → Success | Notes and errors |
 | --- | --- | --- | --- |
@@ -205,7 +208,7 @@ All RBAC endpoints require a signed-in User with `roles:manage`; anonymous calle
 
 | Method | Path | Access | Request → Success | Notes and errors |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/monitoring/overview?window=5m\|15m\|1h` | Signed-in + `monitoring:read` | Optional query `window` (default `5m`) → `200 Overview` | Live snapshot plus windowed KPIs, sampled series, and computed alerts; `Cache-Control: no-store`. Invalid `window` returns `422 validation_error` (`field: "window"`). Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before query or input checks even with `roles:manage` |
+| `GET` | `/api/monitoring/overview?window=5m\|15m\|1h` | Signed-in + admin scope + `monitoring:read` | Optional query `window` (default `5m`) → `200 Overview` | Live snapshot plus windowed KPIs, sampled series, and computed alerts; `Cache-Control: no-store`. Invalid `window` returns `422 validation_error` (`field: "window"`). Anonymous and normal Notes sessions without admin scope return `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before query or input checks even with `roles:manage` |
 
 `Overview` is `{collected_at, window, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, window_kpis:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, series:[{timestamp,request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429,cpu_percent,resident_memory_bytes,pool_utilization}], process:{cpu_percent,resident_memory_bytes,threads,open_fds}, database:{pool:{size,idle,active,max},operations:[{operation,requests,latency_ms:{p50,p95,p99},errors}]}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}], auth:{sign_in_success,sign_in_failure,sign_in_lockout,rate_limited,registration,setup_completed,csrf_rejected}, background_tasks:[{name,status,last_success_at,last_duration_ms,consecutive_failures}], alerts:[{code,severity,task}]}`. `http` is the live snapshot since startup; `window_kpis` summarizes the selected window (window requests divided by window duration); `series` contains sampled points inside that window; `pool_utilization` is a 0–1 ratio. Process fields, `database.pool`, and their series counterparts are nullable when the platform or instance cannot report them; `database.operations` lists the fixed database-operation vocabulary with observed counts and latency percentiles; endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; `background_tasks` reports `session_cleanup` as `pending` before its first cycle, then `healthy` or `error` with nullable timestamps and durations; `alerts` contains fixed alert codes with `warning` or `critical` severity and an optional fixed task name; responses carry no PII or Note content.
 
@@ -293,7 +296,7 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 - **Auth event telemetry:** `auth_events_total{event="..."}` counts fixed events `sign_in_success`, `sign_in_failure`, `sign_in_lockout`, `rate_limited`, `registration`, `setup_completed`, and `csrf_rejected` at the auth, setup, and CSRF boundaries. Labels never include emails, user identifiers, passwords, tokens, cookies, session identifiers, or request content; the same fixed counters appear in the overview response under `auth`.
 - **Background task telemetry:** the session cleanup loop records one complete cycle at a time, continues after failures, and updates `background_task_last_success_timestamp_seconds`, `background_task_duration_seconds`, `background_task_consecutive_failures`, and `background_task_status{status="pending|healthy|error"}` for `task="session_cleanup"`. Before the first cycle the overview reports `pending` with null last-success and duration; a successful cycle updates the timestamp and duration and resets consecutive failures, while failures set `error` and increment consecutive failures without advancing last success.
 - **Computed alerts:** `GET /api/monitoring/overview` evaluates alerts at collection time from the live snapshot, live pool and process samples, database readiness, and background task status, returning them ordered critical before warning as `alerts: [{code, severity, task}]` (`task` is the fixed task name for background alerts and `null` otherwise). Critical alerts: `database_unavailable` when the readiness query fails; `background_task_failed` when a background task status is `error`; `background_task_stale` when a healthy task's last success is older than 2 hours. Warning alerts: `high_5xx_rate` when the live 5xx rate exceeds 5% (`> 0.05`); `high_latency_p95` when the live p95 exceeds 1 second; `high_database_pool_utilization` when active/max pool connections reach 80% (`>= 0.8`); `high_process_cpu` when process CPU reaches 80% (`>= 0.8`). Thresholds are monitoring-module constants, not deployment configuration. HTTP warnings use the live since-startup snapshot, so a transient spike clears after subsequent traffic dilutes the ratio or percentile (or after a restart), while windowed KPIs and charts show the selected trail period. Alerts contain fixed codes, severities, and task names only—no PII, user identifiers, free-form errors, or Note content.
-- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns the `Overview` contract with `Cache-Control: no-store`; computed alerts and refresh behavior are described above. The SPA shows "Giám sát" only for `monitoring:read` Users, loads the screen lazily, renders a green/warning/critical alert panel, lightweight SVG charts for traffic, latency percentiles, CPU, memory, and pool usage, a database operations table, auth outcome cards, and background task status cards, and provides a 5m/15m/1h selector; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
+- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read` in an admin-scoped session, independently of `roles:manage`, and returns the `Overview` contract with `Cache-Control: no-store`; computed alerts and refresh behavior are described above. The SPA exposes "Giám sát" only at `/admin/monitoring` for `monitoring:read` Users inside `/admin`, loads the screen lazily, renders a green/warning/critical alert panel, lightweight SVG charts for traffic, latency percentiles, CPU, memory, and pool usage, a database operations table, auth outcome cards, and background task status cards, and provides a 5m/15m/1h selector; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
 
 ### First-run setup
 
@@ -310,7 +313,8 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 1. Start the backend and frontend.
 2. Open the frontend at `/`.
 3. Enter the first admin's email, password, and password confirmation on the Vietnamese onboarding screen.
-4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin in.
+4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin into Notes.
+5. Open `/admin` and sign in again there for the admin area; the setup session is not admin-scoped.
 
 #### Behavior reference
 
@@ -319,6 +323,7 @@ Setup is stored in the singleton `instance_setup` row; `completed_at is null` is
 | Situation | Result |
 | --- | --- |
 | Fresh database | Frontend fetches setup status before session loading and renders the onboarding screen at `/`; setup status reports `required: true` |
+| Admin area after setup | `/admin` requires a fresh sign-in at `/admin` before showing admin-scoped screens; the Notes session alone cannot call admin APIs |
 | Replayed request after completion | `409 setup_completed` |
 | Setup complete | Status reports `required: false`; the onboarding screen is never shown again |
 | Normal registration before setup completes | Still works and assigns only `member`; onboarding never promotes an existing email |
@@ -396,7 +401,7 @@ commit;
 ### Authentication scope
 
 - Local email/password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope.
-- Available: first-run onboarding, operator `admin grant` recovery CLI, role management, and User role assignment through the API and Vietnamese admin screen, with protected-owner and last-admin guards enforced on the server.
+- Available: first-run onboarding, operator `admin grant` recovery CLI, and a separate `/admin` portal with fresh admin sign-in, role management, User role assignment, and monitoring through the API and Vietnamese admin screens, with protected-owner and last-admin guards enforced on the server.
 
 ### Sessions
 
@@ -456,7 +461,7 @@ The built-in `admin` role holds all six permissions and the built-in `member` ro
 
 The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
 
-The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
+The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks; admin endpoints use a second extractor that also requires the admin session scope stored by `POST /api/admin/session`. Normal Notes sign-in never sets that scope, so an admin signed in only at `/` gets `401 unauthorized` from admin APIs until signing in at `/admin`; permission checks still run first, so a non-admin gets `403 forbidden`. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
 
 ## 8. Development & Testing Environment
 
@@ -507,8 +512,8 @@ bun run acceptance
 | Area | What is covered |
 | --- | --- |
 | Onboarding | Vietnamese setup screen at 390px/1440px, validation errors, admin creation with automatic sign-in, setup hidden after completion |
-| Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
-| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
+| Admin | No admin entry in Notes; `/admin` requires a fresh admin sign-in; notes-session admin APIs return `401`; permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, URL navigation between roles and users, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, member admin-login `403 forbidden`, server `403 forbidden` |
+| Monitoring | "Giám sát" inside `/admin/monitoring` with permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop while another admin section or Notes is active, loading/empty/error/stale states, re-login after leaving admin, no sensitive data |
 | Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
 | Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
 
@@ -517,7 +522,7 @@ bun run acceptance
 | Artifact | Contents |
 | --- | --- |
 | `result.json` | Machine-readable pass/fail scenario and check output |
-| `screenshots/` | 390px and 1440px views: onboarding, admin, monitoring, rejections, hidden controls, validation, Notes, login error, isolation |
+| `screenshots/` | 390px and 1440px views: onboarding, admin login, admin roles, admin users, admin permission denials, monitoring, rejections, hidden controls, validation, Notes, login error, isolation |
 | `traces/` | Playwright traces for onboarding, admin, monitoring, main, and isolation runs |
 | `videos/` | `onboarding-1440.webm`, `admin-1440.webm`, `monitoring-1440.webm`, `main-1440.webm` |
 | `logs/` | Backend and frontend logs |
@@ -567,7 +572,7 @@ Measure backend changes repeatedly with the same release build, real PostgreSQL,
      http://127.0.0.1:3000/api/notes
    ```
    A `k6` script can issue the same requests with `http.get`/`http.post`, checks, and thresholds; keep the endpoint set identical between runs. Use a fresh User or unique Note titles per run so write measurements do not collide on validation or storage.
-4. **Read the dashboard and Prometheus data.** Open "Giám sát" as a `monitoring:read` User during the run. Use the KPI cards and charts for request rate, p50/p95/p99 latency, 5xx rate, in-flight requests, CPU, memory, and pool utilization; inspect the endpoint table for per-route p95 and 429/5xx counts, the database operations table for query latency and errors, the auth panel for sign-in/registration outcomes, the background task panel for session cleanup, and the alert panel for critical or warning states. Switch between 5 phút, 15 phút, and 1 giờ to compare bursts with recent history; alerts evaluate the live snapshot and clear after recovery. Scrape `GET http://127.0.0.1:9100/metrics` for the same Prometheus counters, histograms, and gauges when comparing runs externally. Keep monitoring, health, readiness, and `/metrics` traffic out of load results because the backend excludes them from HTTP metrics. Compare runs only when the build, database dataset size, load profile, and host conditions match, and treat the alert thresholds ([Monitoring](#monitoring)) as starting points rather than pass/fail gates.
+4. **Read the dashboard and Prometheus data.** Sign in at `/admin` as a `monitoring:read` User and open "Giám sát" during the run. Use the KPI cards and charts for request rate, p50/p95/p99 latency, 5xx rate, in-flight requests, CPU, memory, and pool utilization; inspect the endpoint table for per-route p95 and 429/5xx counts, the database operations table for query latency and errors, the auth panel for sign-in/registration outcomes, the background task panel for session cleanup, and the alert panel for critical or warning states. Switch between 5 phút, 15 phút, and 1 giờ to compare bursts with recent history; alerts evaluate the live snapshot and clear after recovery. Scrape `GET http://127.0.0.1:9100/metrics` for the same Prometheus counters, histograms, and gauges when comparing runs externally. Keep monitoring, health, readiness, and `/metrics` traffic out of load results because the backend excludes them from HTTP metrics. Compare runs only when the build, database dataset size, load profile, and host conditions match, and treat the alert thresholds ([Monitoring](#monitoring)) as starting points rather than pass/fail gates.
 
 ### Checks
 

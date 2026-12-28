@@ -14,7 +14,7 @@ use serde::Deserialize;
 use super::HistoryWindow;
 use crate::{
     error::AppError,
-    features::rbac::{MonitoringRead, PermissionUser},
+    features::rbac::{AdminPermissionUser, MonitoringRead},
     state::AppState,
 };
 
@@ -34,7 +34,7 @@ struct OverviewQuery {
 }
 
 async fn overview(
-    _permission: PermissionUser<MonitoringRead>,
+    _permission: AdminPermissionUser<MonitoringRead>,
     State(state): State<AppState>,
     query: Result<Query<OverviewQuery>, QueryRejection>,
 ) -> Result<Response, AppError> {

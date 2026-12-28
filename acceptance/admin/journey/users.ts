@@ -12,12 +12,15 @@ import {
   type Viewport,
 } from '../../config'
 import { removeOwnerRoles, restoreOwnerAdminRole } from '../../database'
-import { registerAndWait, signOut, waitForAlert } from '../../ui'
 import {
-  openAdminPanel,
-  signInAs,
-  userItem,
-} from './session'
+  adminSignOut,
+  openApp,
+  registerAndWait,
+  signOut,
+  signInAtAdminPortal,
+  waitForAlert,
+} from '../../ui'
+import { openAdminUsers, signInAs, userItem } from './session'
 
 export async function runUserAssignmentSteps(
   scenario: Scenario,
@@ -27,11 +30,12 @@ export async function runUserAssignmentSteps(
   targetEmail: string,
 ): Promise<void> {
   await scenario.step('prepares a member User and returns to admin', async () => {
-    await signOut(page)
+    await adminSignOut(page)
+    await openApp(page)
     await registerAndWait(page, targetEmail, acceptancePassword)
     await signOut(page)
-    await signInAs(page, adminEmail)
-    await openAdminPanel(page)
+    await signInAtAdminPortal(page, adminEmail, acceptancePassword)
+    await openAdminUsers(page)
   })
 
   await scenario.step('searches Users by email and assigns the Admin role', async () => {
@@ -63,15 +67,29 @@ export async function runUserAssignmentSteps(
   })
 
   await scenario.step('applies the assigned role on the target User next request', async () => {
-    await signOut(page)
+    await adminSignOut(page)
     await signInAs(page, targetEmail)
-    await waitVisible(
-      page.getByRole('button', { name: messages.adminNav, exact: true }),
-      'target admin nav',
+    await assertCount(
+      page.getByRole('link', {
+        name: messages.adminNavRoles,
+        exact: true,
+      }),
+      0,
+      'admin link for promoted member in Notes',
     )
-    await signOut(page)
-    await signInAs(page, adminEmail)
-    await openAdminPanel(page)
+
+    await signInAtAdminPortal(page, targetEmail, acceptancePassword)
+    await page.waitForURL('**/admin/roles')
+    await waitVisible(
+      page.getByRole('heading', {
+        name: messages.adminRolesHeading,
+        exact: true,
+      }),
+      'promoted member admin roles heading',
+    )
+    await adminSignOut(page)
+    await signInAtAdminPortal(page, adminEmail, acceptancePassword)
+    await openAdminUsers(page)
   })
 
   await scenario.step('rejects removing the protected owner Admin role', async () => {
@@ -102,9 +120,9 @@ export async function runUserAssignmentSteps(
   await scenario.step('rejects removing the final roles:manage assignment under lock', async () => {
     await removeOwnerRoles()
     try {
-      await signOut(page)
-      await signInAs(page, targetEmail)
-      await openAdminPanel(page)
+      await adminSignOut(page)
+      await signInAtAdminPortal(page, targetEmail, acceptancePassword)
+      await openAdminUsers(page)
       const { response: searchResponse, item } = await findUser(
         page,
         targetEmail,

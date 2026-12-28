@@ -101,7 +101,8 @@ async fn management_endpoints_forbid_users_without_roles_manage_before_input_che
 
     let custom = create_role(&pool, "Role manager", &[Permission::RolesManage]).await;
     replace_roles(&pool, member.id, &[custom]).await;
-    let allowed = common::send(&app, management_api::roles_request(Some(&member.cookie))).await;
+    let admin_cookie = common::admin_login_cookie(&app, "member-admin-check@example.com").await;
+    let allowed = common::send(&app, management_api::roles_request(Some(&admin_cookie))).await;
     assert_eq!(allowed.status, StatusCode::OK);
 
     let admin = register_admin(&app, &pool, "admin-check@example.com").await;

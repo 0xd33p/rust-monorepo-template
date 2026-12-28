@@ -23,7 +23,7 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
     )
     .await;
     assert_eq!(setup.status, StatusCode::CREATED);
-    let admin_cookie = setup.session_cookie_pair();
+    let admin_cookie = common::admin_login_cookie_with_password(&app, admin_email, password).await;
 
     let me = common::send(&app, common::me_request(Some(&admin_cookie))).await;
     assert_eq!(me.status, StatusCode::OK);

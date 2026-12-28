@@ -11,7 +11,6 @@ async fn user_role_assignment_logs_record_grants_and_revocations_without_secrets
     assert_eq!(admin_response.status.as_u16(), 201);
     let admin_id = Uuid::parse_str(admin_response.json()["id"].as_str().expect("admin id"))
         .expect("admin UUID");
-    let admin_cookie = admin_response.session_cookie_pair();
     let admin_role: Uuid = sqlx::query_scalar("select id from roles where key = 'admin'")
         .fetch_one(&pool)
         .await
@@ -22,6 +21,12 @@ async fn user_role_assignment_logs_record_grants_and_revocations_without_secrets
         .execute(&pool)
         .await
         .expect("assign admin");
+    let admin_cookie = common::admin_login_cookie_with_password(
+        &app,
+        "assign-logs-admin@example.com",
+        "UniquePass 123!",
+    )
+    .await;
 
     let target_password = "UniquePass 456!";
     let target_response = common::send(

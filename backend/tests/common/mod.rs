@@ -288,6 +288,83 @@ pub fn logout_request(cookie: Option<&str>) -> Request<Body> {
     builder.body(Body::empty()).expect("valid request")
 }
 
+pub fn admin_login_request(email: &str, password: &str) -> Request<Body> {
+    admin_login_request_with(default_ip(), email, password, None)
+}
+
+pub fn admin_login_request_with_cookie(
+    email: &str,
+    password: &str,
+    cookie: Option<&str>,
+) -> Request<Body> {
+    admin_login_request_with(default_ip(), email, password, cookie)
+}
+
+fn admin_login_request_with(
+    ip: IpAddr,
+    email: &str,
+    password: &str,
+    cookie: Option<&str>,
+) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/admin/session")
+        .header(CONTENT_TYPE, "application/json")
+        .header(ORIGIN, APP_ORIGIN)
+        .header("x-csrf", "1")
+        .header("sec-fetch-site", "same-origin");
+    if let Some(cookie) = cookie {
+        builder = builder.header(COOKIE, cookie);
+    }
+    with_ip(builder, ip)
+        .body(Body::from(
+            json!({ "email": email, "password": password }).to_string(),
+        ))
+        .expect("valid request")
+}
+
+pub fn admin_session_request(cookie: Option<&str>) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(Method::GET)
+        .uri("/api/admin/session");
+    if let Some(cookie) = cookie {
+        builder = builder.header(COOKIE, cookie);
+    }
+    builder.body(Body::empty()).expect("valid request")
+}
+
+pub fn admin_logout_request(cookie: Option<&str>) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(Method::DELETE)
+        .uri("/api/admin/session")
+        .header(ORIGIN, APP_ORIGIN)
+        .header("x-csrf", "1")
+        .header("sec-fetch-site", "same-origin");
+    if let Some(cookie) = cookie {
+        builder = builder.header(COOKIE, cookie);
+    }
+    builder.body(Body::empty()).expect("valid request")
+}
+
+pub async fn admin_login_cookie(app: &Router, email: &str) -> String {
+    admin_login_cookie_with_password(app, email, VALID_PASSWORD).await
+}
+
+pub async fn admin_login_cookie_with_password(app: &Router, email: &str, password: &str) -> String {
+    admin_login_cookie_from(app, default_ip(), email, password).await
+}
+
+pub async fn admin_login_cookie_from(
+    app: &Router,
+    ip: IpAddr,
+    email: &str,
+    password: &str,
+) -> String {
+    let response = send(app, admin_login_request_with(ip, email, password, None)).await;
+    assert_eq!(response.status, StatusCode::OK, "admin login for {email}");
+    response.session_cookie_pair()
+}
+
 pub fn login_request(email: &str, password: &str) -> Request<Body> {
     login_request_from(default_ip(), email, password)
 }

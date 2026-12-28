@@ -30,6 +30,20 @@ export function permissionLabel(code: string, fallback: string): string {
   return PERMISSION_LABELS[code] ?? fallback
 }
 
+export function adminLoginErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : 'unknown_error'
+  switch (code) {
+    case 'invalid_credentials':
+      return 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.'
+    case 'forbidden':
+      return 'Tài khoản này không có quyền truy cập khu vực quản trị.'
+    case 'rate_limited':
+      return 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.'
+    default:
+      return genericApiErrorMessage(error)
+  }
+}
+
 export function adminErrorMessage(error: unknown): AdminUiError {
   const code = error instanceof ApiError ? error.code : 'unknown_error'
   const field =

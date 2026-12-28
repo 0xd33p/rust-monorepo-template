@@ -5,8 +5,8 @@ mod permission;
 
 pub use effective::effective_permissions;
 pub use guard::{
-    MonitoringRead, NotesCreate, NotesDelete, NotesRead, PermissionUser, RequiredPermission,
-    RolesManage,
+    AdminPermissionUser, MonitoringRead, NotesCreate, NotesDelete, NotesRead, PermissionUser,
+    RequiredPermission, RolesManage,
 };
 pub use management::routes;
 pub use permission::Permission;

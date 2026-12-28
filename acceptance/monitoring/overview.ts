@@ -27,16 +27,26 @@ export async function openMonitoringForAdmin(
   let noteId = ''
 
   await scenario.step(
-    'shows admin nav, opens Giám sát lazily, and renders the overview',
+    'opens Giám sát inside the admin area and renders the overview',
     async () => {
       const created = await createNoteAsAdmin(page, secretTitle, secretBody)
       noteId = created.id
       await waitVisible(
-        page.getByRole('button', { name: messages.adminNav, exact: true }),
-        'admin nav for admin',
+        page.getByRole('link', {
+          name: messages.adminNavRoles,
+          exact: true,
+        }),
+        'roles nav for admin',
       )
       await waitVisible(
-        page.getByRole('button', { name: messages.monitoringNav, exact: true }),
+        page.getByRole('link', {
+          name: messages.adminNavUsers,
+          exact: true,
+        }),
+        'users nav for admin',
+      )
+      await waitVisible(
+        page.getByRole('link', { name: messages.monitoringNav, exact: true }),
         'monitoring nav for admin',
       )
       const responsePromise = page.waitForResponse(
@@ -45,10 +55,11 @@ export async function openMonitoringForAdmin(
           isOverviewRequestUrl(response.url()),
       )
       await page
-        .getByRole('button', { name: messages.monitoringNav, exact: true })
+        .getByRole('link', { name: messages.monitoringNav, exact: true })
         .click()
       const response = await responsePromise
       assertEqual(response.status(), 200, 'overview response status')
+      await page.waitForURL('**/admin/monitoring')
       await waitVisible(
         page.getByRole('heading', {
           name: messages.monitoringHeading,

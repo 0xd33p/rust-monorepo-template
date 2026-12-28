@@ -72,7 +72,7 @@ async fn auth_counters_record_registration_sign_ins_failures_and_csrf_rejections
     assert_eq!(overview.status, StatusCode::OK);
     let body = overview.json();
     assert_eq!(auth_count(&body, "registration"), 2);
-    assert_eq!(auth_count(&body, "sign_in_success"), 1);
+    assert_eq!(auth_count(&body, "sign_in_success"), 2);
     assert_eq!(auth_count(&body, "sign_in_failure"), 2);
     assert_eq!(auth_count(&body, "sign_in_lockout"), 0);
     assert_eq!(auth_count(&body, "rate_limited"), 0);
@@ -82,7 +82,7 @@ async fn auth_counters_record_registration_sign_ins_failures_and_csrf_rejections
     let metrics = rendered_metrics(&monitoring);
     for expected in [
         "auth_events_total{event=\"registration\"} 2",
-        "auth_events_total{event=\"sign_in_success\"} 1",
+        "auth_events_total{event=\"sign_in_success\"} 2",
         "auth_events_total{event=\"sign_in_failure\"} 2",
         "auth_events_total{event=\"sign_in_lockout\"} 0",
         "auth_events_total{event=\"rate_limited\"} 0",
@@ -162,7 +162,28 @@ async fn auth_counters_record_ip_rate_limiting_before_handlers(pool: PgPool) {
         login_lockout: Duration::from_secs(900),
     };
     let app = common::setup_with_throttle(pool.clone(), throttle).await;
-    let admin_cookie = register_admin(&app, &pool, "rate-limit-admin@example.com").await;
+    let registration = common::send(
+        &app,
+        common::register_request("rate-limit-admin@example.com", common::VALID_PASSWORD),
+    )
+    .await;
+    assert_eq!(registration.status, StatusCode::CREATED);
+    let admin_id = uuid::Uuid::parse_str(registration.json()["id"].as_str().expect("admin id"))
+        .expect("admin UUID");
+    sqlx::query(
+        "insert into user_roles (user_id, role_id) select $1, id from roles where key = 'admin'",
+    )
+    .bind(admin_id)
+    .execute(&pool)
+    .await
+    .expect("assign admin role");
+    let admin_cookie = common::admin_login_cookie_from(
+        &app,
+        common::ip(9),
+        "rate-limit-admin@example.com",
+        common::VALID_PASSWORD,
+    )
+    .await;
 
     let limited = common::send(
         &app,
@@ -192,7 +213,8 @@ async fn auth_counters_record_setup_completion(pool: PgPool) {
     let password = "Telemetry Setup Password 2026!";
     let response = common::send(&app, common::setup_api::admin_request(email, password)).await;
     assert_eq!(response.status, StatusCode::CREATED);
-    let cookie = response.session_cookie_pair();
+    let setup_cookie = response.session_cookie_pair();
+    let cookie = common::admin_login_cookie_with_password(&app, email, password).await;
     let overview = common::send(&app, common::monitoring::overview_request(Some(&cookie))).await;
     assert_eq!(overview.status, StatusCode::OK);
     let body = overview.json();
@@ -205,7 +227,7 @@ async fn auth_counters_record_setup_completion(pool: PgPool) {
         "metrics:\n{metrics}"
     );
     let overview_text = overview.text();
-    for secret in [email, password, cookie.as_str()] {
+    for secret in [email, password, cookie.as_str(), setup_cookie.as_str()] {
         assert!(
             !metrics.contains(secret),
             "sensitive value {secret:?} leaked into metrics:\n{metrics}"

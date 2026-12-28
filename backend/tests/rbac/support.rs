@@ -68,7 +68,11 @@ pub async fn register_admin(app: &Router, pool: &PgPool, email: &str) -> Registe
     let user = register_user(app, email).await;
     let admin = role_id_by_key(pool, "admin").await;
     replace_roles(pool, user.id, &[admin]).await;
-    user
+    let cookie = common::admin_login_cookie(app, email).await;
+    RegisteredUser {
+        id: user.id,
+        cookie,
+    }
 }
 
 pub async fn clear_roles(pool: &PgPool, user_id: Uuid) {

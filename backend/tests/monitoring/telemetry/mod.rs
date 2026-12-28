@@ -29,7 +29,7 @@ pub(super) async fn register_admin(app: &Router, pool: &PgPool, email: &str) -> 
     .execute(pool)
     .await
     .expect("assign admin role");
-    response.session_cookie_pair()
+    common::admin_login_cookie(app, email).await
 }
 
 pub(super) fn rendered_metrics(

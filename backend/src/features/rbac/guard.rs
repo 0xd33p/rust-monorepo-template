@@ -4,13 +4,14 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum_login::AuthSession;
 use sqlx::PgPool;
+use tower_sessions::Session;
 use uuid::Uuid;
 
 use super::Permission;
 use crate::{
     error::AppError,
     features::{
-        auth::{AuthBackend, User},
+        auth::{AuthBackend, User, session as auth_session_scope},
         monitoring::DatabaseOperation,
     },
     state::AppState,
@@ -64,32 +65,73 @@ impl<M: RequiredPermission> FromRequestParts<AppState> for PermissionUser<M> {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let auth_session = AuthSession::<AuthBackend>::from_request_parts(parts, state)
-            .await
-            .map_err(|_| AppError::internal())?;
-        let user = auth_session
-            .user()
-            .await
-            .ok_or_else(AppError::unauthorized)?;
-        let allowed = state
-            .monitoring
-            .time_database_operation(
-                DatabaseOperation::RbacPermissionCheck,
-                has_permission(&state.pool, user.id, M::PERMISSION),
-            )
-            .await
-            .map_err(|error| {
-                tracing::error!(error = %error, "permission check failed");
-                AppError::internal()
-            })?;
-        if !allowed {
-            return Err(AppError::forbidden());
-        }
         Ok(Self {
-            user,
+            user: authorize::<M>(parts, state, false).await?,
             marker: PhantomData,
         })
     }
+}
+
+pub struct AdminPermissionUser<M: RequiredPermission> {
+    user: User,
+    marker: PhantomData<M>,
+}
+
+impl<M: RequiredPermission> AdminPermissionUser<M> {
+    pub fn into_user_id(self) -> Uuid {
+        self.user.id
+    }
+}
+
+impl<M: RequiredPermission> FromRequestParts<AppState> for AdminPermissionUser<M> {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        Ok(Self {
+            user: authorize::<M>(parts, state, true).await?,
+            marker: PhantomData,
+        })
+    }
+}
+
+async fn authorize<M: RequiredPermission>(
+    parts: &mut Parts,
+    state: &AppState,
+    require_admin_scope: bool,
+) -> Result<User, AppError> {
+    let auth_session = AuthSession::<AuthBackend>::from_request_parts(parts, state)
+        .await
+        .map_err(|_| AppError::internal())?;
+    let user = auth_session
+        .user()
+        .await
+        .ok_or_else(AppError::unauthorized)?;
+    let allowed = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::RbacPermissionCheck,
+            has_permission(&state.pool, user.id, M::PERMISSION),
+        )
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "permission check failed");
+            AppError::internal()
+        })?;
+    if !allowed {
+        return Err(AppError::forbidden());
+    }
+    if require_admin_scope {
+        let session = Session::from_request_parts(parts, state)
+            .await
+            .map_err(|_| AppError::internal())?;
+        if !auth_session_scope::has_admin_scope(&session).await? {
+            return Err(AppError::unauthorized());
+        }
+    }
+    Ok(user)
 }
 
 async fn has_permission(

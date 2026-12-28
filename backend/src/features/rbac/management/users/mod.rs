@@ -13,7 +13,7 @@ use crate::{
     extract::ApiJson,
     features::{
         monitoring::DatabaseOperation,
-        rbac::{PermissionUser, RolesManage},
+        rbac::{AdminPermissionUser, RolesManage},
     },
     state::AppState,
 };
@@ -40,7 +40,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 async fn search_users(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
     Query(query): Query<UserSearchQuery>,
 ) -> Result<Json<Vec<UserSummary>>, AppError> {
@@ -58,7 +58,7 @@ async fn search_users(
 }
 
 async fn replace_user_roles(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
     Path(id): Path<String>,
     ApiJson(payload): ApiJson<UserRolesRequest>,
@@ -80,7 +80,7 @@ async fn replace_user_roles(
 }
 
 async fn delete_user(
-    _permission: PermissionUser<RolesManage>,
+    _permission: AdminPermissionUser<RolesManage>,
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {

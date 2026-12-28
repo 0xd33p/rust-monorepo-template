@@ -19,11 +19,12 @@ async fn removing_roles_manage_from_the_last_holder_is_rejected_under_lock(pool:
     )
     .await;
     replace_roles(&pool, user.id, &[manager]).await;
+    let admin_cookie = common::admin_login_cookie(&app, "last-holder@example.com").await;
 
     let rejected = common::send(
         &app,
         management_api::update_role_request(
-            Some(&user.cookie),
+            Some(&admin_cookie),
             &manager.to_string(),
             json!({"name": "Renamed manager", "permissions": ["notes:read"]}),
         ),
@@ -53,7 +54,8 @@ async fn removing_roles_manage_from_the_last_holder_is_rejected_under_lock(pool:
     assert_eq!(stored.0, "Manager");
     assert_eq!(stored.1, vec!["notes:read", "roles:manage"]);
 
-    let still_allowed = common::send(&app, management_api::roles_request(Some(&user.cookie))).await;
+    let still_allowed =
+        common::send(&app, management_api::roles_request(Some(&admin_cookie))).await;
     assert_eq!(still_allowed.status, StatusCode::OK);
 }
 
@@ -66,14 +68,16 @@ async fn concurrent_role_edits_cannot_remove_the_final_roles_manage_capability(p
     let second_role = create_role(&pool, "Manager two", &[Permission::RolesManage]).await;
     replace_roles(&pool, first_user.id, &[first_role]).await;
     replace_roles(&pool, second_user.id, &[second_role]).await;
+    let first_cookie = common::admin_login_cookie(&app, "concurrent-first@example.com").await;
+    let second_cookie = common::admin_login_cookie(&app, "concurrent-second@example.com").await;
 
     let first_request = management_api::update_role_request(
-        Some(&first_user.cookie),
+        Some(&first_cookie),
         &first_role.to_string(),
         json!({"name": "Manager one", "permissions": []}),
     );
     let second_request = management_api::update_role_request(
-        Some(&second_user.cookie),
+        Some(&second_cookie),
         &second_role.to_string(),
         json!({"name": "Manager two", "permissions": []}),
     );
@@ -120,11 +124,12 @@ async fn removing_manage_permission_is_allowed_when_another_role_grants_it(pool:
     let admin_role = crate::support::role_id_by_key(&pool, "admin").await;
     replace_roles(&pool, first_user.id, &[first_role]).await;
     assign_role(&pool, second_user.id, admin_role).await;
+    let first_cookie = common::admin_login_cookie(&app, "allowed-first@example.com").await;
 
     let updated = common::send(
         &app,
         management_api::update_role_request(
-            Some(&first_user.cookie),
+            Some(&first_cookie),
             &first_role.to_string(),
             json!({"name": "Delegated", "permissions": ["notes:read"]}),
         ),
@@ -132,11 +137,7 @@ async fn removing_manage_permission_is_allowed_when_another_role_grants_it(pool:
     .await;
     assert_eq!(updated.status, StatusCode::OK);
 
-    let after = common::send(
-        &app,
-        management_api::roles_request(Some(&first_user.cookie)),
-    )
-    .await;
+    let after = common::send(&app, management_api::roles_request(Some(&first_cookie))).await;
     assert_eq!(after.status, StatusCode::FORBIDDEN);
     assert_eq!(after.json()["error"]["code"], "forbidden");
 }
