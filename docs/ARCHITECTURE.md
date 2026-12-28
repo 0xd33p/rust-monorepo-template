@@ -32,7 +32,8 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
 │   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
 │   │   ├── cli/              # Operator CLI (`admin grant <email>`)
-│   │   └── features/         # auth, health, monitoring, notes, rbac, setup
+│   │   ├── features/         # Template features: auth, health, monitoring, rbac, setup
+│   │   └── product/          # Product-owned module: routes, permissions, Notes sample
 │   ├── migrations/           # SQLx migrations applied on startup
 │   ├── tests/                # HTTP-seam tests against real PostgreSQL
 │   ├── .sqlx/                # Committed SQLx offline query cache
@@ -78,13 +79,16 @@ flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
     Proxy["Vite dev server :5173<br/>or production reverse proxy<br/>same-origin /api"]
     Backend["Axum backend<br/>app-backend :3000"]
-    Features["Feature modules<br/>auth • setup • notes • rbac • health • monitoring"]
+    Features["Template features<br/>auth • setup • rbac • health • monitoring"]
+    Product["Product module<br/>routes • permissions • notes"]
     Postgres[("PostgreSQL 19<br/>users, setup, RBAC, notes, sessions, throttle")]
 
     Browser -->|"same-origin HTTP + HttpOnly cookie"| Proxy
     Proxy -->|"/api/*"| Backend
     Backend --> Features
+    Backend --> Product
     Features -->|"SQLx queries + sessions"| Postgres
+    Product -->|"SQLx queries + sessions"| Postgres
 ```
 
 In development the browser only calls the Vite origin, and Vite proxies `/api` to the backend. In production the frontend and API share one origin behind a reverse proxy.
@@ -120,8 +124,8 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | --- | --- |
 | `features/auth` | Registration, sign-in, admin portal session re-authentication, password policy, sessions, throttling, `me`, logout |
 | `features/setup` | Setup status, token validation, admin onboarding |
-| `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
-| `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
+| `product` | Product-owned module registering product routes and permissions; mounts the sample Notes feature inside the shared session, CSRF, error, and telemetry layers |
+| `features/rbac` | Template permission definitions, combined closed catalogue, extractor, effective permissions, role and user-role management |
 | `features/health` | `GET /api/health` and `GET /api/ready` |
 | `features/monitoring` | Per-instance Prometheus registry, HTTP, auth-event, database pool and operation, and background-task telemetry, shared database-operation timing helper, internal `/metrics` listener router, bounded history sampler, computed alert evaluation, and authenticated windowed overview API |
 | `cli` | Operator subcommands that run without the HTTP server |
@@ -459,16 +463,16 @@ commit;
 
 ### Roles and permissions
 
-Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_permissions`, `user_roles`)—no role hierarchy, constraints, wildcard permissions, or external policy engine. The fixed permission catalogue is:
+Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_permissions`, `user_roles`)—no role hierarchy, constraints, wildcard permissions, or external policy engine. Template permissions (`roles:manage`, `monitoring:read`) and product permissions (`notes:*`) are defined separately and combined into one closed catalogue:
 
-| Permission | Purpose | Guarded route |
-| --- | --- | --- |
-| `notes:create` | Create a Note | `POST /api/notes` |
-| `notes:read` | List own Notes | `GET /api/notes` |
-| `notes:update` | Future Note editing; seeded but unused | None |
-| `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
-| `roles:manage` | RBAC administration | `/api/permissions`, `/api/roles`, `/api/users` |
-| `monitoring:read` | Read live performance overview and computed alerts | `GET /api/monitoring/overview` |
+| Permission | Owner | Purpose | Guarded route |
+| --- | --- | --- | --- |
+| `roles:manage` | Template | RBAC administration | `/api/permissions`, `/api/roles`, `/api/users` |
+| `monitoring:read` | Template | Read live performance overview and computed alerts | `GET /api/monitoring/overview` |
+| `notes:create` | Product | Create a Note | `POST /api/notes` |
+| `notes:read` | Product | List own Notes | `GET /api/notes` |
+| `notes:update` | Product | Future Note editing; seeded but unused | None |
+| `notes:delete` | Product | Delete own Note | `DELETE /api/notes/{id}` |
 
 The built-in `admin` role holds all six permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; future migrations can grant any permission to `admin` and ordinary permissions to `member`, except `roles:manage` and `monitoring:read`, which the database rejects for `member`. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
 
@@ -476,7 +480,7 @@ The built-in `admin` role holds all six permissions and the built-in `member` ro
 
 The protected owner is recorded in `instance_setup.owner_user_id` during onboarding or CLI recovery. The management API rejects replacing the owner's role assignments if the result would drop every role granting `roles:manage` (whether the built-in `admin` role or a custom role grants it), rejects editing a custom role if that edit would strip the owner's final `roles:manage` capability, and rejects `DELETE /api/users/{id}` for the owner; all of these return `409 protected_owner` and leave assignments unchanged. `instance_setup.owner_user_id` uses `ON DELETE RESTRICT` so PostgreSQL also rejects deleting the owner directly. User deletion is not supported through the API.
 
-The closed permission catalogue is mirrored by `rbac::Permission` and checked against seeded rows by a test. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks; admin endpoints use a second extractor that also requires the admin session scope stored by `POST /api/admin/session`. Normal Notes sign-in never sets that scope, so an admin signed in only at `/login` gets `401 unauthorized` from admin APIs until signing in at `/admin`; permission checks still run first, so a non-admin gets `403 forbidden`. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
+The closed permission catalogue is mirrored by `rbac::Permission`, which combines `TemplatePermission` with the product module's `ProductPermission`; uniqueness and equality with the seeded rows are checked by tests. Template code mounts product routes through the single `product::routes()` composition point so they inherit the shared session, CSRF, error envelope, and telemetry layers. A permission-aware extractor runs a live `EXISTS` query before body or path validation, after CSRF and authentication checks; admin endpoints use a second extractor that also requires the admin session scope stored by `POST /api/admin/session`. Normal Notes sign-in never sets that scope, so an admin signed in only at `/login` gets `401 unauthorized` from admin APIs until signing in at `/admin`; permission checks still run first, so a non-admin gets `403 forbidden`. There is no permission cache, so revoking a permission or role assignment takes effect on the next request. `GET /api/auth/me` includes the signed-in User's sorted effective permission codes.
 
 ## 8. Development & Testing Environment
 
@@ -621,7 +625,7 @@ bun run test
 
 Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Health and auth keep working after removing Notes.
 
-1. **Backend code:** delete `backend/src/features/notes/` and `backend/tests/notes/`; remove `pub mod notes;` from `backend/src/features/mod.rs`; remove `notes` from the `features` import and `.merge(notes::routes())` in `backend/src/app.rs`.
+1. **Backend code:** delete `backend/src/product/notes/` and `backend/tests/notes/`; remove the Notes feature declaration, route registration, permissions, and guards from `backend/src/product/`.
 2. **Migration:** delete `backend/migrations/20261227000003_create_notes.sql`. Reset the local database so migration history matches:
    ```sh
    docker compose down -v

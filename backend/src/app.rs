@@ -16,8 +16,9 @@ use crate::{
     error::AppError,
     features::{
         auth::{self, session::to_time_duration},
-        health, monitoring, notes, rbac, setup,
+        health, monitoring, rbac, setup,
     },
+    product,
     state::AppState,
 };
 
@@ -56,7 +57,7 @@ pub fn router(state: AppState) -> Router {
     let session_api = Router::new()
         .merge(auth::routes(state.clone()))
         .merge(setup::routes(state.clone()))
-        .merge(notes::routes())
+        .merge(product::routes())
         .merge(rbac::routes())
         .merge(monitoring::routes())
         .layer(middleware::from_fn_with_state(

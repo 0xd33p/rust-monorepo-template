@@ -25,7 +25,7 @@ async fn rejects_invalid_role_inputs_and_conflicts_with_the_shared_envelope(pool
             "name",
         ),
         (
-            json!({"name": "Valid", "permissions": ["notes:read", "unknown:code"]}),
+            json!({"name": "Valid", "permissions": ["monitoring:read", "unknown:code"]}),
             StatusCode::UNPROCESSABLE_ENTITY,
             "permissions",
         ),
@@ -53,7 +53,7 @@ async fn rejects_invalid_role_inputs_and_conflicts_with_the_shared_envelope(pool
         &app,
         management_api::create_role_request(
             Some(&admin.cookie),
-            json!({"name": "Auditor", "permissions": ["notes:read"]}),
+            json!({"name": "Auditor", "permissions": ["monitoring:read"]}),
         ),
     )
     .await;
@@ -148,7 +148,7 @@ async fn builtin_roles_are_immutable_and_assigned_roles_cannot_be_deleted(pool: 
         &app,
         management_api::create_role_request(
             Some(&admin.cookie),
-            json!({"name": "Assigned", "permissions": ["notes:read"]}),
+            json!({"name": "Assigned", "permissions": ["monitoring:read"]}),
         ),
     )
     .await;
@@ -205,7 +205,7 @@ async fn editing_a_role_cannot_remove_the_protected_owner_roles_manage_capabilit
         management_api::update_role_request(
             Some(&backup_admin.cookie),
             &role_id,
-            json!({"name": "Owner manager", "permissions": ["notes:read"]}),
+            json!({"name": "Owner manager", "permissions": ["monitoring:read"]}),
         ),
     )
     .await;

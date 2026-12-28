@@ -1,4 +1,4 @@
-use app_backend::features::rbac::Permission;
+use app_backend::product::ProductPermission;
 use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header::CONTENT_TYPE},
@@ -11,13 +11,52 @@ use crate::{
     common,
     support::{
         clear_roles, create_note_body_request, create_note_request, create_role,
-        delete_note_request, list_notes_request, note_payload, register_user, replace_roles,
+        delete_note_request, list_notes_request, note_payload, product_permission, register_user,
+        replace_roles,
     },
 };
 
 fn assert_forbidden(response: &common::TestResponse) {
     assert_eq!(response.status, StatusCode::FORBIDDEN);
     assert_eq!(response.json()["error"]["code"], "forbidden");
+}
+
+#[sqlx::test]
+async fn guarded_product_route_checks_csrf_auth_permission_then_validation(pool: PgPool) {
+    let app = common::setup(pool.clone()).await;
+    let member = register_user(&app, "order@example.com").await;
+
+    let missing_csrf = Request::builder()
+        .method(Method::POST)
+        .uri("/api/notes")
+        .header(CONTENT_TYPE, "application/json")
+        .header("origin", common::APP_ORIGIN)
+        .body(Body::from("{\"title\":"))
+        .expect("valid request");
+    let response = common::send(&app, missing_csrf).await;
+    assert_eq!(response.status, StatusCode::FORBIDDEN);
+    assert_eq!(response.json()["error"]["code"], "csrf_failed");
+
+    let anonymous = common::send(&app, create_note_body_request(None, "{\"title\":")).await;
+    assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(anonymous.json()["error"]["code"], "unauthorized");
+
+    clear_roles(&pool, member.id).await;
+    let without_permission = common::send(
+        &app,
+        create_note_body_request(Some(&member.cookie), "{\"title\":"),
+    )
+    .await;
+    assert_forbidden(&without_permission);
+
+    let permitted = register_user(&app, "order-member@example.com").await;
+    let malformed = common::send(
+        &app,
+        create_note_body_request(Some(&permitted.cookie), "{\"title\":"),
+    )
+    .await;
+    assert_eq!(malformed.status, StatusCode::BAD_REQUEST);
+    assert_eq!(malformed.json()["error"]["code"], "bad_request");
 }
 
 #[sqlx::test]
@@ -85,7 +124,12 @@ async fn csrf_rejection_precedes_the_permission_check(pool: PgPool) {
 async fn read_only_role_can_list_but_cannot_create_or_delete(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let user = register_user(&app, "reader@example.com").await;
-    let reader = create_role(&pool, "Reader", &[Permission::NotesRead]).await;
+    let reader = create_role(
+        &pool,
+        "Reader",
+        &[product_permission(ProductPermission::NotesRead)],
+    )
+    .await;
     replace_roles(&pool, user.id, &[reader]).await;
 
     let list = common::send(&app, list_notes_request(Some(&user.cookie))).await;
@@ -125,11 +169,19 @@ async fn read_only_role_can_list_but_cannot_create_or_delete(pool: PgPool) {
 async fn multiple_roles_combine_their_permissions(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let user = register_user(&app, "combined@example.com").await;
-    let reader = create_role(&pool, "Reader", &[Permission::NotesRead]).await;
+    let reader = create_role(
+        &pool,
+        "Reader",
+        &[product_permission(ProductPermission::NotesRead)],
+    )
+    .await;
     let writer = create_role(
         &pool,
         "Writer",
-        &[Permission::NotesCreate, Permission::NotesDelete],
+        &[
+            product_permission(ProductPermission::NotesCreate),
+            product_permission(ProductPermission::NotesDelete),
+        ],
     )
     .await;
     replace_roles(&pool, user.id, &[reader, writer]).await;
@@ -160,7 +212,10 @@ async fn permission_and_role_revocation_take_effect_on_the_next_request(pool: Pg
     let role = create_role(
         &pool,
         "Editor",
-        &[Permission::NotesRead, Permission::NotesCreate],
+        &[
+            product_permission(ProductPermission::NotesRead),
+            product_permission(ProductPermission::NotesCreate),
+        ],
     )
     .await;
     replace_roles(&pool, user.id, &[role]).await;

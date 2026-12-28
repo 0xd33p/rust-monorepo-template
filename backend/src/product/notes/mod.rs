@@ -10,10 +10,8 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     extract::ApiJson,
-    features::{
-        monitoring::DatabaseOperation,
-        rbac::{NotesCreate, NotesDelete, NotesRead, PermissionUser},
-    },
+    features::{monitoring::DatabaseOperation, rbac::PermissionUser},
+    product::{NotesCreate, NotesDelete, NotesRead},
     state::AppState,
 };
 

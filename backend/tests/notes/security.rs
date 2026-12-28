@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::{
     common,
-    support::{NoteFixture, create_note_request, delete_note_request, notes_request},
+    support::{NoteFixture, create_note_request, delete_note_request, list_notes_request},
 };
 
 #[sqlx::test]
@@ -16,7 +16,7 @@ async fn notes_require_authentication_before_lookup_or_input_validation(pool: Pg
     let app = common::setup(pool.clone()).await;
     let note_id = Uuid::new_v4().to_string();
 
-    let list = common::send(&app, notes_request(None)).await;
+    let list = common::send(&app, list_notes_request(None)).await;
     assert_eq!(list.status, StatusCode::UNAUTHORIZED);
     assert_eq!(list.json()["error"]["code"], "unauthorized");
 
@@ -112,7 +112,7 @@ async fn notes_unsafe_methods_require_csrf_and_reject_foreign_origins(pool: PgPo
     assert_eq!(foreign_delete.status, StatusCode::FORBIDDEN);
     assert_eq!(foreign_delete.json()["error"]["code"], "csrf_failed");
 
-    let listed = common::send(&fixture.app, notes_request(Some(&fixture.cookie))).await;
+    let listed = common::send(&fixture.app, list_notes_request(Some(&fixture.cookie))).await;
     assert_eq!(listed.json().as_array().expect("array").len(), 1);
 }
 
