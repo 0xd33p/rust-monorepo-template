@@ -29,6 +29,7 @@ export {
   assertNoteCount,
   cancelDelete,
   confirmDelete,
+  confirmDeleteWithLoading,
   createNoteAndWait,
   fillNoteForm,
   noteItem,

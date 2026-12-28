@@ -2,10 +2,11 @@ import type { Page } from 'playwright'
 import { assertEqual } from '../assertions'
 import { messages } from '../config'
 import {
-  assertDescribedByText,
   assertDesignButton,
+  assertDescribedByText,
   assertDesignDescription,
   assertDesignField,
+  noteItem,
 } from '../ui'
 
 export async function assertNotesShellDesignSystem(page: Page): Promise<void> {
@@ -59,5 +60,34 @@ export async function assertNoteComposerDesignSystem(
       exact: true,
     }),
     'note create submit',
+  )
+}
+
+export async function assertNoteItemDesignSystem(
+  page: Page,
+  title: string,
+): Promise<void> {
+  const item = noteItem(page, title)
+  await assertDesignButton(
+    item.getByRole('button', { name: 'Xóa', exact: true }),
+    'note delete button',
+    'sm',
+  )
+}
+
+export async function assertNoteDeleteConfirmationDesignSystem(
+  page: Page,
+  title: string,
+): Promise<void> {
+  const item = noteItem(page, title)
+  await assertDesignButton(
+    item.getByRole('button', { name: 'Xác nhận xóa', exact: true }),
+    'note confirm delete button',
+    'sm',
+  )
+  await assertDesignButton(
+    item.getByRole('button', { name: 'Hủy', exact: true }),
+    'note delete cancel button',
+    'sm',
   )
 }

@@ -44,6 +44,12 @@ h1 {
   background: #fdf1f1;
 }
 
+.confirm-label {
+  color: #7a2a1a;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .primary-button,
 .secondary-button {
   border-radius: 12px;
