@@ -3,6 +3,7 @@ import { Suspense, use, useState } from 'react'
 import type { User } from '../../api/auth'
 import { isUnauthorized } from '../../api/client'
 import { genericApiErrorMessage } from '../../api/messages'
+import { useProduct } from '../../productContext'
 import type { ProductRouteProps } from '../../routing'
 import { fetchNotes, type Note } from './api'
 import NotesScreen from './NotesScreen'
@@ -121,13 +122,14 @@ function NotesWithData({ user, onSessionExpired }: NotesWithDataProps) {
 }
 
 function NotesNoAccess() {
+  const product = useProduct()
   return (
     <main className="notes-main">
       <section className="notes-panel" aria-labelledby="no-notes-access">
         <div className="panel-heading">
           <p className="eyebrow">Quyền truy cập</p>
           <h1 id="no-notes-access">
-            Tài khoản của bạn không có quyền sử dụng Sổ ghi chú
+            Tài khoản của bạn không có quyền sử dụng {product.name}
           </h1>
         </div>
         <p className="lede">

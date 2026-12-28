@@ -1,6 +1,7 @@
 import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import type { User } from '../api/auth'
+import { useProduct } from '../productContext'
 import '../auth/auth.css'
 import { adminLoginErrorMessage } from './messages'
 import { signInAdmin } from './session'
@@ -19,6 +20,7 @@ export default function AdminLoginScreen({
   const [password, setPassword] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const product = useProduct()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,8 +90,8 @@ export default function AdminLoginScreen({
         </form>
 
         <p className="auth-switch">
-          <a className="admin-back-link" href="/notes">
-            Về Sổ ghi chú
+          <a className="admin-back-link" href={product.homePath}>
+            Về {product.name}
           </a>
         </p>
       </section>

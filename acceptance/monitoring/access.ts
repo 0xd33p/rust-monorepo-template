@@ -125,8 +125,8 @@ export async function runAccessMatrix(
           name: messages.adminBackToNotes,
           exact: true,
         }),
-        0,
-        'notes back link for monitoring-only role',
+        1,
+        'home back link for monitoring-only role',
       )
       const allowed = await fetchOverviewFromPage(page)
       assertEqual(allowed.status, 200, 'monitoring-only overview status')

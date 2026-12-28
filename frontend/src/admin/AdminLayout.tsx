@@ -5,6 +5,7 @@ import { clearAdminSession } from '../api/adminSession'
 import { logout, type User } from '../api/auth'
 import { isUnauthorized } from '../api/client'
 import { authErrorMessage } from '../auth/messages'
+import { useProduct } from '../productContext'
 import '../app-shell.css'
 import { canManageRoles, canMonitor } from './session'
 import './styles/shell.css'
@@ -18,7 +19,7 @@ export default function AdminLayout({ user, onSignedOut }: AdminLayoutProps) {
   const [signingOut, setSigningOut] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const canReadNotes = user.permissions.includes('notes:read')
+  const product = useProduct()
   const canManage = canManageRoles(user)
   const canMonitorArea = canMonitor(user)
 
@@ -49,10 +50,10 @@ export default function AdminLayout({ user, onSignedOut }: AdminLayoutProps) {
     setError(null)
     try {
       await clearAdminSession()
-      window.location.assign('/notes')
+      window.location.assign(product.homePath)
     } catch (failure) {
       if (isUnauthorized(failure)) {
-        window.location.assign('/notes')
+        window.location.assign(product.homePath)
         return
       }
       setError(authErrorMessage(failure).message)
@@ -68,16 +69,14 @@ export default function AdminLayout({ user, onSignedOut }: AdminLayoutProps) {
           <span className="brand-title">Quản trị hệ thống</span>
         </div>
         <div className="admin-header-actions">
-          {canReadNotes && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleLeaveAdmin}
-              loading={leaving}
-            >
-              {leaving ? 'Đang rời…' : 'Về Sổ ghi chú'}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleLeaveAdmin}
+            loading={leaving}
+          >
+            {leaving ? 'Đang rời…' : `Về ${product.name}`}
+          </Button>
           <span className="user-email" aria-label="Email đang đăng nhập">
             {user.email}
           </span>

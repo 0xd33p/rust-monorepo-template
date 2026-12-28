@@ -80,6 +80,20 @@ export async function runAuthJourneySteps(
     'routes the root and guards Notes with a safe return path',
     async () => {
       await openApp(page)
+      assertEqual(await page.title(), 'Sổ ghi chú', 'document page title')
+      const faviconPath = await page.evaluate(() => {
+        const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+        return icon?.href ?? ''
+      })
+      assertEqual(
+        new URL(faviconPath).pathname,
+        '/logo-square-light.svg',
+        'favicon logo path',
+      )
+      await waitVisible(
+        page.getByText('Sổ ghi chú', { exact: true }),
+        'product name on auth screen',
+      )
       await assertFontSize(
         page.getByLabel('Email', { exact: true }),
         '15px',

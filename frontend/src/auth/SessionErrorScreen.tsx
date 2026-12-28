@@ -1,4 +1,5 @@
 import { Button } from '@0xd33p/ui'
+import { useProduct } from '../productContext'
 import './auth.css'
 
 interface SessionErrorScreenProps {
@@ -13,9 +14,10 @@ export default function SessionErrorScreen({
   message,
   retrying,
   onRetry,
-  eyebrow = 'Sổ ghi chú',
+  eyebrow,
   title = 'Không thể kiểm tra phiên đăng nhập',
 }: SessionErrorScreenProps) {
+  const product = useProduct()
   return (
     <main className="auth-page">
       <section
@@ -23,7 +25,7 @@ export default function SessionErrorScreen({
         aria-labelledby="session-error-title"
       >
         <header className="auth-card-header">
-          <p className="eyebrow">{eyebrow}</p>
+          <p className="eyebrow">{eyebrow ?? product.name}</p>
           <h1 id="session-error-title">{title}</h1>
         </header>
         <p className="lede" role="alert">

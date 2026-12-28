@@ -12,8 +12,18 @@ export interface ProductRouteDefinition {
   readonly component: ComponentType<ProductRouteProps>
 }
 
+export interface ProductAuthCopy {
+  readonly loginDescription: string
+  readonly registerDescription: string
+}
+
 export interface ProductModule {
+  readonly name: string
+  readonly pageTitle: string
+  readonly logo: string
   readonly homePath: string
+  readonly permissionLabels: Readonly<Record<string, string>>
+  readonly authCopy: ProductAuthCopy
   readonly routes: readonly ProductRouteDefinition[]
 }
 
@@ -31,6 +41,13 @@ function isReservedPath(path: string): boolean {
   return reservedPrefixes.some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   )
+}
+
+function requireText(value: string, field: string): string {
+  if (value.trim() === '') {
+    throw new Error(`Product ${field} must not be empty`)
+  }
+  return value
 }
 
 export function defineProductModule(product: ProductModule): ProductModule {
@@ -56,8 +73,36 @@ export function defineProductModule(product: ProductModule): ProductModule {
       `Product home path ${product.homePath} must be a registered product route`,
     )
   }
+
+  const permissionEntries = Object.entries(product.permissionLabels)
+  for (const [code, label] of permissionEntries) {
+    if (code.trim() === '' || label.trim() === '') {
+      throw new Error(
+        'Product permission labels must have non-empty codes and labels',
+      )
+    }
+  }
+  const permissionLabels = Object.freeze(
+    Object.fromEntries(permissionEntries),
+  )
+  const authCopy = Object.freeze({
+    loginDescription: requireText(
+      product.authCopy.loginDescription,
+      'login description',
+    ),
+    registerDescription: requireText(
+      product.authCopy.registerDescription,
+      'register description',
+    ),
+  })
+
   return Object.freeze({
+    name: requireText(product.name, 'name'),
+    pageTitle: requireText(product.pageTitle, 'page title'),
+    logo: requireText(product.logo, 'logo'),
     homePath: product.homePath,
+    permissionLabels,
+    authCopy,
     routes: Object.freeze(routes),
   })
 }

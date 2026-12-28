@@ -3,6 +3,7 @@ import AdminApp from './admin/AdminApp'
 import type { AdminState } from './admin/session'
 import type { AppState } from './bootstrap'
 import { product } from './product'
+import ProductProvider from './ProductProvider'
 import SessionApp from './SessionApp'
 import './App.css'
 
@@ -13,27 +14,29 @@ interface AppProps {
 
 export default function App({ adminInitial, appInitial }: AppProps) {
   return (
-    <Routes>
-      <Route
-        path="/admin/*"
-        element={
-          adminInitial ? (
-            <AdminApp initial={adminInitial} />
-          ) : (
-            <Navigate to="/" replace />
-          )
-        }
-      />
-      <Route
-        path="/*"
-        element={
-          appInitial ? (
-            <SessionApp initialState={appInitial} product={product} />
-          ) : (
-            <Navigate to="/admin" replace />
-          )
-        }
-      />
-    </Routes>
+    <ProductProvider product={product}>
+      <Routes>
+        <Route
+          path="/admin/*"
+          element={
+            adminInitial ? (
+              <AdminApp initial={adminInitial} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
+          path="/*"
+          element={
+            appInitial ? (
+              <SessionApp initialState={appInitial} />
+            ) : (
+              <Navigate to="/admin" replace />
+            )
+          }
+        />
+      </Routes>
+    </ProductProvider>
   )
 }

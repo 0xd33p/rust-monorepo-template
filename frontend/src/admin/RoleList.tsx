@@ -1,7 +1,8 @@
-import type { Role } from '../api/admin'
+import type { PermissionEntry, Role } from '../api/admin'
 import RoleItem from './RoleItem'
 
 interface RoleListProps {
+  permissions: PermissionEntry[]
   roles: Role[]
   editingRoleId: string | null
   onEdit: (role: Role) => void
@@ -10,6 +11,7 @@ interface RoleListProps {
 }
 
 export default function RoleList({
+  permissions,
   roles,
   editingRoleId,
   onEdit,
@@ -26,6 +28,7 @@ export default function RoleList({
         {roles.map((role) => (
           <RoleItem
             key={role.id}
+            permissions={permissions}
             role={role}
             isEditing={role.id === editingRoleId}
             onEdit={onEdit}

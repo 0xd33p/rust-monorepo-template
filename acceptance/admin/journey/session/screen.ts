@@ -120,6 +120,18 @@ export async function openAdminPanel(page: Page): Promise<void> {
     page.getByText(messages.adminMonitoringReadLabel, { exact: true }),
     'monitoring read label',
   )
+  for (const label of [
+    'Quản lý vai trò và quyền',
+    'Tạo ghi chú',
+    'Xem ghi chú',
+    'Sửa ghi chú',
+    'Xóa ghi chú',
+  ]) {
+    await waitVisible(
+      page.getByText(label, { exact: true }).first(),
+      `permission label ${label}`,
+    )
+  }
   for (const name of ['Admin', 'Member']) {
     const item = roleItem(page, name)
     await waitVisible(

@@ -2,6 +2,7 @@ import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { createFirstAdmin } from '../api/setup'
 import type { User } from '../api/auth'
+import { useProduct } from '../productContext'
 import PasswordRequirements from '../auth/PasswordRequirements'
 import {
   applyFieldError,
@@ -31,6 +32,7 @@ export default function SetupScreen({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
+  const product = useProduct()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,7 +75,7 @@ export default function SetupScreen({
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="setup-title">
         <header className="auth-card-header">
-          <p className="eyebrow">Sổ ghi chú</p>
+          <p className="eyebrow">{product.name}</p>
           <h1 id="setup-title">Thiết lập ban đầu</h1>
           <p className="lede">
             Tạo tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.
