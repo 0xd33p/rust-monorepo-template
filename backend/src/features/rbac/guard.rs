@@ -17,10 +17,15 @@ pub trait RequiredPermission {
     const PERMISSION: Permission;
 }
 
+pub struct MonitoringRead;
 pub struct NotesCreate;
 pub struct NotesRead;
 pub struct NotesDelete;
 pub struct RolesManage;
+
+impl RequiredPermission for MonitoringRead {
+    const PERMISSION: Permission = Permission::MonitoringRead;
+}
 
 impl RequiredPermission for NotesCreate {
     const PERMISSION: Permission = Permission::NotesCreate;

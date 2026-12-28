@@ -11,7 +11,7 @@ export type SessionState =
 
 export async function loadSignedInSession(user: User): Promise<SessionState> {
   try {
-    const notes = await fetchNotes()
+    const notes = user.permissions.includes('notes:read') ? await fetchNotes() : []
     return { status: 'signed_in', user, notes }
   } catch (error) {
     if (isUnauthorized(error)) {

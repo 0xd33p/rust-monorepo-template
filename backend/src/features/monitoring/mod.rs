@@ -1,6 +1,8 @@
 mod exposition;
 mod http;
 mod metrics;
+mod overview;
+mod snapshot;
 
 use std::{net::SocketAddr, sync::Arc};
 
@@ -8,6 +10,7 @@ use tokio::net::TcpListener;
 
 pub use exposition::router as metrics_router;
 pub use http::record_request;
+pub use overview::router as routes;
 
 #[derive(Clone)]
 pub struct Monitoring {
@@ -25,6 +28,14 @@ impl Monitoring {
 
     pub fn render(&self) -> Result<Vec<u8>, prometheus::Error> {
         self.inner.render()
+    }
+
+    fn uptime_seconds(&self) -> f64 {
+        self.inner.uptime_seconds()
+    }
+
+    fn snapshot(&self) -> snapshot::HttpSnapshot {
+        self.inner.snapshot()
     }
 }
 

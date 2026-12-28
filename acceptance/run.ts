@@ -15,6 +15,7 @@ import {
 import { runAdmin } from './admin'
 import { runIsolation } from './isolation'
 import { runMainJourneys } from './journey'
+import { runMonitoring } from './monitoring'
 import { runOnboarding } from './onboarding'
 import { createStack } from './stack'
 
@@ -78,6 +79,10 @@ async function main(): Promise<void> {
       throw new Error('acceptance interrupted')
     }
     await runAdmin(run, browser, runId, abortController.signal)
+    if (shuttingDown) {
+      throw new Error('acceptance interrupted')
+    }
+    await runMonitoring(run, browser, runId, abortController.signal)
     if (shuttingDown) {
       throw new Error('acceptance interrupted')
     }

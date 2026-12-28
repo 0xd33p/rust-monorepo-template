@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import {
   fetchPermissions,
   fetchRoles,
@@ -13,6 +13,8 @@ import { adminErrorMessage } from '../admin/messages'
 import NotesScreen from '../notes/NotesScreen'
 import { authErrorMessage } from './messages'
 import './shell.css'
+
+const MonitoringScreen = lazy(() => import('../monitoring/MonitoringScreen'))
 
 interface SignedInShellProps {
   user: User
@@ -32,8 +34,13 @@ export default function SignedInShell({
   onSignedOut,
   onSessionExpired,
 }: SignedInShellProps) {
+  const canReadNotes = user.permissions.includes('notes:read')
   const canManage = user.permissions.includes('roles:manage')
-  const [view, setView] = useState<'notes' | 'admin'>('notes')
+  const canMonitor = user.permissions.includes('monitoring:read')
+  const hasNavigation = canManage || canMonitor
+  const [view, setView] = useState<'notes' | 'admin' | 'monitoring'>(() =>
+    canReadNotes ? 'notes' : canMonitor ? 'monitoring' : 'notes',
+  )
   const [adminData, setAdminData] = useState<AdminData | null>(null)
   const [loadingAdmin, setLoadingAdmin] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -89,32 +96,59 @@ export default function SignedInShell({
         <div className="brand">
           <p className="eyebrow">Sổ ghi chú</p>
           <span className="brand-title">
-            {view === 'admin' ? 'Quản trị hệ thống' : 'Ghi chú của bạn'}
+            {view === 'admin'
+              ? 'Quản trị hệ thống'
+              : view === 'monitoring'
+                ? 'Giám sát hệ thống'
+                : 'Ghi chú của bạn'}
           </span>
         </div>
-        {canManage && (
+        {hasNavigation && (
           <nav className="shell-nav" aria-label="Khu vực làm việc">
-            <button
-              type="button"
-              className={
-                view === 'notes' ? 'nav-button nav-button-active' : 'nav-button'
-              }
-              onClick={() => setView('notes')}
-              aria-pressed={view === 'notes'}
-            >
-              Ghi chú
-            </button>
-            <button
-              type="button"
-              className={
-                view === 'admin' ? 'nav-button nav-button-active' : 'nav-button'
-              }
-              onClick={handleOpenAdmin}
-              disabled={loadingAdmin}
-              aria-pressed={view === 'admin'}
-            >
-              {loadingAdmin ? 'Đang tải…' : 'Quản trị'}
-            </button>
+            {canReadNotes && (
+              <button
+                type="button"
+                className={
+                  view === 'notes' ? 'nav-button nav-button-active' : 'nav-button'
+                }
+                onClick={() => setView('notes')}
+                aria-pressed={view === 'notes'}
+              >
+                Ghi chú
+              </button>
+            )}
+            {canMonitor && (
+              <button
+                type="button"
+                className={
+                  view === 'monitoring'
+                    ? 'nav-button nav-button-active'
+                    : 'nav-button'
+                }
+                onClick={() => {
+                  setError(null)
+                  setView('monitoring')
+                }}
+                aria-pressed={view === 'monitoring'}
+              >
+                Giám sát
+              </button>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                className={
+                  view === 'admin'
+                    ? 'nav-button nav-button-active'
+                    : 'nav-button'
+                }
+                onClick={handleOpenAdmin}
+                disabled={loadingAdmin}
+                aria-pressed={view === 'admin'}
+              >
+                {loadingAdmin ? 'Đang tải…' : 'Quản trị'}
+              </button>
+            )}
           </nav>
         )}
         <div className="user">
@@ -144,6 +178,25 @@ export default function SignedInShell({
           initialRoles={adminData.roles}
           onSessionExpired={onSessionExpired}
         />
+      ) : view === 'monitoring' && canMonitor ? (
+        <Suspense
+          fallback={
+            <p className="shell-loading" role="status">
+              Đang tải màn hình giám sát…
+            </p>
+          }
+        >
+          <MonitoringScreen onSessionExpired={onSessionExpired} />
+        </Suspense>
+      ) : !canReadNotes ? (
+        <main className="notes-main">
+          <section className="notes-panel">
+            <div className="panel-heading">
+              <p className="eyebrow">Quyền truy cập</p>
+              <h1>Chọn mục trong thanh điều hướng để tiếp tục</h1>
+            </div>
+          </section>
+        </main>
       ) : (
         <NotesScreen
           initialNotes={initialNotes}

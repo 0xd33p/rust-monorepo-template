@@ -3,6 +3,7 @@
 pub mod database;
 pub mod logging;
 pub mod management_api;
+pub mod monitoring;
 pub mod notes;
 pub mod setup_api;
 
