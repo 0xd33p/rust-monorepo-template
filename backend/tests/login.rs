@@ -6,6 +6,7 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header::CONTENT_TYPE},
 };
+use serde_json::json;
 use sqlx::PgPool;
 
 async fn register_and_sign_out(app: &axum::Router, email: &str) -> common::TestResponse {
@@ -36,7 +37,12 @@ async fn sign_in_returns_the_user_and_starts_a_session(pool: PgPool) {
     let cookie = login.session_cookie_pair();
     let me = common::send(&app, common::me_request(Some(&cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
-    assert_eq!(me.json(), user);
+    let mut expected = user;
+    expected.as_object_mut().expect("user object").insert(
+        "permissions".to_owned(),
+        json!(["notes:create", "notes:delete", "notes:read", "notes:update"]),
+    );
+    assert_eq!(me.json(), expected);
 
     let session_count: i64 = sqlx::query_scalar("select count(*) from tower_sessions.session")
         .fetch_one(&pool)

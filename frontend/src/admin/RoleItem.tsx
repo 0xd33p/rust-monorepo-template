@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import { deleteRole, type Role } from '../api/admin'
+import { isUnauthorized } from '../api/client'
+import { adminErrorMessage, permissionLabel } from './messages'
+
+interface RoleItemProps {
+  role: Role
+  isEditing: boolean
+  onEdit: (role: Role) => void
+  onDeleted: (id: string) => void
+  onSessionExpired: () => void
+}
+
+export default function RoleItem({
+  role,
+  isEditing,
+  onEdit,
+  onDeleted,
+  onSessionExpired,
+}: RoleItemProps) {
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const builtIn = role.key !== null
+
+  async function handleDelete() {
+    if (deleting) {
+      return
+    }
+    setDeleting(true)
+    setError(null)
+    try {
+      await deleteRole(role.id)
+      onDeleted(role.id)
+    } catch (failure) {
+      if (isUnauthorized(failure)) {
+        onSessionExpired()
+        return
+      }
+      setError(adminErrorMessage(failure).message)
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <li className={isEditing ? 'role-item role-item-editing' : 'role-item'}>
+      <div className="role-item-header">
+        <div className="role-title">
+          <h3>{role.name}</h3>
+          <span className="role-badge">
+            {builtIn ? 'Hệ thống' : 'Tùy chỉnh'}
+          </span>
+        </div>
+        {!builtIn && !confirming && (
+          <div className="role-actions">
+            <button
+              type="button"
+              className="secondary-button compact-button"
+              onClick={() => onEdit(role)}
+              disabled={deleting}
+            >
+              Sửa
+            </button>
+            <button
+              type="button"
+              className="secondary-button compact-button"
+              onClick={() => {
+                setConfirming(true)
+                setError(null)
+              }}
+              disabled={deleting}
+            >
+              Xóa
+            </button>
+          </div>
+        )}
+      </div>
+
+      {role.permissions.length === 0 ? (
+        <p className="role-empty">Không có quyền nào.</p>
+      ) : (
+        <ul className="role-permission-list">
+          {role.permissions.map((code) => (
+            <li key={code} className="permission-chip">
+              {permissionLabel(code, code)}
+              <code>{code}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {confirming && (
+        <div className="role-actions">
+          <span className="confirm-label">Xóa vai trò này?</span>
+          <button
+            type="button"
+            className="danger-button"
+            onClick={handleDelete}
+            disabled={deleting}
+          >
+            {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
+          </button>
+          <button
+            type="button"
+            className="secondary-button compact-button"
+            onClick={() => {
+              setConfirming(false)
+              setError(null)
+            }}
+            disabled={deleting}
+          >
+            Hủy
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}

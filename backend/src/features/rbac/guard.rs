@@ -20,6 +20,7 @@ pub trait RequiredPermission {
 pub struct NotesCreate;
 pub struct NotesRead;
 pub struct NotesDelete;
+pub struct RolesManage;
 
 impl RequiredPermission for NotesCreate {
     const PERMISSION: Permission = Permission::NotesCreate;
@@ -31,6 +32,10 @@ impl RequiredPermission for NotesRead {
 
 impl RequiredPermission for NotesDelete {
     const PERMISSION: Permission = Permission::NotesDelete;
+}
+
+impl RequiredPermission for RolesManage {
+    const PERMISSION: Permission = Permission::RolesManage;
 }
 
 pub struct PermissionUser<M: RequiredPermission> {

@@ -54,6 +54,25 @@ impl From<User> for UserResponse {
     }
 }
 
+#[derive(Serialize)]
+pub struct CurrentUserResponse {
+    pub id: Uuid,
+    pub email: String,
+    pub created_at: DateTime<Utc>,
+    pub permissions: Vec<String>,
+}
+
+impl CurrentUserResponse {
+    pub fn new(user: User, permissions: Vec<String>) -> Self {
+        Self {
+            id: user.id,
+            email: user.email,
+            created_at: user.created_at,
+            permissions,
+        }
+    }
+}
+
 pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<User>, sqlx::Error> {
     sqlx::query_as!(
         User,
