@@ -187,16 +187,10 @@ async fn auth_counters_record_ip_rate_limiting_before_handlers(pool: PgPool) {
 
 #[sqlx::test]
 async fn auth_counters_record_setup_completion(pool: PgPool) {
-    let (app, monitoring) =
-        common::setup_with_monitoring_and_setup_token(pool, Some(common::setup_api::SETUP_TOKEN))
-            .await;
+    let (app, monitoring) = common::setup_with_monitoring(pool).await;
     let email = "telemetry-setup@example.com";
     let password = "Telemetry Setup Password 2026!";
-    let response = common::send(
-        &app,
-        common::setup_api::admin_request(common::setup_api::SETUP_TOKEN, email, password),
-    )
-    .await;
+    let response = common::send(&app, common::setup_api::admin_request(email, password)).await;
     assert_eq!(response.status, StatusCode::CREATED);
     let cookie = response.session_cookie_pair();
     let overview = common::send(&app, common::monitoring::overview_request(Some(&cookie))).await;
@@ -211,12 +205,7 @@ async fn auth_counters_record_setup_completion(pool: PgPool) {
         "metrics:\n{metrics}"
     );
     let overview_text = overview.text();
-    for secret in [
-        common::setup_api::SETUP_TOKEN,
-        email,
-        password,
-        cookie.as_str(),
-    ] {
+    for secret in [email, password, cookie.as_str()] {
         assert!(
             !metrics.contains(secret),
             "sensitive value {secret:?} leaked into metrics:\n{metrics}"

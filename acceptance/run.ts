@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -9,8 +9,6 @@ import {
   baseUrl,
   relativeArtifact,
   screenshotsDir,
-  setSetupToken,
-  setupTokenFile,
   tracesDir,
   videosDir,
 } from './config'
@@ -63,11 +61,6 @@ async function main(): Promise<void> {
     if (shuttingDown) {
       throw new Error('acceptance interrupted')
     }
-    const generatedSetupToken = readFileSync(setupTokenFile, 'utf8').trim()
-    if (generatedSetupToken.length < 16) {
-      throw new Error('backend did not generate a usable setup token file')
-    }
-    setSetupToken(generatedSetupToken)
     const executablePath = chromium.executablePath()
     if (!existsSync(executablePath)) {
       throw new Error(

@@ -2,7 +2,7 @@ use sqlx::PgPool;
 
 use crate::common;
 use crate::common::database::{setup_row, user_roles};
-use crate::support::{self, database_url, register, run, stderr, stdout};
+use crate::support::{database_url, register, run, stderr, stdout};
 
 #[sqlx::test]
 async fn missing_email_argument_and_unknown_email_fail_without_creating_a_user(pool: PgPool) {
@@ -61,35 +61,4 @@ async fn declined_confirmation_aborts_without_changing_roles_or_setup(pool: PgPo
     assert!(stdout(&output).contains(&user_id.to_string()));
     assert_eq!(user_roles(&pool, user_id).await, vec!["member".to_owned()]);
     assert_eq!(setup_row(&pool).await, (None, None));
-}
-
-#[sqlx::test]
-async fn cli_output_omits_environment_secrets(pool: PgPool) {
-    let app = common::setup(pool.clone()).await;
-    let _user_id = register(&app, "no-secrets@example.com").await;
-    let database_url = database_url(&pool).await;
-    let setup_token = "setup-token-secret-for-cli-0123456789";
-
-    let output = support::run_with_env(
-        &database_url,
-        &["admin", "grant", "no-secrets@example.com"],
-        "y\n",
-        &[("SETUP_TOKEN", setup_token)],
-    );
-
-    assert_eq!(
-        output.status.code(),
-        Some(0),
-        "stderr was: {}",
-        stderr(&output)
-    );
-    let output_text = format!("{}{}", stdout(&output), stderr(&output));
-    assert!(
-        !output_text.contains(setup_token),
-        "output was: {output_text}"
-    );
-    assert!(
-        !output_text.contains(common::VALID_PASSWORD),
-        "output was: {output_text}"
-    );
 }

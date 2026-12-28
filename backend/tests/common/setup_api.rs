@@ -12,8 +12,6 @@ use serde_json::json;
 
 use super::APP_ORIGIN;
 
-pub const SETUP_TOKEN: &str = "setup-token-0123456789abcdef";
-
 fn default_ip() -> IpAddr {
     IpAddr::from([127, 0, 0, 1])
 }
@@ -37,12 +35,12 @@ pub fn status_request_from(ip: IpAddr) -> Request<Body> {
     .expect("valid request")
 }
 
-pub fn admin_request(token: &str, email: &str, password: &str) -> Request<Body> {
-    admin_request_from(default_ip(), token, email, password)
+pub fn admin_request(email: &str, password: &str) -> Request<Body> {
+    admin_request_from(default_ip(), email, password)
 }
 
-pub fn admin_request_from(ip: IpAddr, token: &str, email: &str, password: &str) -> Request<Body> {
-    let body = json!({ "token": token, "email": email, "password": password }).to_string();
+pub fn admin_request_from(ip: IpAddr, email: &str, password: &str) -> Request<Body> {
+    let body = json!({ "email": email, "password": password }).to_string();
     admin_body_request_from(ip, body)
 }
 
@@ -63,9 +61,4 @@ pub fn admin_body_request_from(ip: IpAddr, body: impl Into<String>) -> Request<B
     )
     .body(Body::from(body.into()))
     .expect("valid request")
-}
-
-pub fn admin_request_without_token(email: &str, password: &str) -> Request<Body> {
-    let body = json!({ "email": email, "password": password }).to_string();
-    admin_body_request(body)
 }

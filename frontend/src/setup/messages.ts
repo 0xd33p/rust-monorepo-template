@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
 import { genericApiErrorMessage } from '../api/messages'
 
-export type SetupErrorField = 'token' | 'email' | 'password'
+export type SetupErrorField = 'email' | 'password'
 
 export interface SetupUiError {
   message: string
@@ -10,7 +10,7 @@ export interface SetupUiError {
 }
 
 function isSetupField(value: string | undefined): value is SetupErrorField {
-  return value === 'token' || value === 'email' || value === 'password'
+  return value === 'email' || value === 'password'
 }
 
 export function setupErrorMessage(error: unknown): SetupUiError {
@@ -21,20 +21,10 @@ export function setupErrorMessage(error: unknown): SetupUiError {
       : undefined
 
   switch (code) {
-    case 'invalid_setup_token':
-      return {
-        field: 'token',
-        message: 'Mã thiết lập không đúng. Vui lòng kiểm tra lại.',
-      }
     case 'setup_completed':
       return {
         message: 'Hệ thống đã được thiết lập. Vui lòng đăng nhập.',
         setupCompleted: true,
-      }
-    case 'setup_unavailable':
-      return {
-        message:
-          'Thiết lập chưa khả dụng vì chưa có mã thiết lập. Vui lòng liên hệ quản trị viên hệ thống.',
       }
     case 'email_taken':
       return { field: 'email', message: 'Email này đã được sử dụng.' }

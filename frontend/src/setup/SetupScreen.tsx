@@ -11,13 +11,11 @@ import '../auth/auth.css'
 import { setupErrorMessage } from './messages'
 
 interface SetupScreenProps {
-  tokenConfigured: boolean
   onAuthenticated: (user: User) => Promise<void>
   onSetupCompleted: () => Promise<void>
 }
 
 interface FormErrors {
-  token?: string
   email?: string
   password?: string
   confirmPassword?: string
@@ -25,11 +23,9 @@ interface FormErrors {
 }
 
 export default function SetupScreen({
-  tokenConfigured,
   onAuthenticated,
   onSetupCompleted,
 }: SetupScreenProps) {
-  const [token, setToken] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -51,7 +47,7 @@ export default function SetupScreen({
     setErrors({})
 
     try {
-      const user = await createFirstAdmin({ token, email, password })
+      const user = await createFirstAdmin({ email, password })
       await onAuthenticated(user)
     } catch (error) {
       const mapped = setupErrorMessage(error)
@@ -63,7 +59,6 @@ export default function SetupScreen({
         mapped.field,
         mapped.message,
         {
-          token: (message) => setErrors({ token: message }),
           email: (message) => setErrors({ email: message }),
           password: (message) => setErrors({ password: message }),
         },
@@ -81,82 +76,61 @@ export default function SetupScreen({
           <p className="eyebrow">Sổ ghi chú</p>
           <h1 id="setup-title">Thiết lập ban đầu</h1>
           <p className="lede">
-            Nhập mã thiết lập (tự sinh trong tệp .setup-token nếu bạn chưa đặt
-            SETUP_TOKEN) và tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng
-            dụng.
+            Tạo tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.
           </p>
         </header>
 
-        {!tokenConfigured ? (
-          <p className="form-error setup-unavailable" role="alert">
-            Chưa có mã thiết lập khả dụng. Quản trị viên hệ thống cần đặt biến
-            môi trường SETUP_TOKEN hoặc kiểm tra quyền ghi tệp .setup-token rồi
-            khởi động lại máy chủ.
-          </p>
-        ) : (
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {errors.form && (
-              <p className="form-error" role="alert">
-                {errors.form}
-              </p>
-            )}
+        <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          {errors.form && (
+            <p className="form-error" role="alert">
+              {errors.form}
+            </p>
+          )}
 
-            <AuthField
-              id="setup-token"
-              label="Mã thiết lập"
-              name="token"
-              type="password"
-              autoComplete="off"
-              value={token}
-              onChange={setToken}
-              error={errors.token}
-            />
+          <AuthField
+            id="email"
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={setEmail}
+            error={errors.email}
+          />
 
-            <AuthField
-              id="email"
-              label="Email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={setEmail}
-              error={errors.email}
-            />
+          <AuthField
+            id="password"
+            label="Mật khẩu"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={setPassword}
+            error={errors.password}
+            describedBy="setup-password-requirements"
+          >
+            <PasswordRequirements id="setup-password-requirements" />
+          </AuthField>
 
-            <AuthField
-              id="password"
-              label="Mật khẩu"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={setPassword}
-              error={errors.password}
-              describedBy="setup-password-requirements"
-            >
-              <PasswordRequirements id="setup-password-requirements" />
-            </AuthField>
+          <AuthField
+            id="confirm-password"
+            label="Xác nhận mật khẩu"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            error={errors.confirmPassword}
+          />
 
-            <AuthField
-              id="confirm-password"
-              label="Xác nhận mật khẩu"
-              name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={setConfirmPassword}
-              error={errors.confirmPassword}
-            />
-
-            <button
-              className="primary-button"
-              type="submit"
-              disabled={submitting}
-            >
-              {submitting ? 'Đang thiết lập…' : 'Hoàn tất thiết lập'}
-            </button>
-          </form>
-        )}
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={submitting}
+          >
+            {submitting ? 'Đang thiết lập…' : 'Hoàn tất thiết lập'}
+          </button>
+        </form>
       </section>
     </main>
   )

@@ -4,11 +4,11 @@ use sqlx::PgPool;
 use crate::common;
 
 use crate::common::database::setup_row;
-use common::setup_api::{SETUP_TOKEN, admin_request};
+use common::setup_api::admin_request;
 
 #[sqlx::test]
 async fn session_failure_after_commit_keeps_setup_complete_and_login_works(pool: PgPool) {
-    let app = common::setup_with_setup_token(pool.clone(), Some(SETUP_TOKEN)).await;
+    let app = common::setup(pool.clone()).await;
     let email = "session-fail@example.com";
     let password = "session fail password 2026";
 
@@ -37,7 +37,7 @@ async fn session_failure_after_commit_keeps_setup_complete_and_login_works(pool:
     .await
     .expect("failure trigger");
 
-    let response = common::send(&app, admin_request(SETUP_TOKEN, email, password)).await;
+    let response = common::send(&app, admin_request(email, password)).await;
     assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(response.json()["error"]["code"], "internal_error");
 

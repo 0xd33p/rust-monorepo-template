@@ -26,8 +26,7 @@ use http_body_util::BodyExt;
 use notes_backend::{
     app,
     config::{
-        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, SetupToken,
-        ThrottleConfig,
+        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, ThrottleConfig,
     },
     db,
     features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
@@ -99,7 +98,6 @@ fn state_with_lifetimes_and_throttle(
         session_idle_timeout,
         session_absolute_timeout,
         throttle,
-        None,
     )
 }
 
@@ -109,7 +107,6 @@ fn state_with_settings(
     session_idle_timeout: Duration,
     session_absolute_timeout: Duration,
     throttle: ThrottleConfig,
-    setup_token: Option<SetupToken>,
 ) -> AppState {
     let monitoring = Monitoring::with_pool(pool.clone());
     AppState {
@@ -120,25 +117,8 @@ fn state_with_settings(
         session_absolute_timeout,
         throttle,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
-        setup_token,
-        setup_token_file: None,
         monitoring,
     }
-}
-
-pub fn state_with_setup_token(pool: PgPool, setup_token: Option<&str>) -> AppState {
-    state_with_settings(
-        pool,
-        false,
-        Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
-        Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
-        ThrottleConfig::default(),
-        parse_test_setup_token(setup_token),
-    )
-}
-
-fn parse_test_setup_token(setup_token: Option<&str>) -> Option<SetupToken> {
-    setup_token.map(|token| SetupToken::parse(token.to_owned()).expect("valid test setup token"))
 }
 
 pub struct TestResponse {
@@ -230,35 +210,6 @@ pub async fn setup_with_lifetimes(
 
 pub async fn setup_with_throttle(pool: PgPool, throttle: ThrottleConfig) -> Router {
     setup_router(state_with_throttle(pool, throttle)).await
-}
-
-pub async fn setup_with_setup_token(pool: PgPool, setup_token: Option<&str>) -> Router {
-    setup_router(state_with_setup_token(pool, setup_token)).await
-}
-
-pub async fn setup_with_monitoring_and_setup_token(
-    pool: PgPool,
-    setup_token: Option<&str>,
-) -> (Router, Monitoring) {
-    let state = state_with_setup_token(pool, setup_token);
-    let monitoring = state.monitoring.clone();
-    (setup_router(state).await, monitoring)
-}
-
-pub async fn setup_with_setup_token_and_throttle(
-    pool: PgPool,
-    setup_token: Option<&str>,
-    throttle: ThrottleConfig,
-) -> Router {
-    setup_router(state_with_settings(
-        pool,
-        false,
-        Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECS),
-        Duration::from_secs(DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS),
-        throttle,
-        parse_test_setup_token(setup_token),
-    ))
-    .await
 }
 
 pub async fn send(app: &Router, request: Request<Body>) -> TestResponse {

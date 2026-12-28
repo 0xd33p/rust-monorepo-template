@@ -1,4 +1,4 @@
-use std::{env, fmt, net::SocketAddr, time::Duration};
+use std::{env, net::SocketAddr, time::Duration};
 
 use thiserror::Error;
 use url::Url;
@@ -30,29 +30,6 @@ impl Default for ThrottleConfig {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct SetupToken(String);
-
-impl SetupToken {
-    pub fn parse(value: String) -> Result<Self, ConfigError> {
-        let length = value.chars().count();
-        if !(16..=256).contains(&length) || value.chars().any(char::is_whitespace) {
-            return Err(ConfigError::InvalidSetupToken);
-        }
-        Ok(Self(value))
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for SetupToken {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("SetupToken(<redacted>)")
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Config {
     pub bind_addr: SocketAddr,
@@ -63,7 +40,6 @@ pub struct Config {
     pub session_idle_timeout: Duration,
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
-    pub setup_token: Option<SetupToken>,
     pub metrics_bind_addr: Option<SocketAddr>,
 }
 
@@ -73,8 +49,6 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("{name} is invalid: {value}")]
     Invalid { name: &'static str, value: String },
-    #[error("SETUP_TOKEN is invalid: must be 16 to 256 non-whitespace characters")]
-    InvalidSetupToken,
 }
 
 impl Config {
@@ -121,7 +95,6 @@ impl Config {
             "SESSION_ABSOLUTE_TIMEOUT_SECS",
             DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS,
         )?;
-        let setup_token = parse_setup_token()?;
         let metrics_bind_addr = parse_metrics_bind_addr()?;
 
         let throttle = ThrottleConfig {
@@ -146,7 +119,6 @@ impl Config {
             session_idle_timeout,
             session_absolute_timeout,
             throttle,
-            setup_token,
             metrics_bind_addr,
         })
     }
@@ -174,15 +146,6 @@ fn parse_timeout(name: &'static str, default_secs: u64) -> Result<Duration, Conf
         return Err(ConfigError::Invalid { name, value: raw });
     }
     Ok(Duration::from_secs(secs))
-}
-
-fn parse_setup_token() -> Result<Option<SetupToken>, ConfigError> {
-    match env::var("SETUP_TOKEN") {
-        Err(env::VarError::NotPresent) => Ok(None),
-        Err(env::VarError::NotUnicode(_)) => Err(ConfigError::InvalidSetupToken),
-        Ok(value) if value.is_empty() => Ok(None),
-        Ok(value) => SetupToken::parse(value).map(Some),
-    }
 }
 
 fn parse_metrics_bind_addr() -> Result<Option<SocketAddr>, ConfigError> {

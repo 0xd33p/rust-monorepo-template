@@ -162,8 +162,8 @@ Validation precedence is fixed: CSRF (`csrf_failed`) → session (`unauthorized`
 
 | Method | Path | Access | Request → Success | Notes and errors |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/setup/status` | Public, rate-limited | — → `200 {"required":bool,"token_configured":bool}` | Always `Cache-Control: no-store`; `429 rate_limited` |
-| `POST` | `/api/setup/admin` | Public, rate-limited, setup token in body | `{"token","email","password"}` → `201 User` | Creates the first admin with the built-in `admin` role, records the protected owner, completes setup and signs the admin in. `403 invalid_setup_token`, `409 setup_completed`, `409 email_taken` (`field: "email"`), `422 validation_error` (`field: "email"` or `"password"`), `429 rate_limited`, `503 setup_unavailable` |
+| `GET` | `/api/setup/status` | Public, rate-limited | — → `200 {"required":bool}` | Always `Cache-Control: no-store`; `429 rate_limited` |
+| `POST` | `/api/setup/admin` | Public, rate-limited | `{"email","password"}` → `201 User` | Creates the first admin with the built-in `admin` role, records the protected owner, completes setup and signs the admin in. `409 setup_completed`, `409 email_taken` (`field: "email"`), `422 validation_error` (`field: "email"` or `"password"`), `429 rate_limited` |
 
 **Auth**
 
@@ -220,7 +220,6 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | 401 | `unauthorized` | Authentication is required. | — | Missing, expired, revoked or invalid session |
 | 403 | `csrf_failed` | The request could not be verified. | — | Unsafe request fails origin, `Sec-Fetch-Site` or `X-CSRF: 1` checks |
 | 403 | `forbidden` | You do not have permission to perform this action. | — | Signed-in User lacks the required `notes:*`, `roles:manage`, or `monitoring:read` permission |
-| 403 | `invalid_setup_token` | The setup token is invalid. | — | Setup request has a missing or wrong token |
 | 404 | `not_found` | The requested resource was not found. | — | Unknown route, missing resource, another User's Note, or non-owner User deletion target |
 | 405 | `method_not_allowed` | The request method is not supported for this route. | — | Known route called with an unsupported HTTP method |
 | 409 | `builtin_role_immutable` | Built-in roles cannot be modified or deleted. | — | Update or delete targets the built-in `admin` or `member` role |
@@ -234,7 +233,6 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | 429 | `rate_limited` | Too many attempts. Please try again later. | — | Per-IP throttle or per-User sign-in lockout |
 | 500 | `internal_error` | An unexpected error occurred. | — | Unexpected database, hashing, session or other server failure |
 | 503 | `service_unavailable` | The service is temporarily unavailable. | — | `GET /api/ready` database check fails |
-| 503 | `setup_unavailable` | Setup is unavailable. | — | `POST /api/setup/admin` when no explicit or generated setup token is available |
 
 #### Validation fields
 
@@ -283,7 +281,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 
 ### Configuration
 
-Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `SETUP_TOKEN`, optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
 
 ### Monitoring
 
@@ -306,19 +304,13 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 | PostgreSQL | Reachable through `DATABASE_URL` |
 | Frontend origin | Public origin in `APP_ORIGIN` |
 | Production TLS | `COOKIE_SECURE=true`, TLS terminated at the reverse proxy |
-| Setup token | Operator-supplied `SETUP_TOKEN`, or auto-generated `.setup-token` when unset for a fresh deployment |
-
-When `SETUP_TOKEN` is unset or empty and setup is pending, backend startup generates a random 64-character token in `.setup-token` in the current working directory. On Unix the file is created atomically with mode `0600`; an existing regular file is reused across restarts and tightened to `0600`, while symlinks or invalid contents are rejected. The backend logs only the file path and never the token value; the file is removed automatically after setup completes and whenever startup finds setup already complete or an explicit `SETUP_TOKEN` configured. If the token file cannot be written, startup continues with a warning and onboarding stays unavailable (`503 setup_unavailable`).
-
-> **Note:** When set explicitly, `SETUP_TOKEN` takes precedence and no file is created; it must be 16-256 non-whitespace characters and invalid configuration fails startup fast. The token value is never logged or echoed; keep it out of URLs, logs, and browser storage. An empty or absent value is treated as unset and enables token-file generation.
 
 #### Onboarding flow
 
-1. Start the backend with `SETUP_TOKEN` unset so it writes `.setup-token`, or set `SETUP_TOKEN` in the environment to supply your own.
-2. Open the frontend at `/` and read the token from `.setup-token` when it was generated.
-3. Enter the token, email, password, and password confirmation on the Vietnamese onboarding screen.
-4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, removes any generated token file, and signs the admin in.
-5. Remove a configured `SETUP_TOKEN` from the environment and restart the backend.
+1. Start the backend and frontend.
+2. Open the frontend at `/`.
+3. Enter the first admin's email, password, and password confirmation on the Vietnamese onboarding screen.
+4. Success creates the first admin User with the built-in `admin` role, records `instance_setup.owner_user_id`, marks setup complete, and signs the admin in.
 
 #### Behavior reference
 
@@ -326,11 +318,9 @@ Setup is stored in the singleton `instance_setup` row; `completed_at is null` is
 
 | Situation | Result |
 | --- | --- |
-| Fresh database, no `SETUP_TOKEN` | Backend auto-generates `.setup-token` (mode `0600`), logs only the path, reports `token_configured: true`, and serves onboarding |
-| Fresh database, `SETUP_TOKEN` configured | Backend uses the environment token without creating a file and removes any stale `.setup-token`; frontend fetches setup status before session loading and renders the onboarding screen at `/` |
-| Generated token file cannot be written | Backend logs a warning, leaves `token_configured: false`, and rejects admin creation with `503 setup_unavailable` |
+| Fresh database | Frontend fetches setup status before session loading and renders the onboarding screen at `/`; setup status reports `required: true` |
 | Replayed request after completion | `409 setup_completed` |
-| Setup complete | Generated `.setup-token` is removed; status reports `required: false` and `token_configured: false`; a still-configured `SETUP_TOKEN` logs a removal warning |
+| Setup complete | Status reports `required: false`; the onboarding screen is never shown again |
 | Normal registration before setup completes | Still works and assigns only `member`; onboarding never promotes an existing email |
 | Setup complete, then every admin removed | Setup stays permanently closed |
 
@@ -363,7 +353,7 @@ Run the built binary directly as `notes-backend admin grant <email>` with `DATAB
 | Declined confirmation | Aborts with no changes |
 | Confirmed grant | One transaction under the `instance_setup` row lock: grants `admin` idempotently; when setup is pending, sets `completed_at` and `owner_user_id` to that User |
 | Race with onboarding | Only one side wins; the other aborts with no changes |
-| Exit | Returns `0` or non-zero with a message; passwords and setup tokens are never logged |
+| Exit | Returns `0` or non-zero with a message; passwords are never logged |
 
 ### Protected ownership transfer
 
@@ -392,7 +382,6 @@ commit;
 - [ ] Terminate TLS before public exposure.
 - [ ] Keep `COOKIE_SECURE=true`.
 - [ ] Set `APP_ORIGIN` to the public HTTPS origin.
-- [ ] Supply `SETUP_TOKEN` in managed environments or ensure the backend working directory is writable for `.setup-token`; remove `SETUP_TOKEN` after onboarding completes.
 - [ ] Review throttling limits when running behind a reverse proxy.
 
 ## 7. Security Considerations
@@ -507,7 +496,7 @@ bun run acceptance
 
 - Starts PostgreSQL through Docker Compose when it is not already running.
 - Recreates the dedicated `starter_acceptance` database for a clean run.
-- Starts the Axum backend with `SETUP_TOKEN` unset so it generates `.setup-token`, reads the token for the onboarding journey, and starts the Vite frontend.
+- Starts the Axum backend and the Vite frontend.
 - Drives headless Chromium against the real same-origin `/api` path at 390px and 1440px with no API, database, or frontend mocks.
 - Stops the processes it started and exits non-zero on any failure.
 - Requires ports `3000` and `5173` to be free.
@@ -517,7 +506,7 @@ bun run acceptance
 
 | Area | What is covered |
 | --- | --- |
-| Onboarding | Vietnamese setup screen at 390px/1440px, validation/token errors, admin creation with automatic sign-in, setup hidden after completion |
+| Onboarding | Vietnamese setup screen at 390px/1440px, validation errors, admin creation with automatic sign-in, setup hidden after completion |
 | Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
 | Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a Notes create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
 | Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
@@ -677,6 +666,6 @@ _Avoid_: account.
 - **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
 - **Ownership**: every Note belongs to one User. Every query is scoped to the signed-in User, and another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to any role; built-in roles are protected in the database, and role and user-role mutations lock `instance_setup` to preserve at least one `roles:manage` holder. The protected owner cannot be demoted below `roles:manage` or deleted through the API; ownership transfer is an operator CLI/SQL action only.
-- **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding requires the `SETUP_TOKEN` in the JSON body; an explicit environment token takes precedence, otherwise a pending setup auto-generates a random token in an owner-only `.setup-token` file and logs only its path. Setup fails closed when no token is available, is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
+- **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding is available only while setup is pending and creates the first admin directly through the UI. Setup is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.

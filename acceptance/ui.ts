@@ -26,12 +26,10 @@ export async function openSetup(page: Page): Promise<void> {
 
 export async function fillSetupForm(
   page: Page,
-  token: string,
   email: string,
   password: string,
   confirmPassword = password,
 ): Promise<void> {
-  await page.getByLabel('Mã thiết lập', { exact: true }).fill(token)
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
   await page
