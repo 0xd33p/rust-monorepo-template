@@ -36,3 +36,12 @@ export {
   submitCreateNote,
 } from './notes'
 export { waitForAlert } from './feedback'
+export {
+  assertDescribedByText,
+  assertDesignButton,
+  assertDesignCheckboxLabel,
+  assertDesignDescription,
+  assertDesignField,
+  assertDesignFieldError,
+  assertLoadingButton,
+} from './design-system'

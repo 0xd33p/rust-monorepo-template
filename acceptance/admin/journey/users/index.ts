@@ -11,18 +11,16 @@ import { acceptancePassword, messages, type Viewport } from '../../../config'
 import { removeOwnerRoles, restoreOwnerAdminRole } from '../../../database'
 import {
   adminSignOut,
+  assertDescribedByText,
+  assertDesignButton,
+  assertDesignCheckboxLabel,
+  assertDesignField,
   openRegister,
   registerAndWait,
   signOut,
   signInAtAdminPortal,
   waitForAlert,
 } from '../../../ui'
-import {
-  assertDescribedByText,
-  assertDesignButton,
-  assertDesignCheckboxLabel,
-  assertDesignField,
-} from '../design-system'
 import { openAdminUsers, signInAs, userItem } from '../session'
 import {
   findUser,

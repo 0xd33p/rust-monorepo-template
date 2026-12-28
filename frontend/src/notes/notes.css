@@ -74,50 +74,6 @@
   gap: 16px;
 }
 
-.note-form .field input,
-.note-form .field textarea {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid #cbd6cd;
-  border-radius: 12px;
-  color: #17211b;
-  background: #ffffff;
-  font-size: 1rem;
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
-}
-
-.note-form .field textarea {
-  min-height: 150px;
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.note-form .field input:hover,
-.note-form .field textarea:hover {
-  border-color: #9fb3a5;
-}
-
-.note-form .field input:focus,
-.note-form .field textarea:focus {
-  outline: none;
-  border-color: #1c6b45;
-  box-shadow: 0 0 0 3px rgba(28, 107, 69, 0.16);
-}
-
-.note-form .field input[aria-invalid='true'],
-.note-form .field textarea[aria-invalid='true'] {
-  border-color: #b42318;
-}
-
-.field-hint {
-  color: #66766c;
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
-
 @media (max-width: 780px) {
   .notes-layout {
     grid-template-columns: minmax(0, 1fr);

@@ -1,5 +1,10 @@
 import type { Locator } from 'playwright'
-import { assertEqual, assertFontSize, assertFontWeight } from '../../assertions'
+import {
+  assertEqual,
+  assertFontSize,
+  assertFontWeight,
+  waitVisible,
+} from '../assertions'
 
 export async function assertDesignButton(
   button: Locator,
@@ -29,6 +34,22 @@ export async function assertDesignCheckboxLabel(
   await assertFontWeight(label, '500', `${name} design-system weight`)
 }
 
+export async function assertDesignDescription(
+  description: Locator,
+  name: string,
+): Promise<void> {
+  await assertFontSize(description, '13px', `${name} description size`)
+  await assertFontWeight(description, '400', `${name} description weight`)
+}
+
+export async function assertDesignFieldError(
+  error: Locator,
+  name: string,
+): Promise<void> {
+  await assertFontSize(error, '13px', `${name} error size`)
+  await assertFontWeight(error, '500', `${name} error weight`)
+}
+
 export async function assertDescribedByText(
   control: Locator,
   expected: string,
@@ -43,4 +64,13 @@ export async function assertDescribedByText(
       .join(' | ')
   })
   assertEqual(actual, expected, label)
+}
+
+export async function assertLoadingButton(
+  button: Locator,
+  label: string,
+): Promise<void> {
+  await waitVisible(button, label)
+  assertEqual(await button.isDisabled(), true, `${label} disabled`)
+  assertEqual(await button.getAttribute('aria-busy'), 'true', `${label} aria-busy`)
 }

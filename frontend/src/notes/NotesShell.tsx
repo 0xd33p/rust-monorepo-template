@@ -1,3 +1,4 @@
+import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
 import { logout, type User } from '../api/auth'
 import { isUnauthorized } from '../api/client'
@@ -54,14 +55,14 @@ export default function NotesShell({
           <span className="user-email" aria-label="Email đang đăng nhập">
             {user.email}
           </span>
-          <button
+          <Button
             type="button"
-            className="secondary-button"
+            variant="secondary"
             onClick={handleSignOut}
-            disabled={signingOut}
+            loading={signingOut}
           >
             {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-          </button>
+          </Button>
         </div>
       </header>
 

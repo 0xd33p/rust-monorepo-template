@@ -17,7 +17,7 @@ import {
   assertDesignButton,
   assertDesignCheckboxLabel,
   assertDesignField,
-} from '../design-system'
+} from '../../../ui'
 import { roleItem } from './items'
 
 export async function openAdminScreen(

@@ -9,6 +9,7 @@ import {
 import { acceptancePassword, messages, type Viewport } from '../config'
 import {
   adminSignOut,
+  assertDesignButton,
   fillAdminLoginForm,
   fillLoginForm,
   openAdminPortal,
@@ -154,10 +155,30 @@ export async function runAccessMatrix(
         monitorEmail,
         'monitoring-only email in Notes',
       )
+      await assertText(
+        page.getByText(messages.notesNoAccessCopy, { exact: true }),
+        messages.notesNoAccessCopy,
+        'no Notes access copy for monitoring-only role',
+      )
+      await assertCount(
+        page.getByRole('heading', {
+          name: messages.notesHeading,
+          exact: true,
+        }),
+        0,
+        'note composer heading for monitoring-only role',
+      )
+      const noAccessSignOut = page.getByRole('button', {
+        name: messages.signOut,
+        exact: true,
+      })
+      await assertDesignButton(noAccessSignOut, 'no-access notes sign out')
+      await scenario.screenshot(
+        page,
+        `monitoring-${viewport.label}-notes-no-access`,
+      )
       await assertNoAdminNavigation(page)
-      await page
-        .getByRole('button', { name: 'Đăng xuất', exact: true })
-        .click()
+      await noAccessSignOut.click()
       await waitVisible(
         page.getByRole('heading', {
           name: messages.loginHeading,

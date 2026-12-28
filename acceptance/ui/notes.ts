@@ -17,8 +17,10 @@ export async function fillNoteForm(
   title: string,
   body: string,
 ): Promise<void> {
-  await page.getByLabel('Tiêu đề', { exact: true }).fill(title)
-  await page.getByLabel('Nội dung', { exact: true }).fill(body)
+  await page
+    .getByLabel(messages.notesTitleLabel, { exact: true })
+    .fill(title)
+  await page.getByLabel(messages.notesBodyLabel, { exact: true }).fill(body)
 }
 
 export async function submitCreateNote(page: Page): Promise<Response> {
@@ -27,7 +29,9 @@ export async function submitCreateNote(page: Page): Promise<Response> {
       response.request().method() === 'POST' &&
       new URL(response.url()).pathname === '/api/notes',
   )
-  await page.getByRole('button', { name: 'Tạo ghi chú', exact: true }).click()
+  await page
+    .getByRole('button', { name: messages.notesCreateSubmit, exact: true })
+    .click()
   return responsePromise
 }
 
