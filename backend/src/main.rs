@@ -53,14 +53,14 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
 
     let pool = db::connect(&config.database_url).await?;
     db::run_migrations(&pool).await?;
-    setup::warn_on_startup(&pool, config.setup_token.as_ref()).await?;
+    let state = AppState::from_config(pool, &config);
+    setup::warn_on_startup(&state.pool, state.setup_token.as_ref(), &state.monitoring).await?;
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     let metrics_listener = match config.metrics_bind_addr {
         Some(addr) => Some(monitoring::bind_metrics_listener(addr).await?),
         None => None,
     };
-    let state = AppState::from_config(pool, &config);
     let mut background_tasks = BackgroundTasks::new();
     spawn_session_cleanup(
         &mut background_tasks,

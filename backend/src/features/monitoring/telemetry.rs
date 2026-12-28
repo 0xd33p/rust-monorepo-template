@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 
 pub const SESSION_CLEANUP_TASK: &str = "session_cleanup";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DatabaseOperation {
     AuthUserLookup,
     AuthSessionLookup,
@@ -26,11 +26,12 @@ pub enum DatabaseOperation {
     RbacRoleDelete,
     RbacUserSearch,
     RbacUserRolesReplace,
+    RbacUserDeleteCheck,
     SessionCleanup,
 }
 
 impl DatabaseOperation {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::AuthUserLookup,
         Self::AuthSessionLookup,
         Self::AuthThrottleCheck,
@@ -51,6 +52,7 @@ impl DatabaseOperation {
         Self::RbacRoleDelete,
         Self::RbacUserSearch,
         Self::RbacUserRolesReplace,
+        Self::RbacUserDeleteCheck,
         Self::SessionCleanup,
     ];
 
@@ -76,8 +78,15 @@ impl DatabaseOperation {
             Self::RbacRoleDelete => "rbac_role_delete",
             Self::RbacUserSearch => "rbac_user_search",
             Self::RbacUserRolesReplace => "rbac_user_roles_replace",
+            Self::RbacUserDeleteCheck => "rbac_user_delete_check",
             Self::SessionCleanup => "session_cleanup",
         }
+    }
+
+    pub(crate) fn from_label(label: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|operation| operation.as_str() == label)
     }
 }
 

@@ -1,5 +1,5 @@
 use notes_backend::config::SetupToken;
-use notes_backend::features::setup;
+use notes_backend::features::{monitoring::Monitoring, setup};
 use sqlx::PgPool;
 
 use crate::common;
@@ -15,7 +15,8 @@ async fn pending_setup_without_token_logs_a_warning(pool: PgPool) {
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    setup::warn_on_startup(&pool, None)
+    let monitoring = Monitoring::with_pool(pool.clone());
+    setup::warn_on_startup(&pool, None, &monitoring)
         .await
         .expect("warning check");
 
@@ -47,7 +48,8 @@ async fn completed_setup_with_token_still_set_logs_a_removal_warning(pool: PgPoo
     let _guard = tracing::subscriber::set_default(subscriber);
 
     let token = SetupToken::parse(common::setup_api::SETUP_TOKEN.to_owned()).expect("setup token");
-    setup::warn_on_startup(&pool, Some(&token))
+    let monitoring = Monitoring::with_pool(pool.clone());
+    setup::warn_on_startup(&pool, Some(&token), &monitoring)
         .await
         .expect("warning check");
 

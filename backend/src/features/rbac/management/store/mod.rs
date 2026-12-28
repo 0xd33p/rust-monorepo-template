@@ -54,6 +54,12 @@ impl From<sqlx::Error> for RoleError {
     }
 }
 
+impl RoleError {
+    pub fn is_database_error(&self) -> bool {
+        matches!(self, Self::Database(_))
+    }
+}
+
 struct RoleRow {
     id: Uuid,
     key: Option<String>,

@@ -39,6 +39,9 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         .expect("user id")
         .to_owned();
     let user_cookie = registered.session_cookie_pair();
+    let duplicate = common::send(&app, common::register_request(user_email, password)).await;
+    assert_eq!(duplicate.status, StatusCode::CONFLICT);
+    assert_eq!(duplicate.json()["error"]["code"], "email_taken");
 
     let logout = common::send(&app, common::logout_request(Some(&user_cookie))).await;
     assert_eq!(logout.status, StatusCode::NO_CONTENT);
@@ -138,6 +141,12 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
     )
     .await;
     assert_eq!(unassigned.status, StatusCode::OK);
+    let delete_check = common::send(
+        &app,
+        common::management_api::delete_user_request(Some(&admin_cookie), &user_id),
+    )
+    .await;
+    assert_eq!(delete_check.status, StatusCode::NOT_FOUND);
     let role_deleted = common::send(
         &app,
         common::management_api::delete_role_request(Some(&admin_cookie), &role_id),
@@ -187,6 +196,7 @@ async fn database_operations_record_feature_boundaries_without_sensitive_labels(
         "rbac_role_delete",
         "rbac_user_search",
         "rbac_user_roles_replace",
+        "rbac_user_delete_check",
     ];
     for name in expected_operations {
         let entry = operation(&body, name);

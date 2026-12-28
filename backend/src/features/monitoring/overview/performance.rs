@@ -93,7 +93,7 @@ impl PoolTelemetry {
 
 #[derive(Serialize)]
 pub(super) struct DatabaseOperationTelemetry {
-    operation: String,
+    operation: &'static str,
     requests: u64,
     latency_ms: LatencyPercentiles,
     errors: u64,
@@ -102,7 +102,7 @@ pub(super) struct DatabaseOperationTelemetry {
 impl DatabaseOperationTelemetry {
     pub(super) fn from_snapshot(snapshot: &DatabaseOperationSnapshot) -> Self {
         Self {
-            operation: snapshot.operation.clone(),
+            operation: snapshot.operation.as_str(),
             requests: snapshot.requests,
             latency_ms: LatencyPercentiles::from_buckets(&snapshot.buckets),
             errors: snapshot.errors,

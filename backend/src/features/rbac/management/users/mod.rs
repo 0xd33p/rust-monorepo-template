@@ -68,10 +68,10 @@ async fn replace_user_roles(
         validation::validate_role_ids(payload.role_ids).map_err(AppError::validation_error)?;
     let update = state
         .monitoring
-        .time_database_operation_classified(
+        .time_database_operation_with_error_check(
             DatabaseOperation::RbacUserRolesReplace,
             store::replace_user_roles(&state.pool, user_id, role_ids),
-            |error| matches!(error, UserRoleError::Database(_)),
+            UserRoleError::is_database_error,
         )
         .await
         .map_err(user_role_error)?;
@@ -85,7 +85,13 @@ async fn delete_user(
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {
     let user_id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
-    store::reject_owner_deletion(&state.pool, user_id)
+    state
+        .monitoring
+        .time_database_operation_with_error_check(
+            DatabaseOperation::RbacUserDeleteCheck,
+            store::reject_owner_deletion(&state.pool, user_id),
+            UserRoleError::is_database_error,
+        )
         .await
         .map_err(user_role_error)?;
     Ok(StatusCode::NO_CONTENT)
