@@ -17,7 +17,7 @@ use crate::{
     extract::ApiJson,
     features::{
         auth::{self, AuthBackend, UserResponse},
-        monitoring::AuthEvent,
+        monitoring::{AuthEvent, DatabaseOperation},
     },
     state::AppState,
 };
@@ -70,10 +70,17 @@ pub async fn warn_on_startup(
 }
 
 async fn status(State(state): State<AppState>) -> Result<Response, AppError> {
-    let completed = store::completed_at(&state.pool).await.map_err(|error| {
-        tracing::error!(error = %error, "failed to read setup state");
-        AppError::internal()
-    })?;
+    let completed = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::SetupStatus,
+            store::completed_at(&state.pool),
+        )
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to read setup state");
+            AppError::internal()
+        })?;
     let body = Json(SetupStatusResponse {
         required: completed.is_none(),
         token_configured: state.setup_token.is_some(),
@@ -87,10 +94,17 @@ async fn create_admin(
     session: Session,
     ApiJson(payload): ApiJson<SetupAdminRequest>,
 ) -> Result<(StatusCode, Json<UserResponse>), AppError> {
-    let completed = store::completed_at(&state.pool).await.map_err(|error| {
-        tracing::error!(error = %error, "failed to read setup state");
-        AppError::internal()
-    })?;
+    let completed = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::SetupStatus,
+            store::completed_at(&state.pool),
+        )
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to read setup state");
+            AppError::internal()
+        })?;
     if completed.is_some() {
         return Err(AppError::setup_completed());
     }
@@ -112,7 +126,15 @@ async fn create_admin(
 
     let password_hash = auth::hash_password(payload.password).await?;
 
-    let user = match store::complete(&state.pool, &email, &password_hash).await {
+    let user = match state
+        .monitoring
+        .time_database_operation_classified(
+            DatabaseOperation::SetupComplete,
+            store::complete(&state.pool, &email, &password_hash),
+            |error| matches!(error, CompleteSetupError::Database(_)),
+        )
+        .await
+    {
         Ok(user) => user,
         Err(CompleteSetupError::Completed) => return Err(AppError::setup_completed()),
         Err(CompleteSetupError::EmailTaken) => return Err(AppError::email_taken()),

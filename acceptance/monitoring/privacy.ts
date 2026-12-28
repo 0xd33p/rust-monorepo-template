@@ -60,6 +60,16 @@ export async function runOverviewPrivacyStep(
         )
         assertEqual(route.includes('?'), false, `query string in route ${route}`)
       }
+      const operationLabels = await page
+        .locator('[data-database-operation] code')
+        .allTextContents()
+      for (const label of operationLabels) {
+        assertEqual(
+          /^[a-z][a-z0-9_]*$/.test(label),
+          true,
+          `fixed database operation label ${label}`,
+        )
+      }
     },
   )
 }

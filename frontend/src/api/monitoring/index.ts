@@ -6,6 +6,7 @@ export type {
   AuthTelemetry,
   BackgroundTaskStatus,
   BackgroundTaskTelemetry,
+  DatabaseOperationTelemetry,
   DatabasePoolTelemetry,
   DatabaseTelemetry,
   EndpointPerformance,

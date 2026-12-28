@@ -91,6 +91,9 @@ export const messages = {
   monitoringTaskDurationLabel: 'Thời gian xử lý gần nhất',
   monitoringTaskFailuresLabel: 'Số lần lỗi liên tiếp',
   monitoringBackgroundEmpty: 'Chưa có dữ liệu tác vụ nền.',
+  monitoringDatabaseOperationsHeading: 'Thao tác cơ sở dữ liệu',
+  monitoringDatabaseOperationsEmpty:
+    'Chưa có dữ liệu thao tác cơ sở dữ liệu.',
   monitoringEndpointsHeading: 'Hiệu năng theo điểm cuối',
   monitoringChartsHeading: 'Biểu đồ theo thời gian',
   monitoringChartTitles: [

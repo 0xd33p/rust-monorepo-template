@@ -1,5 +1,6 @@
 use std::{sync::Mutex, time::Instant};
 
+use prometheus::{GaugeVec, Registry};
 use sqlx::PgPool;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -150,4 +151,29 @@ fn status_field<'a>(status: &'a str, key: &str) -> Option<&'a str> {
 #[cfg(not(target_os = "linux"))]
 fn read_platform() -> RawProcess {
     RawProcess::default()
+}
+
+pub(super) fn register_optional_gauge(
+    name: &str,
+    help: &str,
+    registry: &Registry,
+) -> Result<Option<GaugeVec>, prometheus::Error> {
+    if !cfg!(target_os = "linux") {
+        return Ok(None);
+    }
+    let gauge = GaugeVec::new(prometheus::Opts::new(name, help), &[])?;
+    registry.register(Box::new(gauge.clone()))?;
+    Ok(Some(gauge))
+}
+
+pub(super) fn set_optional_gauge(gauge: &Option<GaugeVec>, value: Option<f64>) {
+    let Some(gauge) = gauge else {
+        return;
+    };
+    let labels: &[&str] = &[];
+    if let Some(value) = value {
+        gauge.with_label_values(labels).set(value);
+    } else {
+        let _ = gauge.remove_label_values(labels);
+    }
 }

@@ -35,8 +35,16 @@ export interface DatabasePoolTelemetry {
   max: number
 }
 
+export interface DatabaseOperationTelemetry {
+  operation: string
+  requests: number
+  latency_ms: LatencyPercentiles
+  errors: number
+}
+
 export interface DatabaseTelemetry {
   pool: DatabasePoolTelemetry | null
+  operations: DatabaseOperationTelemetry[]
 }
 
 export interface EndpointPerformance {

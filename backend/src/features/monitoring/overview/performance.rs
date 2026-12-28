@@ -2,6 +2,7 @@ use chrono::SecondsFormat;
 use serde::Serialize;
 
 use super::super::{
+    database_metrics::DatabaseOperationSnapshot,
     history::{Sample, ratio},
     resources::{PoolSample, ProcessSample},
     round,
@@ -68,6 +69,7 @@ impl ProcessTelemetry {
 #[derive(Serialize)]
 pub(super) struct DatabaseTelemetry {
     pub(super) pool: Option<PoolTelemetry>,
+    pub(super) operations: Vec<DatabaseOperationTelemetry>,
 }
 
 #[derive(Serialize)]
@@ -85,6 +87,25 @@ impl PoolTelemetry {
             idle: sample.idle,
             active: sample.active,
             max: sample.max,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct DatabaseOperationTelemetry {
+    operation: String,
+    requests: u64,
+    latency_ms: LatencyPercentiles,
+    errors: u64,
+}
+
+impl DatabaseOperationTelemetry {
+    pub(super) fn from_snapshot(snapshot: &DatabaseOperationSnapshot) -> Self {
+        Self {
+            operation: snapshot.operation.clone(),
+            requests: snapshot.requests,
+            latency_ms: LatencyPercentiles::from_buckets(&snapshot.buckets),
+            errors: snapshot.errors,
         }
     }
 }

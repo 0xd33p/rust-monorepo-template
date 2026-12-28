@@ -10,7 +10,10 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     extract::ApiJson,
-    features::rbac::{NotesCreate, NotesDelete, NotesRead, PermissionUser},
+    features::{
+        monitoring::DatabaseOperation,
+        rbac::{NotesCreate, NotesDelete, NotesRead, PermissionUser},
+    },
     state::AppState,
 };
 
@@ -39,7 +42,12 @@ async fn create(
     let user_id = permission.into_user_id();
     let valid =
         validation::validate(payload.title, payload.body).map_err(AppError::validation_error)?;
-    let note = insert(&state.pool, user_id, &valid.title, &valid.body)
+    let note = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::NotesCreate,
+            insert(&state.pool, user_id, &valid.title, &valid.body),
+        )
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to create note");
@@ -53,7 +61,12 @@ async fn list(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<NoteResponse>>, AppError> {
     let user_id = permission.into_user_id();
-    let notes = list_for_owner(&state.pool, user_id)
+    let notes = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::NotesList,
+            list_for_owner(&state.pool, user_id),
+        )
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to list notes");
@@ -69,7 +82,12 @@ async fn remove(
 ) -> Result<StatusCode, AppError> {
     let user_id = permission.into_user_id();
     let id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
-    let deleted = delete_for_owner(&state.pool, id, user_id)
+    let deleted = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::NotesDelete,
+            delete_for_owner(&state.pool, id, user_id),
+        )
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to delete note");

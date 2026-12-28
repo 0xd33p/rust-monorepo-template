@@ -9,10 +9,15 @@ use prometheus::{
 use sqlx::PgPool;
 
 use super::auth_metrics::AuthMetrics;
-use super::resources::{PoolSample, ProcessSource, ResourcesSnapshot};
+use super::database_metrics::{
+    DatabaseMetrics, DatabaseOperationSnapshot, database_operations as snapshot_database_operations,
+};
+use super::resources::{
+    PoolSample, ProcessSource, ResourcesSnapshot, register_optional_gauge, set_optional_gauge,
+};
 use super::session_cleanup_metrics::SessionCleanupMetrics;
 use super::snapshot::{HttpRaw, HttpSnapshot, http_raw, http_snapshot};
-use super::telemetry::{AuthEvent, BackgroundTaskSnapshot};
+use super::telemetry::{AuthEvent, BackgroundTaskSnapshot, DatabaseOperation};
 
 pub(super) struct Metrics {
     registry: Registry,
@@ -26,6 +31,7 @@ pub(super) struct Metrics {
     process_threads: Option<GaugeVec>,
     process_open_fds: Option<GaugeVec>,
     database_pool_connections: IntGaugeVec,
+    database_operations: DatabaseMetrics,
     auth: AuthMetrics,
     session_cleanup: SessionCleanupMetrics,
     pool: Option<PgPool>,
@@ -94,6 +100,7 @@ impl Metrics {
             &["state"],
             registry
         )?;
+        let database_operations = DatabaseMetrics::new(&registry)?;
         let auth = AuthMetrics::new(&registry)?;
         let session_cleanup = SessionCleanupMetrics::new(&registry)?;
 
@@ -112,6 +119,7 @@ impl Metrics {
             process_threads,
             process_open_fds,
             database_pool_connections,
+            database_operations,
             auth,
             session_cleanup,
             pool,
@@ -137,6 +145,19 @@ impl Metrics {
         self.http_request_duration_seconds
             .with_label_values(&labels)
             .observe(duration.as_secs_f64());
+    }
+
+    pub(super) fn observe_database_operation(
+        &self,
+        operation: DatabaseOperation,
+        duration: Duration,
+        error: bool,
+    ) {
+        self.database_operations.observe(operation, duration, error);
+    }
+
+    pub(super) fn database_operations(&self) -> Vec<DatabaseOperationSnapshot> {
+        snapshot_database_operations(&self.registry)
     }
 
     pub(super) fn record_auth_event(&self, event: AuthEvent) {
@@ -214,30 +235,5 @@ impl Metrics {
             }
         }
         ResourcesSnapshot { process, pool }
-    }
-}
-
-fn register_optional_gauge(
-    name: &str,
-    help: &str,
-    registry: &Registry,
-) -> Result<Option<GaugeVec>, prometheus::Error> {
-    if !cfg!(target_os = "linux") {
-        return Ok(None);
-    }
-    let gauge = GaugeVec::new(prometheus::Opts::new(name, help), &[])?;
-    registry.register(Box::new(gauge.clone()))?;
-    Ok(Some(gauge))
-}
-
-fn set_optional_gauge(gauge: &Option<GaugeVec>, value: Option<f64>) {
-    let Some(gauge) = gauge else {
-        return;
-    };
-    let labels: &[&str] = &[];
-    if let Some(value) = value {
-        gauge.with_label_values(labels).set(value);
-    } else {
-        let _ = gauge.remove_label_values(labels);
     }
 }

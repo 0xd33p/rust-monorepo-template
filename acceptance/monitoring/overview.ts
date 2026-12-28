@@ -9,7 +9,10 @@ import {
 import { messages, type Viewport } from '../config'
 import { createNoteAsAdmin, isOverviewRequestUrl } from './api'
 import { runOverviewPrivacyStep } from './privacy'
-import { runAuthCounterUpdateStep } from './telemetry'
+import {
+  runAuthCounterUpdateStep,
+  runDatabaseOperationUpdateStep,
+} from './telemetry'
 import { assertWindowSelected, runWindowSwitching } from './windows'
 
 export async function openMonitoringForAdmin(
@@ -192,6 +195,18 @@ export async function openMonitoringForAdmin(
       }
       await assertText(
         page.getByRole('heading', {
+          name: messages.monitoringDatabaseOperationsHeading,
+          exact: true,
+        }),
+        messages.monitoringDatabaseOperationsHeading,
+        'monitoring database operations heading',
+      )
+      await waitVisible(
+        page.locator('[data-database-operation="notes_create"]'),
+        'database operations table row',
+      )
+      await assertText(
+        page.getByRole('heading', {
           name: messages.monitoringEndpointsHeading,
           exact: true,
         }),
@@ -219,5 +234,6 @@ export async function openMonitoringForAdmin(
     noteId,
   )
   await runAuthCounterUpdateStep(scenario, page, viewport, runId)
+  await runDatabaseOperationUpdateStep(scenario, page, viewport, runId)
   await runWindowSwitching(scenario, page)
 }

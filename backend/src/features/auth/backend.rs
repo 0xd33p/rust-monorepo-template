@@ -7,17 +7,25 @@ use super::{
     user::{self, User},
     validation,
 };
-use crate::config::ThrottleConfig;
+use crate::{
+    config::ThrottleConfig,
+    features::monitoring::{DatabaseOperation, Monitoring},
+};
 
 #[derive(Clone)]
 pub struct AuthBackend {
     pool: PgPool,
     throttle: ThrottleConfig,
+    monitoring: Monitoring,
 }
 
 impl AuthBackend {
-    pub fn new(pool: PgPool, throttle: ThrottleConfig) -> Self {
-        Self { pool, throttle }
+    pub fn new(pool: PgPool, throttle: ThrottleConfig, monitoring: Monitoring) -> Self {
+        Self {
+            pool,
+            throttle,
+            monitoring,
+        }
     }
 }
 
@@ -46,7 +54,14 @@ impl AuthnBackend for AuthBackend {
         credentials: Self::Credentials,
     ) -> Result<Option<Self::User>, Self::Error> {
         let user = match validation::normalize_email(&credentials.email) {
-            Some(email) => user::find_by_email(&self.pool, &email).await?,
+            Some(email) => {
+                self.monitoring
+                    .time_database_operation(
+                        DatabaseOperation::AuthUserLookup,
+                        user::find_by_email(&self.pool, &email),
+                    )
+                    .await?
+            }
             None => None,
         };
 
@@ -56,28 +71,50 @@ impl AuthnBackend for AuthBackend {
             return Ok(None);
         };
 
-        if throttle::is_locked(&self.pool, user.id).await? {
+        if self
+            .monitoring
+            .time_database_operation(
+                DatabaseOperation::AuthThrottleCheck,
+                throttle::is_locked(&self.pool, user.id),
+            )
+            .await?
+        {
             return Err(BackendError::RateLimited);
         }
 
         let password_hash = user.password_hash.clone();
         if verify_off_thread(password, &password_hash).await? {
-            throttle::clear_failures(&self.pool, user.id).await?;
+            self.monitoring
+                .time_database_operation(
+                    DatabaseOperation::AuthThrottleClear,
+                    throttle::clear_failures(&self.pool, user.id),
+                )
+                .await?;
             Ok(Some(user))
         } else {
-            throttle::record_failure(
-                &self.pool,
-                user.id,
-                self.throttle.login_max_failures,
-                self.throttle.login_lockout,
-            )
-            .await?;
+            self.monitoring
+                .time_database_operation(
+                    DatabaseOperation::AuthThrottleRecord,
+                    throttle::record_failure(
+                        &self.pool,
+                        user.id,
+                        self.throttle.login_max_failures,
+                        self.throttle.login_lockout,
+                    ),
+                )
+                .await?;
             Ok(None)
         }
     }
 
     async fn get_user(&self, user_id: &Uuid) -> Result<Option<Self::User>, Self::Error> {
-        Ok(user::find_by_id(&self.pool, *user_id).await?)
+        Ok(self
+            .monitoring
+            .time_database_operation(
+                DatabaseOperation::AuthSessionLookup,
+                user::find_by_id(&self.pool, *user_id),
+            )
+            .await?)
     }
 }
 

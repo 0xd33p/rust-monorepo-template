@@ -11,7 +11,10 @@ use super::validation;
 use crate::{
     error::AppError,
     extract::ApiJson,
-    features::rbac::{PermissionUser, RolesManage},
+    features::{
+        monitoring::DatabaseOperation,
+        rbac::{PermissionUser, RolesManage},
+    },
     state::AppState,
 };
 
@@ -43,7 +46,12 @@ async fn search_users(
 ) -> Result<Json<Vec<UserSummary>>, AppError> {
     let email = validation::validate_user_search(query.email.unwrap_or_default())
         .map_err(AppError::validation_error)?;
-    let users = store::search_users(&state.pool, &email)
+    let users = state
+        .monitoring
+        .time_database_operation(
+            DatabaseOperation::RbacUserSearch,
+            store::search_users(&state.pool, &email),
+        )
         .await
         .map_err(|error| internal(error, "search users"))?;
     Ok(Json(users))
@@ -58,7 +66,13 @@ async fn replace_user_roles(
     let user_id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
     let role_ids =
         validation::validate_role_ids(payload.role_ids).map_err(AppError::validation_error)?;
-    let update = store::replace_user_roles(&state.pool, user_id, role_ids)
+    let update = state
+        .monitoring
+        .time_database_operation_classified(
+            DatabaseOperation::RbacUserRolesReplace,
+            store::replace_user_roles(&state.pool, user_id, role_ids),
+            |error| matches!(error, UserRoleError::Database(_)),
+        )
         .await
         .map_err(user_role_error)?;
     log_roles_replaced(&update);

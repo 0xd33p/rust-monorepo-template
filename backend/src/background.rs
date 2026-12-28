@@ -12,7 +12,7 @@ use tokio::{
 use tower_sessions::session_store::ExpiredDeletion;
 use tower_sessions_sqlx_store::PostgresStore;
 
-use crate::features::monitoring::Monitoring;
+use crate::features::monitoring::{DatabaseOperation, Monitoring};
 
 pub const SESSION_CLEANUP_INTERVAL: Duration = Duration::from_secs(3600);
 
@@ -65,7 +65,9 @@ where
     E: Display,
 {
     let started = Instant::now();
-    let result = cleanup().await;
+    let result = monitoring
+        .time_database_operation(DatabaseOperation::SessionCleanup, cleanup())
+        .await;
     let duration = started.elapsed();
     match result {
         Ok(()) => monitoring.record_session_cleanup_success(duration),

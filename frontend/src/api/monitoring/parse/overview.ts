@@ -1,5 +1,6 @@
 import { ApiError, isRecord } from '../../client'
 import type {
+  DatabaseOperationTelemetry,
   DatabasePoolTelemetry,
   DatabaseTelemetry,
   EndpointPerformance,
@@ -100,15 +101,38 @@ function parsePool(
   throw new ApiError(status, 'invalid_response')
 }
 
+function parseDatabaseOperation(
+  value: unknown,
+  status: number,
+): DatabaseOperationTelemetry {
+  if (
+    isRecord(value) &&
+    typeof value.operation === 'string' &&
+    isFiniteNumber(value.requests) &&
+    isFiniteNumber(value.errors)
+  ) {
+    return {
+      operation: value.operation,
+      requests: value.requests,
+      latency_ms: parseLatency(value.latency_ms, status),
+      errors: value.errors,
+    }
+  }
+  throw new ApiError(status, 'invalid_response')
+}
+
 export function parseDatabase(
   value: unknown,
   status: number,
 ): DatabaseTelemetry {
-  if (!isRecord(value)) {
+  if (!isRecord(value) || !Array.isArray(value.operations)) {
     throw new ApiError(status, 'invalid_response')
   }
   return {
     pool: parsePool(value.pool, status),
+    operations: value.operations.map((operation) =>
+      parseDatabaseOperation(operation, status),
+    ),
   }
 }
 

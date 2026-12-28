@@ -179,7 +179,8 @@
   overflow-wrap: anywhere;
 }
 
-.monitoring-endpoints {
+.monitoring-endpoints,
+.monitoring-database-operations {
   display: flex;
   flex-direction: column;
   gap: 18px;

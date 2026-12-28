@@ -1,5 +1,6 @@
 mod auth_metrics;
 mod buckets;
+mod database_metrics;
 mod exposition;
 mod history;
 mod http;
@@ -11,9 +12,10 @@ mod snapshot;
 mod telemetry;
 
 use std::{
+    future::Future,
     net::SocketAddr,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use chrono::{DateTime, Utc};
@@ -26,9 +28,11 @@ pub use http::record_request;
 pub use overview::router as routes;
 pub use resources::ProcessSample;
 pub use telemetry::{
-    AuthEvent, BackgroundTaskSnapshot, BackgroundTaskStatus, SESSION_CLEANUP_TASK,
+    AuthEvent, BackgroundTaskSnapshot, BackgroundTaskStatus, DatabaseOperation,
+    SESSION_CLEANUP_TASK,
 };
 
+use database_metrics::DatabaseOperationSnapshot;
 use history::History;
 use resources::{ProcessSampler, ProcessSource, ResourcesSnapshot};
 
@@ -110,6 +114,33 @@ impl Monitoring {
 
     pub fn render(&self) -> Result<Vec<u8>, prometheus::Error> {
         self.inner.render()
+    }
+
+    pub async fn time_database_operation<T, E>(
+        &self,
+        operation: DatabaseOperation,
+        future: impl Future<Output = Result<T, E>>,
+    ) -> Result<T, E> {
+        self.time_database_operation_classified(operation, future, |_| true)
+            .await
+    }
+
+    pub async fn time_database_operation_classified<T, E>(
+        &self,
+        operation: DatabaseOperation,
+        future: impl Future<Output = Result<T, E>>,
+        is_error: impl FnOnce(&E) -> bool,
+    ) -> Result<T, E> {
+        let started = Instant::now();
+        let result = future.await;
+        let failed = result.as_ref().err().is_some_and(is_error);
+        self.inner
+            .observe_database_operation(operation, started.elapsed(), failed);
+        result
+    }
+
+    fn database_operations(&self) -> Vec<DatabaseOperationSnapshot> {
+        self.inner.database_operations()
     }
 
     pub fn record_auth_event(&self, event: AuthEvent) {

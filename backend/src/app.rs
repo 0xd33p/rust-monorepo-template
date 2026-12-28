@@ -44,7 +44,11 @@ pub fn router(state: AppState) -> Router {
             state.session_idle_timeout,
         )));
     let auth_layer = AuthManagerLayerBuilder::new(
-        auth::AuthBackend::new(state.pool.clone(), state.throttle.clone()),
+        auth::AuthBackend::new(
+            state.pool.clone(),
+            state.throttle.clone(),
+            state.monitoring.clone(),
+        ),
         session_layer,
     )
     .build();
