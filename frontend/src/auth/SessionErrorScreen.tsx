@@ -1,3 +1,4 @@
+import { Button } from '@0xd33p/ui'
 import './auth.css'
 
 interface SessionErrorScreenProps {
@@ -27,14 +28,15 @@ export default function SessionErrorScreen({
           <h1 id="session-error-title">{title}</h1>
         </header>
         <p className="lede">{message}</p>
-        <button
-          className="primary-button"
+        <Button
           type="button"
+          size="lg"
+          loading={retrying}
           onClick={onRetry}
-          disabled={retrying}
+          className="session-error-action"
         >
           {retrying ? 'Đang thử lại…' : 'Thử lại'}
-        </button>
+        </Button>
       </section>
     </main>
   )

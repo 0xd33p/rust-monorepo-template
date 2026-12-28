@@ -2,6 +2,8 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
+  assertFontSize,
+  assertFontWeight,
   assertPath,
   assertText,
   waitVisible,
@@ -98,17 +100,13 @@ export async function signInAsAdmin(
         name: messages.adminLoginSubmit,
         exact: true,
       })
-      assertEqual(
-        await loginButton.evaluate(
-          (element) => getComputedStyle(element).fontWeight,
-        ),
+      await assertFontWeight(
+        loginButton,
         '700',
         'admin login button design-system weight',
       )
-      assertEqual(
-        await page
-          .getByLabel('Email', { exact: true })
-          .evaluate((element) => getComputedStyle(element).fontSize),
+      await assertFontSize(
+        page.getByLabel('Email', { exact: true }),
         '15px',
         'admin login input design-system size',
       )

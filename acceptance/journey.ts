@@ -3,6 +3,8 @@ import {
   AcceptanceRun,
   assertCount,
   assertEqual,
+  assertFontSize,
+  assertFontWeight,
   assertInputValue,
   assertPath,
   assertText,
@@ -102,9 +104,66 @@ async function journey(
   })
 
   await scenario.step(
+    'shows the Vietnamese session error and retries into login',
+    async () => {
+      await page.route('**/api/setup/status', (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 'internal_error' } }),
+        }),
+      )
+      await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
+      await waitVisible(
+        page.getByRole('heading', {
+          name: 'Không thể kiểm tra phiên đăng nhập',
+          exact: true,
+        }),
+        'session error heading',
+      )
+      const retryButton = page.getByRole('button', {
+        name: 'Thử lại',
+        exact: true,
+      })
+      await assertFontSize(
+        retryButton,
+        '17px',
+        'session error retry design-system size',
+      )
+      await assertFontWeight(
+        retryButton,
+        '700',
+        'session error retry design-system weight',
+      )
+      await scenario.screenshot(page, `main-${viewport.label}-session-error`)
+      await page.unroute('**/api/setup/status')
+      await retryButton.click()
+      await waitVisible(
+        page.getByRole('heading', { name: messages.loginHeading, exact: true }),
+        'login heading after retry',
+      )
+    },
+  )
+
+  await scenario.step(
     'routes the root and guards Notes with a safe return path',
     async () => {
       await openApp(page)
+      await assertFontSize(
+        page.getByLabel('Email', { exact: true }),
+        '15px',
+        'login email design-system size',
+      )
+      await assertFontSize(
+        page.getByRole('button', { name: messages.loginHeading, exact: true }),
+        '17px',
+        'login submit design-system size',
+      )
+      await assertFontWeight(
+        page.getByRole('button', { name: messages.loginHeading, exact: true }),
+        '700',
+        'login submit design-system weight',
+      )
       await page.goto(`${baseUrl}/notes?from=guard`, {
         waitUntil: 'domcontentloaded',
       })
@@ -136,6 +195,16 @@ async function journey(
         1,
         'register button count',
       )
+      await assertFontSize(
+        page.getByLabel('Mật khẩu', { exact: true }),
+        '15px',
+        'register password design-system size',
+      )
+      await assertFontSize(
+        page.getByRole('button', { name: 'Đăng ký', exact: true }),
+        '17px',
+        'register submit design-system size',
+      )
     },
   )
 
@@ -145,10 +214,26 @@ async function journey(
       await fillRegisterForm(page, 'not-an-email', 'short')
       await submitRegister(page)
       await waitForAlert(page, messages.invalidEmail, 'register email error')
+      const emailInput = page.getByLabel('Email', { exact: true })
       await assertInputValue(
-        page.getByLabel('Email', { exact: true }),
+        emailInput,
         'not-an-email',
         'invalid email value preserved',
+      )
+      assertEqual(
+        await emailInput.getAttribute('aria-invalid'),
+        'true',
+        'register email aria-invalid',
+      )
+      assertEqual(
+        await emailInput.getAttribute('aria-describedby'),
+        'email-error',
+        'register email describedby',
+      )
+      await assertFontSize(
+        page.getByRole('alert').filter({ hasText: messages.invalidEmail }),
+        '13px',
+        'register email error design-system size',
       )
       await scenario.screenshot(page, `main-${viewport.label}-register-validation`)
 
@@ -159,6 +244,18 @@ async function journey(
         page.getByLabel('Email', { exact: true }),
         email,
         'valid email value preserved',
+      )
+      assertEqual(
+        await page
+          .getByLabel('Mật khẩu', { exact: true })
+          .getAttribute('aria-describedby'),
+        'password-requirements password-error',
+        'register password describedby',
+      )
+      await assertFontSize(
+        page.getByRole('alert').filter({ hasText: messages.invalidPassword }),
+        '13px',
+        'register password error design-system size',
       )
     },
   )

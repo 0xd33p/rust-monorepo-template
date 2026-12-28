@@ -1,6 +1,6 @@
+import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { login, register, type User } from '../api/auth'
-import AuthField from './AuthField'
 import PasswordRequirements from './PasswordRequirements'
 import {
   applyFieldError,
@@ -105,49 +105,72 @@ export default function AuthScreen({
             </p>
           )}
 
-          <AuthField
+          <Field
             id="email"
             label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={setEmail}
-            error={errors.email}
-          />
-
-          <AuthField
-            id="password"
-            label="Mật khẩu"
-            name="password"
-            type="password"
-            autoComplete={isRegister ? 'new-password' : 'current-password'}
-            value={password}
-            onChange={setPassword}
-            error={errors.password}
-            describedBy={isRegister ? 'password-requirements' : undefined}
+            error={
+              errors.email ? (
+                <span role="alert">{errors.email}</span>
+              ) : undefined
+            }
           >
+            <Input
+              name="email"
+              type="email"
+              autoComplete="email"
+              aria-required="true"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </Field>
+
+          <div className="auth-field-stack">
+            <Field
+              id="password"
+              label="Mật khẩu"
+              error={
+                errors.password ? (
+                  <span role="alert">{errors.password}</span>
+                ) : undefined
+              }
+            >
+              <Input
+                name="password"
+                type="password"
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                aria-required="true"
+                aria-describedby={
+                  isRegister ? 'password-requirements' : undefined
+                }
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </Field>
             {isRegister && <PasswordRequirements id="password-requirements" />}
-          </AuthField>
+          </div>
 
           {isRegister && (
-            <AuthField
+            <Field
               id="confirm-password"
               label="Xác nhận mật khẩu"
-              name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={setConfirmPassword}
-              error={errors.confirmPassword}
-            />
+              error={
+                errors.confirmPassword ? (
+                  <span role="alert">{errors.confirmPassword}</span>
+                ) : undefined
+              }
+            >
+              <Input
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                aria-required="true"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+            </Field>
           )}
 
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={submitting}
-          >
+          <Button type="submit" size="lg" loading={submitting}>
             {isRegister
               ? submitting
                 ? 'Đang đăng ký…'
@@ -155,19 +178,19 @@ export default function AuthScreen({
               : submitting
                 ? 'Đang đăng nhập…'
                 : 'Đăng nhập'}
-          </button>
+          </Button>
         </form>
 
         <p className="auth-switch">
-          {isRegister ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}{' '}
-          <button
-            type="button"
-            className="link-button"
+          {isRegister ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={switchMode}
             disabled={submitting}
           >
             {isRegister ? 'Đăng nhập' : 'Đăng ký'}
-          </button>
+          </Button>
         </p>
       </section>
     </main>
