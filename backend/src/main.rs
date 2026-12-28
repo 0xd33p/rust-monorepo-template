@@ -6,10 +6,11 @@ use notes_backend::{
     cli,
     config::{Config, DEFAULT_LOG_FILTER},
     db,
-    features::setup,
+    features::{monitoring, setup},
     shutdown,
     state::AppState,
 };
+use tokio::sync::watch;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -53,6 +54,10 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
     setup::warn_on_startup(&pool, config.setup_token.as_ref()).await?;
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
+    let metrics_listener = match config.metrics_bind_addr {
+        Some(addr) => Some(monitoring::bind_metrics_listener(addr).await?),
+        None => None,
+    };
     let mut background_tasks = BackgroundTasks::new();
     spawn_session_cleanup(
         &mut background_tasks,
@@ -60,19 +65,44 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
         SESSION_CLEANUP_INTERVAL,
     );
 
-    let app = app::router(AppState::from_config(pool, &config));
+    let state = AppState::from_config(pool, &config);
+    let metrics = state.monitoring.clone();
+    let app = app::router(state);
 
     tracing::info!(address = %listener.local_addr()?, "backend listening");
-    axum::serve(
+    if let Some(listener) = metrics_listener.as_ref() {
+        tracing::info!(address = %listener.local_addr()?, "metrics listener listening");
+    }
+
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let signal_task = tokio::spawn(async move {
+        shutdown::signal().await;
+        let _ = shutdown_tx.send(true);
+    });
+
+    let metrics_server = metrics_listener.map(|metrics_listener| {
+        axum::serve(metrics_listener, monitoring::metrics_router(metrics))
+            .with_graceful_shutdown(wait_for_shutdown(shutdown_rx.clone()))
+    });
+    let main_server = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown::signal())
-    .await?;
-
+    .with_graceful_shutdown(wait_for_shutdown(shutdown_rx));
+    let serve_result = match metrics_server {
+        Some(metrics_server) => tokio::try_join!(main_server, metrics_server).map(|_| ()),
+        None => main_server.await,
+    };
+    signal_task.abort();
     background_tasks.abort_all().await;
+    serve_result?;
+
     tracing::info!("backend stopped gracefully");
     Ok(())
+}
+
+async fn wait_for_shutdown(mut receiver: watch::Receiver<bool>) {
+    let _ = receiver.wait_for(|shutdown| *shutdown).await;
 }
 
 fn init_tracing(filter: &str) {

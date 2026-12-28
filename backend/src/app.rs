@@ -16,7 +16,7 @@ use crate::{
     error::AppError,
     features::{
         auth::{self, session::to_time_duration},
-        health, notes, rbac, setup,
+        health, monitoring, notes, rbac, setup,
     },
     state::AppState,
 };
@@ -70,6 +70,10 @@ pub fn router(state: AppState) -> Router {
         .nest("/api", api)
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
+        .layer(middleware::from_fn_with_state(
+            state.monitoring.clone(),
+            monitoring::record_request,
+        ))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(RequestSpan)
