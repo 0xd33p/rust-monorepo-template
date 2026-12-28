@@ -12,7 +12,6 @@ import {
   type Viewport,
 } from '../../config'
 import {
-  adminSignOut,
   fillAdminLoginForm,
   openAdminPortal,
   openRegister,
@@ -21,6 +20,7 @@ import {
   waitForAlert,
   waitForSignedIn,
 } from '../../ui'
+import { signOutAdminWithLoading } from '../shell'
 
 export async function runMemberGatingStep(
   scenario: Scenario,
@@ -33,7 +33,7 @@ export async function runMemberGatingStep(
   await scenario.step(
     'hides admin controls from a member and keeps the server authoritative',
     async () => {
-      await adminSignOut(page)
+      await signOutAdminWithLoading(page)
       await openRegister(page)
       await registerAndWait(page, memberEmail, acceptancePassword)
       await assertCount(

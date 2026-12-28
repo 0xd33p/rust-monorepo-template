@@ -1,3 +1,4 @@
+import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
 import { deleteRole, type Role } from '../api/admin'
 import { isUnauthorized } from '../api/client'
@@ -53,17 +54,19 @@ export default function RoleItem({
         </div>
         {!builtIn && !confirming && (
           <div className="role-actions">
-            <button
+            <Button
               type="button"
-              className="secondary-button compact-button"
+              variant="secondary"
+              size="sm"
               onClick={() => onEdit(role)}
               disabled={deleting}
             >
               Sửa
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="secondary-button compact-button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setConfirming(true)
                 setError(null)
@@ -71,7 +74,7 @@ export default function RoleItem({
               disabled={deleting}
             >
               Xóa
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -98,17 +101,19 @@ export default function RoleItem({
       {confirming && (
         <div className="role-actions">
           <span className="confirm-label">Xóa vai trò này?</span>
-          <button
+          <Button
             type="button"
-            className="danger-button"
+            variant="danger"
+            size="sm"
             onClick={handleDelete}
-            disabled={deleting}
+            loading={deleting}
           >
             {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="secondary-button compact-button"
+            variant="secondary"
+            size="sm"
             onClick={() => {
               setConfirming(false)
               setError(null)
@@ -116,7 +121,7 @@ export default function RoleItem({
             disabled={deleting}
           >
             Hủy
-          </button>
+          </Button>
         </div>
       )}
     </li>

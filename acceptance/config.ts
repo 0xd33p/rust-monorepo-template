@@ -154,6 +154,8 @@ export const messages = {
   adminPermissionsHeading: 'Danh mục quyền',
   adminMonitoringReadLabel: 'Xem giám sát',
   adminRoleNameLabel: 'Tên vai trò',
+  adminRoleNameHint:
+    'Từ 1 đến 64 ký tự sau khi bỏ khoảng trắng đầu và cuối.',
   adminCreateSubmit: 'Tạo vai trò',
   adminUpdateSubmit: 'Lưu thay đổi',
   adminBuiltinBadge: 'Hệ thống',

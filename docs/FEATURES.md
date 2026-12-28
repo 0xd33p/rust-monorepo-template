@@ -111,6 +111,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 | ✅ | Backend checks | `cargo fmt --all -- --check`, Clippy with warnings denied, and tests against real PostgreSQL pass |
 | ✅ | Frontend checks | `bun run lint` and `bun run build` pass |
 | ✅ | Design-system auth and setup screens | Install frontend from public npm, open `/admin`, `/login`, `/register`, `/setup`, and the session error screen at 390px and 1440px, and submit validation and auth flows | Frontend pins `@0xd33p/ui@0.3.0` from public npm with no registry token; its stylesheet is imported once; the admin login, auth, setup, and session-error screens use `Button`, `Input`, and `Field` while preserving Vietnamese labels, field-level `role="alert"` errors, password requirements, form errors, loading/disabled behavior, session retry, and admin/auth/setup flows; lint, build, and browser acceptance pass |
+| ✅ | Design-system admin shell and role management (`/admin/roles`) | Sign in to `/admin` and open `/admin/roles` at 390px and 1440px; leave admin, sign out, validate role names, toggle permissions, and create/edit/cancel-delete/confirm-delete custom roles | Admin header actions and `/admin/roles` use `Button`, `Input`, `Field`, and `Checkbox`; role badges, permission chips, and panel layout stay template CSS; inline delete confirmation stays inline; Vietnamese copy, field-level `role="alert"` errors, ARIA wiring, loading/disabled behavior, and permission enforcement remain unchanged; lint, build, and browser acceptance pass |
 | ✅ | Browser acceptance | `bun run acceptance` runs the real PostgreSQL + backend + Vite stack, produces result, screenshots, traces, video and logs, and exits non-zero on failure |
 | ✅ | CI and commit lint | Backend, frontend and commitlint workflows run for changes; local hooks enforce the icon-header commit format |
 
@@ -119,6 +120,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 - [ ] Onboard the first admin on a clean database at 390px and 1440px, including validation errors, replay/concurrent setup yielding one admin, and hidden-after-completion.
 - [ ] Verify `/` redirects to `/setup`, `/login`, or `/notes` by state; `/notes` redirects signed-out visitors to `/login?next=...`; internal `next` is restored, external `next` is ignored, and signed-in `/login`, `/register`, and `/setup` redirect to `/notes`.
 - [ ] Verify the design-system admin login, auth, setup, and session-error screens at 390px and 1440px: public-npm `@0xd33p/ui@0.3.0`, Vietnamese labels/copy, field and form errors, password requirements, loading state, wrong-credential error, session retry, and member rejection remain unchanged.
+- [ ] Verify the design-system admin shell and `/admin/roles` screens at 390px and 1440px: header actions, role-name validation ARIA, permission checkbox accessible names, role create/edit/cancel-delete/delete flows, loading/disabled states, and Vietnamese copy remain unchanged.
 - [ ] Sign up, sign out, sign in again.
 - [ ] Create, reload, cancel-delete and confirm-delete a Note.
 - [ ] Verify Vietnamese validation errors and the generic sign-in error.

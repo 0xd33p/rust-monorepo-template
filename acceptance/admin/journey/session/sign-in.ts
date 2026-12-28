@@ -8,13 +8,12 @@ import {
   assertText,
   waitVisible,
   type Scenario,
-} from '../../assertions'
+} from '../../../assertions'
 import {
   acceptancePassword,
   messages,
-  permissionCatalogueCodes,
   type Viewport,
-} from '../../config'
+} from '../../../config'
 import {
   fillAdminLoginForm,
   fillLoginForm,
@@ -25,7 +24,7 @@ import {
   waitForAdminArea,
   waitForAlert,
   waitForSignedIn,
-} from '../../ui'
+} from '../../../ui'
 
 export async function signInAs(page: Page, email: string): Promise<void> {
   await openApp(page)
@@ -150,110 +149,4 @@ export async function signInAsAdmin(
       await assertPath(page, '/admin/roles', 'admin landing path')
     },
   )
-}
-
-export async function openAdminScreen(
-  scenario: Scenario,
-  page: Page,
-  viewport: Viewport,
-): Promise<void> {
-  await scenario.step(
-    'opens the admin roles screen with permissions and built-in roles',
-    async () => {
-      await openAdminPanel(page)
-      await scenario.screenshot(page, `admin-${viewport.label}-overview`)
-    },
-  )
-}
-
-export async function openAdminPanel(page: Page): Promise<void> {
-  await page
-    .getByRole('link', { name: messages.adminNavRoles, exact: true })
-    .click()
-  await page.waitForURL('**/admin/roles')
-  await assertPath(page, '/admin/roles', 'admin roles path')
-  await waitVisible(
-    page.getByRole('heading', {
-      name: messages.adminRolesPageHeading,
-      exact: true,
-    }),
-    'admin roles page heading',
-  )
-  await waitVisible(
-    page.getByRole('heading', {
-      name: messages.adminRolesHeading,
-      exact: true,
-    }),
-    'admin roles heading',
-  )
-  await waitVisible(
-    page.getByRole('heading', {
-      name: messages.adminPermissionsHeading,
-      exact: true,
-    }),
-    'admin permissions heading',
-  )
-  for (const code of permissionCatalogueCodes) {
-    await waitVisible(
-      page.getByText(code, { exact: true }).first(),
-      `permission ${code}`,
-    )
-  }
-  await waitVisible(
-    page.getByText(messages.adminMonitoringReadLabel, { exact: true }),
-    'monitoring read label',
-  )
-  for (const name of ['Admin', 'Member']) {
-    const item = roleItem(page, name)
-    await waitVisible(
-      item.getByRole('heading', { name, exact: true }),
-      `${name} role`,
-    )
-    await assertText(
-      item.getByText(messages.adminBuiltinBadge, { exact: true }),
-      messages.adminBuiltinBadge,
-      `${name} built-in badge`,
-    )
-    await assertCount(
-      item.getByRole('button', { name: 'Sửa', exact: true }),
-      0,
-      `${name} edit controls`,
-    )
-    await assertCount(
-      item.getByRole('button', { name: 'Xóa', exact: true }),
-      0,
-      `${name} delete controls`,
-    )
-  }
-}
-
-export async function openAdminUsers(page: Page): Promise<void> {
-  await page
-    .getByRole('link', { name: messages.adminNavUsers, exact: true })
-    .click()
-  await page.waitForURL('**/admin/users')
-  await assertPath(page, '/admin/users', 'admin users path')
-  await waitVisible(
-    page.getByRole('heading', {
-      name: messages.adminUsersPageHeading,
-      exact: true,
-    }),
-    'admin users heading',
-  )
-  await waitVisible(
-    page.getByLabel(messages.adminUserSearchLabel, { exact: true }),
-    'admin user search input',
-  )
-}
-
-export function roleItem(page: Page, name: string) {
-  return page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name, exact: true }) })
-}
-
-export function userItem(page: Page, email: string) {
-  return page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: email, exact: true }) })
 }
