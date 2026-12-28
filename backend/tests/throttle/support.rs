@@ -1,12 +1,12 @@
 use std::{net::IpAddr, time::Duration};
 
+use app_backend::config::ThrottleConfig;
 use axum::{
     Router,
     body::Body,
     extract::ConnectInfo,
     http::{Method, Request, header::CONTENT_TYPE},
 };
-use notes_backend::config::ThrottleConfig;
 
 use crate::common;
 

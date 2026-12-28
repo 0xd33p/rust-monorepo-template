@@ -57,10 +57,10 @@ async fn setup_admin_does_not_require_a_token(pool: PgPool) {
 
 #[sqlx::test]
 async fn setup_admin_is_rate_limited_per_ip(pool: PgPool) {
-    let throttle = notes_backend::config::ThrottleConfig {
+    let throttle = app_backend::config::ThrottleConfig {
         auth_ip_max_requests: 1,
         auth_ip_window: std::time::Duration::from_secs(60),
-        ..notes_backend::config::ThrottleConfig::default()
+        ..app_backend::config::ThrottleConfig::default()
     };
     let app = common::setup_with_throttle(pool.clone(), throttle).await;
 

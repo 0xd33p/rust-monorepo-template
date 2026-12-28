@@ -17,7 +17,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 
 ## Repository layout
 
-- `backend/` is a single Rust package (`notes-backend`), edition 2024, minimum Rust 1.94, with `Cargo.lock` committed. Features live under `backend/src/features/<feature>/`; shared modules cover the app router, configuration, database, errors, state, background tasks, and shutdown.
+- `backend/` is a single Rust package (`app-backend`), edition 2024, minimum Rust 1.94, with `Cargo.lock` committed. Features live under `backend/src/features/<feature>/`; shared modules cover the app router, configuration, database, errors, state, background tasks, and shutdown.
 - `frontend/` is a React + TypeScript Vite app with Oxlint configuration. Styling is plain CSS plus `@0xd33p/ui` 0.3.0 from public npm, following the design-system boundary in `docs/ARCHITECTURE.md`; screen coverage is tracked in `docs/FEATURES.md`. The Vite dev server proxies `/api` to the backend at `http://127.0.0.1:3000`.
 - `acceptance/` is the Playwright browser acceptance driver against the real PostgreSQL, backend, and Vite stack. `bun run acceptance` starts the stack it needs, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure.
 - `compose.yaml` runs PostgreSQL 19 for development with a health check, loopback-only port, and named volume.

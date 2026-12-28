@@ -1,5 +1,5 @@
+use app_backend::features::monitoring::{Monitoring, ProcessSample, metrics_router};
 use axum::http::StatusCode;
-use notes_backend::features::monitoring::{Monitoring, ProcessSample, metrics_router};
 use sqlx::PgPool;
 
 use crate::common;

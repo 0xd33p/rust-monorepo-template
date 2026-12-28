@@ -33,7 +33,7 @@ pub(super) async fn register_admin(app: &Router, pool: &PgPool, email: &str) -> 
 }
 
 pub(super) fn rendered_metrics(
-    monitoring: &notes_backend::features::monitoring::Monitoring,
+    monitoring: &app_backend::features::monitoring::Monitoring,
 ) -> String {
     String::from_utf8(monitoring.render().expect("metrics should encode"))
         .expect("metrics are UTF-8")

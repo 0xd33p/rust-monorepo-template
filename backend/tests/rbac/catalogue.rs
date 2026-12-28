@@ -1,4 +1,4 @@
-use notes_backend::features::rbac::Permission;
+use app_backend::features::rbac::Permission;
 use sqlx::PgPool;
 
 use crate::support::permission_catalogue_codes;

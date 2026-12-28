@@ -1,7 +1,7 @@
 use std::time::Duration;
 
+use app_backend::config::ThrottleConfig;
 use axum::http::StatusCode;
-use notes_backend::config::ThrottleConfig;
 use serde_json::json;
 use sqlx::PgPool;
 

@@ -1,8 +1,8 @@
-use axum::http::StatusCode;
-use notes_backend::{
+use app_backend::{
     db,
     features::monitoring::{Monitoring, ProcessSample},
 };
+use axum::http::StatusCode;
 use sqlx::PgPool;
 
 use super::register_admin;
@@ -81,7 +81,7 @@ async fn overview_reports_unavailable_process_fields_without_failing(pool: PgPoo
     db::run_migrations(&state.pool)
         .await
         .expect("database migrations should run");
-    let app = notes_backend::app::router(state);
+    let app = app_backend::app::router(state);
     let admin = register_admin(&app, &pool, "overview-unavailable@example.com").await;
 
     let response = common::send(

@@ -1,7 +1,7 @@
 use std::process::{Command, Output};
 
 fn run_backend_with(metrics_bind_addr: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_notes-backend"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_app-backend"));
     command.current_dir(env!("CARGO_MANIFEST_DIR"));
     command.env("DATABASE_URL", "not-a-database-url");
     command.env_remove("METRICS_BIND_ADDR");

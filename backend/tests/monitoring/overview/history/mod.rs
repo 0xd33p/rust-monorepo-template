@@ -1,7 +1,7 @@
 mod sampler;
 mod windows;
 
-use notes_backend::{db, features::monitoring::Monitoring};
+use app_backend::{db, features::monitoring::Monitoring};
 use sqlx::PgPool;
 
 use crate::common;
@@ -12,5 +12,5 @@ async fn app_with_monitoring(pool: PgPool, monitoring: Monitoring) -> axum::Rout
     db::run_migrations(&state.pool)
         .await
         .expect("database migrations should run");
-    notes_backend::app::router(state)
+    app_backend::app::router(state)
 }

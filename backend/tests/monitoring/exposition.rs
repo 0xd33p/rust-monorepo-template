@@ -1,5 +1,5 @@
+use app_backend::features::monitoring::{Monitoring, metrics_router};
 use axum::http::StatusCode;
-use notes_backend::features::monitoring::{Monitoring, metrics_router};
 
 use crate::common;
 

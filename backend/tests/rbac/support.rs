@@ -1,5 +1,5 @@
+use app_backend::features::rbac::Permission;
 use axum::{Router, http::StatusCode};
-use notes_backend::features::rbac::Permission;
 use sqlx::PgPool;
 use uuid::Uuid;
 

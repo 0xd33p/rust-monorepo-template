@@ -1,5 +1,5 @@
+use app_backend::{background::run_session_cleanup_cycle, features::monitoring::Monitoring};
 use axum::http::StatusCode;
-use notes_backend::{background::run_session_cleanup_cycle, features::monitoring::Monitoring};
 use serde_json::json;
 use sqlx::PgPool;
 
