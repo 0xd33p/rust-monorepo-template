@@ -28,7 +28,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
-| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live HTTP KPIs and endpoint breakdown plus the lazy-loaded Vietnamese "Giám sát" screen with 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
+| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live HTTP KPIs, endpoint breakdown, process resources, and database pool telemetry plus the lazy-loaded Vietnamese "Giám sát" screen with 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack

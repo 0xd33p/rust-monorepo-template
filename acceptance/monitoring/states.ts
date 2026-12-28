@@ -1,5 +1,6 @@
 import type { Page, Response } from 'playwright'
 import {
+  assertCount,
   assertEqual,
   assertText,
   waitDetached,
@@ -8,6 +9,7 @@ import {
 } from '../assertions'
 import { messages, type Viewport } from '../config'
 import { isOverviewRequestUrl, OVERVIEW_PATH } from './api'
+import { unavailableEmptyOverviewPayload } from './payloads'
 
 function isOverviewResponse(response: Response): boolean {
   return (
@@ -197,34 +199,26 @@ export async function runScreenStates(
       )
 
       await openNotesView(page)
-      const emptyPayload = {
-        collected_at: new Date().toISOString(),
-        service: {
-          status: 'ok',
-          version: '0.1.0',
-          uptime_seconds: 1,
-          database_ready: true,
-        },
-        http: {
-          request_rate: 0,
-          latency_ms: { p50: 0, p95: 0, p99: 0 },
-          rate_5xx: 0,
-          in_flight_requests: 0,
-          count_429: 0,
-        },
-        endpoints: [],
-      }
       await page.route(`**${OVERVIEW_PATH}`, (route) =>
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(emptyPayload),
+          body: JSON.stringify(unavailableEmptyOverviewPayload()),
         }),
       )
       await openMonitoringView(page)
       await waitVisible(
         page.getByText(messages.monitoringEmpty, { exact: true }),
         'monitoring empty state',
+      )
+      await waitVisible(
+        page.getByText(messages.monitoringUnavailable, { exact: true }).first(),
+        'monitoring unavailable telemetry state',
+      )
+      await assertCount(
+        page.getByText(messages.monitoringUnavailable, { exact: true }),
+        5,
+        'monitoring unavailable telemetry states',
       )
       await scenario.screenshot(page, `monitoring-${viewport.label}-empty`)
       await page.unroute(`**${OVERVIEW_PATH}`)

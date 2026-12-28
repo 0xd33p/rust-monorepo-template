@@ -10,8 +10,8 @@ import {
   createNoteAsAdmin,
   fetchOverviewFromPage,
   isOverviewRequestUrl,
-  type BrowserApiResult,
 } from './api'
+import { assertOverviewContract } from './contract'
 
 export async function openMonitoringForAdmin(
   scenario: Scenario,
@@ -68,6 +68,39 @@ export async function openMonitoringForAdmin(
       )
       for (const label of messages.monitoringKpiLabels) {
         await waitVisible(page.getByText(label, { exact: true }), `KPI ${label}`)
+      }
+      await assertText(
+        page.getByRole('heading', {
+          name: messages.monitoringResourcesHeading,
+          exact: true,
+        }),
+        messages.monitoringResourcesHeading,
+        'monitoring resources heading',
+      )
+      for (const label of [
+        messages.monitoringProcessHeading,
+        messages.monitoringDatabaseHeading,
+        messages.monitoringCpuLabel,
+        messages.monitoringMemoryLabel,
+        messages.monitoringThreadsLabel,
+        messages.monitoringOpenFdsLabel,
+        messages.monitoringPoolUsageLabel,
+        messages.monitoringPoolActiveLabel,
+        messages.monitoringPoolIdleLabel,
+        messages.monitoringPoolMaxLabel,
+      ]) {
+        await waitVisible(page.getByText(label, { exact: true }), label)
+      }
+      const resourceValues = await page
+        .locator('.monitoring-resource-list dd')
+        .allTextContents()
+      assertEqual(resourceValues.length, 8, 'resource telemetry value count')
+      for (const value of resourceValues) {
+        assertEqual(
+          value.trim() === messages.monitoringUnavailable,
+          false,
+          `resource telemetry value ${value}`,
+        )
       }
       await assertText(
         page.getByRole('heading', {
@@ -129,61 +162,5 @@ export async function openMonitoringForAdmin(
         assertEqual(route.includes('?'), false, `query string in route ${route}`)
       }
     },
-  )
-}
-
-function assertOverviewContract(
-  response: BrowserApiResult,
-  viewport: Viewport,
-): void {
-  const body = response.body as Record<string, unknown>
-  assertEqual(typeof body.collected_at, 'string', 'collected_at field')
-  const service = body.service as Record<string, unknown>
-  assertEqual(service.status, 'ok', 'service status field')
-  assertEqual(service.version, '0.1.0', 'service version field')
-  assertEqual(typeof service.uptime_seconds, 'number', 'uptime field')
-  assertEqual(service.database_ready, true, 'database_ready field')
-  const http = body.http as Record<string, unknown>
-  assertEqual(typeof http.request_rate, 'number', 'request_rate field')
-  const latency = http.latency_ms as Record<string, unknown>
-  for (const field of ['p50', 'p95', 'p99']) {
-    assertEqual(typeof latency[field], 'number', `latency ${field} field`)
-  }
-  assertEqual(typeof http.rate_5xx, 'number', 'rate_5xx field')
-  assertEqual(
-    typeof http.in_flight_requests,
-    'number',
-    'in_flight_requests field',
-  )
-  assertEqual(typeof http.count_429, 'number', 'count_429 field')
-  const endpoints = body.endpoints as Array<Record<string, unknown>>
-  assertEqual(Array.isArray(endpoints), true, 'endpoints array')
-  const notesEndpoint = endpoints.find(
-    (endpoint) =>
-      endpoint.method === 'POST' && endpoint.route === '/api/notes',
-  )
-  assertEqual(
-    notesEndpoint !== undefined,
-    true,
-    `POST /api/notes endpoint at ${viewport.label}px`,
-  )
-  for (const field of [
-    'requests',
-    'p95_latency_ms',
-    'rate_5xx',
-    'count_429',
-  ]) {
-    assertEqual(
-      typeof notesEndpoint?.[field],
-      'number',
-      `endpoint ${field} field`,
-    )
-  }
-  assertEqual(
-    endpoints.some((endpoint) =>
-      String(endpoint.route).includes('/api/monitoring'),
-    ),
-    false,
-    'monitoring overview route excluded from endpoints',
   )
 }

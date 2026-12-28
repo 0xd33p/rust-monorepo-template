@@ -22,6 +22,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn from_config(pool: PgPool, config: &Config) -> Self {
+        let monitoring = Monitoring::with_pool(pool.clone());
         Self {
             pool,
             app_origin: config.app_origin.clone(),
@@ -31,7 +32,7 @@ impl AppState {
             throttle: config.throttle.clone(),
             auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
             setup_token: config.setup_token.clone(),
-            monitoring: Monitoring::new(),
+            monitoring,
         }
     }
 }

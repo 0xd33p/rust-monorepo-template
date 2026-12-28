@@ -207,7 +207,7 @@ All RBAC endpoints require a signed-in User with `roles:manage`; anonymous calle
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/monitoring/overview` | Signed-in + `monitoring:read` | — → `200 Overview` | Live snapshot; `Cache-Control: no-store`. Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before input checks even with `roles:manage` |
 
-`Overview` is `{collected_at, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}]}`. Endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; responses carry no PII or Note content.
+`Overview` is `{collected_at, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, process:{cpu_percent,resident_memory_bytes,threads,open_fds}, database:{pool:{size,idle,active,max}}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}]}`. Process fields and `database.pool` are nullable when the platform or instance cannot report them; endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; responses carry no PII or Note content.
 
 #### Error catalogue
 
@@ -288,7 +288,8 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 
 - **Internal Prometheus listener:** `METRICS_BIND_ADDR` is disabled when unset or empty. When set, the backend validates and binds it before serving, serves only `GET /metrics` with Prometheus text exposition and no session authentication, shuts it down with the main server, and fails startup on invalid configuration or bind failure. Keep it on loopback or an internal network and never proxy `/metrics` from the public origin.
 - **Instance and label safety:** each application instance owns its registry rather than using process-global state. HTTP telemetry uses matched route templates and fixed labels, excludes health, readiness, metrics, and monitoring traffic, and never places raw path parameters, query strings, PII, or Note content in labels. Feature-level expectations live in [FEATURES.md](FEATURES.md).
-- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns `Cache-Control: no-store` with the collected timestamp, service/database-readiness status, version, uptime, current HTTP KPIs, and normalized endpoint breakdown. The SPA shows "Giám sát" only for `monitoring:read` Users and loads the screen lazily; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
+- **Process and database pool telemetry:** Prometheus and the overview expose `process_cpu_usage_ratio`, `process_resident_memory_bytes`, `process_threads`, `process_open_fds`, and `database_pool_connections{state="size|idle|active|max"}`. Process telemetry is collected on Linux; when a field or platform is unsupported, its Prometheus series is omitted and its overview field is `null` instead of failing startup or requests. Pool values are read from the live SQLx pool on each scrape or overview request.
+- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns `Cache-Control: no-store` with the collected timestamp, service/database-readiness status, version, uptime, current HTTP KPIs, process resources, database pool state, and normalized endpoint breakdown. The SPA shows "Giám sát" only for `monitoring:read` Users and loads the screen lazily; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
 
 ### First-run setup
 
@@ -515,7 +516,7 @@ bun run acceptance
 | --- | --- |
 | Onboarding | Vietnamese setup screen at 390px/1440px, validation/token errors, admin creation with automatic sign-in, setup hidden after completion |
 | Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
-| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels and endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
+| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, process/database pool telemetry panel, endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
 | Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
 | Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
 
@@ -583,7 +584,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 ## 9. Future Considerations / Roadmap
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
-- The monitoring screen currently shows the live HTTP snapshot and endpoint breakdown; history charts, process/pool/database/auth/background telemetry, and alerts are follow-ups.
+- The monitoring screen currently shows the live HTTP snapshot, process and database pool telemetry, and endpoint breakdown; history charts, database operation/auth/background telemetry, and alerts are follow-ups.
 - Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.

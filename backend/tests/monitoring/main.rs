@@ -5,3 +5,4 @@ mod exposition;
 mod http_metrics;
 mod listener;
 mod overview;
+mod resources;
