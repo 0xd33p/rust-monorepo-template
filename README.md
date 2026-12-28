@@ -31,6 +31,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
 | 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
+| 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -151,6 +152,14 @@ cd frontend
 bun run lint
 bun run build
 ```
+
+Dependency audit (from the repository root, after installing `cargo-audit`):
+
+```sh
+cargo audit --file backend/Cargo.lock
+```
+
+See [Dependencies](docs/ARCHITECTURE.md#dependencies) for the audit policy and exception rules.
 
 Root harness, browser acceptance, and sample product check:
 

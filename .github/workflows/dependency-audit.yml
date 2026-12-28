@@ -1,0 +1,35 @@
+name: Dependency Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/Cargo.toml'
+      - 'backend/Cargo.lock'
+      - '.cargo/audit.toml'
+      - '.github/workflows/dependency-audit.yml'
+  pull_request:
+    paths:
+      - 'backend/Cargo.toml'
+      - 'backend/Cargo.lock'
+      - '.cargo/audit.toml'
+      - '.github/workflows/dependency-audit.yml'
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --file backend/Cargo.lock

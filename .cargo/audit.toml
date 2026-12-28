@@ -1,0 +1,10 @@
+[advisories]
+# See docs/ARCHITECTURE.md#dependencies for the exception policy.
+ignore = [
+  # RUSTSEC-2026-0543: chrono 0.4.46 is unmaintained, but this app uses it only for internal RFC 3339 timestamp formatting and database timestamp mapping, never to parse untrusted date input; revisit by replacing it with time or jiff.
+  "RUSTSEC-2026-0543",
+]
+
+[output]
+deny = ["warnings"]
+quiet = false
