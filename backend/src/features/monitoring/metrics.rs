@@ -6,6 +6,8 @@ use prometheus::{
     register_histogram_vec_with_registry, register_int_gauge_vec_with_registry,
 };
 
+use super::snapshot::{HttpSnapshot, http_snapshot};
+
 pub(super) struct Metrics {
     registry: Registry,
     uptime_seconds: Gauge,
@@ -92,5 +94,13 @@ impl Metrics {
         let mut buffer = Vec::new();
         TextEncoder::new().encode(&families, &mut buffer)?;
         Ok(buffer)
+    }
+
+    pub(super) fn uptime_seconds(&self) -> f64 {
+        self.started_at.elapsed().as_secs_f64()
+    }
+
+    pub(super) fn snapshot(&self) -> HttpSnapshot {
+        http_snapshot(&self.registry)
     }
 }

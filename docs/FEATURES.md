@@ -6,7 +6,7 @@ What the product does, for acceptance. Each row says what to do and what must ha
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
 
-The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue. Users with `roles:manage` can manage custom roles and User role assignments through the API and a Vietnamese admin screen, while operators can recover admin access with the `admin grant` CLI.
+The product is a Vietnamese Notes starter: a fresh deployment is onboarded by creating the first admin with an operator-supplied setup token, then visitors register or sign in and create, list and delete their own Notes. Registered Users receive the built-in `member` role, the first admin is the protected owner, and Note routes enforce the fixed permission catalogue. Users with `roles:manage` can manage custom roles and User role assignments through the API and a Vietnamese admin screen, Users with `monitoring:read` can view live HTTP performance on the Vietnamese "Giám sát" screen, and operators can recover admin access with the `admin grant` CLI.
 
 ## Sign in and account
 
@@ -69,6 +69,15 @@ Code: `auth`, `setup`, `notes`, `rbac`, `cli`
 | ✅ | Protected owner and last-admin guard | Try removing the protected owner's Admin role, editing the owner's custom role to drop `roles:manage`, or calling `DELETE /api/users/{id}` for the owner; also try editing a role or User assignment that removes the final `roles:manage` holder, including concurrent requests | Owner demotion, owner role edit, and owner deletion return `409 protected_owner` and leave assignments unchanged; removing the final `roles:manage` assignment returns `409 last_admin_required` under the `instance_setup` row lock; deleting an assigned role returns `409 role_in_use`; non-owner API deletion returns `404 not_found` |
 | ✅ | Operator `admin grant` recovery CLI | From `backend/`, run `cargo run -- admin grant <email>` for an existing User as an operator with `DATABASE_URL` configured | Missing argument, invalid email, or unknown User exits non-zero without creating a User or password; the command prints User ID, email, and creation time and waits for confirmation; declined confirmation aborts unchanged; confirmed grant adds the built-in `admin` role idempotently in one transaction under the setup lock, completes pending setup with `owner_user_id` set to that User, and concurrent onboarding cannot also win; passwords and tokens never appear in output |
 
+## Monitoring
+
+Code: `monitoring`, `rbac`
+
+| | Feature | Try it | Accept when |
+| --- | --- | --- | --- |
+| ✅ | Monitoring overview API | Request `GET /api/monitoring/overview` anonymously, as a `member`, as a custom role with `roles:manage` only, as a custom role with `monitoring:read`, and as built-in `admin` | Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before query checks even with `roles:manage`; `monitoring:read` and `admin` return `200` with `Cache-Control: no-store` and collected timestamp, service/database-readiness status, version, uptime, HTTP KPIs, and normalized endpoint breakdown; monitoring traffic is excluded; responses contain no emails, passwords, tokens, cookies, session IDs, Note content, raw IDs, or query strings |
+| ✅ | "Giám sát" screen | Sign in with `monitoring:read` and open "Giám sát" at 390px and 1440px; compare `member`, `roles:manage`-only, and `monitoring:read`-only Users | "Giám sát" appears only with `monitoring:read`, independently of `roles:manage`; screen loads lazily and shows Vietnamese status header, KPI cards, endpoint table, last-updated time, 5-second auto-refresh with pause/resume, no polling on another top-level view, and loading, empty, error, and stale-data states |
+
 ## API and security
 
 Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, `monitoring`
@@ -107,6 +116,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 - [ ] Verify a User without a role gets `403 forbidden` on Notes while a `member` keeps access.
 - [ ] Verify admin role and user-role management at 390px and 1440px: permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner and last-admin rejection, and hidden admin controls plus server `403 forbidden` for a member.
 - [ ] Verify the operator `admin grant` CLI for unknown User, declined confirmation, successful and idempotent grant, pending-setup completion, and concurrency with onboarding.
+- [ ] Verify the monitoring overview permission matrix, `no-store` contract, and "Giám sát" screen at 390px and 1440px: nav visibility, KPI cards, endpoint table, polling pause/resume, inactive-view stop, loading/empty/error/stale states, and no sensitive data.
 - [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
 - [ ] Verify the internal metrics listener with `METRICS_BIND_ADDR` unset and set: `/metrics` content type and families, excluded routes, no sensitive labels, invalid or busy address startup failure, and graceful shutdown with the backend.
 - [ ] Run backend checks, frontend checks, and browser acceptance before accepting.

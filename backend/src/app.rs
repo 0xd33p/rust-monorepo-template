@@ -54,6 +54,7 @@ pub fn router(state: AppState) -> Router {
         .merge(setup::routes(state.clone()))
         .merge(notes::routes())
         .merge(rbac::routes())
+        .merge(monitoring::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::session::enforce_lifetime,

@@ -99,6 +99,12 @@
   margin: 12px clamp(16px, 5vw, 56px) 0;
 }
 
+.shell-loading {
+  margin: 24px clamp(16px, 5vw, 56px);
+  color: #516057;
+  font-size: 0.96rem;
+}
+
 @media (max-width: 640px) {
   .app-header {
     align-items: flex-start;

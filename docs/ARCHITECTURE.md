@@ -45,13 +45,14 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── setup/            # Vietnamese first-run onboarding screen
 │   │   ├── notes/            # Notes composer, list, delete confirmation
 │   │   ├── admin/            # Roles and user-role management screen
+│   │   ├── monitoring/       # "Giám sát" overview screen and 5-second poller
 │   │   ├── App.tsx, main.tsx, styles
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys against the real stack
 │   ├── run.ts, stack.ts, process.ts
-│   ├── onboarding.ts, journey.ts, admin.ts, admin/, isolation.ts, recording.ts
+│   ├── onboarding.ts, journey.ts, admin.ts, admin/, monitoring.ts, monitoring/, isolation.ts, recording.ts
 │   ├── ui.ts, assertions.ts, config.ts
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
 ├── docs/
@@ -73,7 +74,7 @@ flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
     Proxy["Vite dev server :5173<br/>or production reverse proxy<br/>same-origin /api"]
     Backend["Axum backend<br/>notes-backend :3000"]
-    Features["Feature modules<br/>auth • setup • notes • rbac • health"]
+    Features["Feature modules<br/>auth • setup • notes • rbac • health • monitoring"]
     Postgres[("PostgreSQL 19<br/>users, setup, RBAC, notes, sessions, throttle")]
 
     Browser -->|"same-origin HTTP + HttpOnly cookie"| Proxy
@@ -89,7 +90,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, and the admin screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows the "Quản trị" navigation only when `GET /api/auth/me` includes `roles:manage`, and lazily loads the admin screen for role and user-role management.
+- **Description:** Vietnamese SPA for auth, first-run onboarding, Notes, the admin screen, and the "Giám sát" monitoring screen. It bootstraps setup status before session loading, maps server error codes to Vietnamese copy, shows "Quản trị" only when `GET /api/auth/me` includes `roles:manage` and "Giám sát" only when it includes `monitoring:read`, opens the admin screen on demand, and lazily loads the monitoring screen. Users without `notes:read` skip Notes loading and land on monitoring when they have access.
 - **Technologies:** React 19, TypeScript, Vite 8, Oxlint, plain CSS
 - **Deployment:** static production build served same-origin with the API behind a reverse proxy
 
@@ -107,7 +108,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | `features/notes` | Permission-gated, owner-scoped Note create, list, delete |
 | `features/rbac` | Permission catalogue, extractor, effective permissions, role and user-role management |
 | `features/health` | `GET /api/health` and `GET /api/ready` |
-| `features/monitoring` | Per-instance Prometheus registry, HTTP request telemetry middleware, and internal `/metrics` listener router |
+| `features/monitoring` | Per-instance Prometheus registry, HTTP request telemetry middleware, internal `/metrics` listener router, and authenticated live overview snapshot API |
 | `cli` | Operator subcommands that run without the HTTP server |
 
 ### 3.3 HTTP API Contract
@@ -200,6 +201,14 @@ All RBAC endpoints require a signed-in User with `roles:manage`; anonymous calle
 
 `Role` is `{id, key, name, permissions, created_at}` and `UserSummary` is `{id, email, created_at, role_ids, is_owner}`.
 
+**Monitoring**
+
+| Method | Path | Access | Request → Success | Notes and errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/monitoring/overview` | Signed-in + `monitoring:read` | — → `200 Overview` | Live snapshot; `Cache-Control: no-store`. Anonymous returns `401 unauthorized`; callers without `monitoring:read` return `403 forbidden` before input checks even with `roles:manage` |
+
+`Overview` is `{collected_at, service:{status,version,uptime_seconds,database_ready}, http:{request_rate,latency_ms:{p50,p95,p99},rate_5xx,in_flight_requests,count_429}, endpoints:[{method,route,requests,p95_latency_ms,rate_5xx,count_429}]}`. Endpoint routes are normalized templates; health, readiness, metrics, and monitoring traffic are excluded; responses carry no PII or Note content.
+
 #### Error catalogue
 
 Every value returned in `error.code` is listed here. Any endpoint can return `500 internal_error` for an unexpected server failure; unsafe endpoints can also return `400 bad_request` for malformed JSON and `403 csrf_failed`; guarded endpoints can also return `401 unauthorized` and `403 forbidden`.
@@ -210,7 +219,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | 401 | `invalid_credentials` | The email or password is incorrect. | — | Unknown email or wrong password on sign-in (same response for both) |
 | 401 | `unauthorized` | Authentication is required. | — | Missing, expired, revoked or invalid session |
 | 403 | `csrf_failed` | The request could not be verified. | — | Unsafe request fails origin, `Sec-Fetch-Site` or `X-CSRF: 1` checks |
-| 403 | `forbidden` | You do not have permission to perform this action. | — | Signed-in User lacks the required `notes:*` or `roles:manage` permission |
+| 403 | `forbidden` | You do not have permission to perform this action. | — | Signed-in User lacks the required `notes:*`, `roles:manage`, or `monitoring:read` permission |
 | 403 | `invalid_setup_token` | The setup token is invalid. | — | Setup request has a missing or wrong token |
 | 404 | `not_found` | The requested resource was not found. | — | Unknown route, missing resource, another User's Note, or non-owner User deletion target |
 | 405 | `method_not_allowed` | The request method is not supported for this route. | — | Known route called with an unsupported HTTP method |
@@ -269,7 +278,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
 | CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint and production build, and commitlint; Lefthook validates commit messages locally |
-| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, and optional internal Prometheus metrics (see [Monitoring](#monitoring)) |
+| Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
 
@@ -279,6 +288,7 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 
 - **Internal Prometheus listener:** `METRICS_BIND_ADDR` is disabled when unset or empty. When set, the backend validates and binds it before serving, serves only `GET /metrics` with Prometheus text exposition and no session authentication, shuts it down with the main server, and fails startup on invalid configuration or bind failure. Keep it on loopback or an internal network and never proxy `/metrics` from the public origin.
 - **Instance and label safety:** each application instance owns its registry rather than using process-global state. HTTP telemetry uses matched route templates and fixed labels, excludes health, readiness, metrics, and monitoring traffic, and never places raw path parameters, query strings, PII, or Note content in labels. Feature-level expectations live in [FEATURES.md](FEATURES.md).
+- **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read`, independently of `roles:manage`, and returns `Cache-Control: no-store` with the collected timestamp, service/database-readiness status, version, uptime, current HTTP KPIs, and normalized endpoint breakdown. The SPA shows "Giám sát" only for `monitoring:read` Users and loads the screen lazily; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
 
 ### First-run setup
 
@@ -445,7 +455,7 @@ Authorization uses flat Core RBAC in PostgreSQL (`roles`, `permissions`, `role_p
 | `notes:update` | Future Note editing; seeded but unused | None |
 | `notes:delete` | Delete own Note | `DELETE /api/notes/{id}` |
 | `roles:manage` | RBAC administration | `/api/permissions`, `/api/roles`, `/api/users` |
-| `monitoring:read` | Future monitoring access; seeded but unused | None |
+| `monitoring:read` | Read live performance overview | `GET /api/monitoring/overview` |
 
 The built-in `admin` role holds all six permissions and the built-in `member` role holds the four `notes:*` permissions. Database triggers keep both built-in roles immutable and undeletable and prevent removing or changing their permission grants; `admin` can receive permissions added to the catalogue by future migrations. New Users receive `member` in the same transaction as registration, and the RBAC migration backfills existing Users into `member`.
 
@@ -505,6 +515,7 @@ bun run acceptance
 | --- | --- |
 | Onboarding | Vietnamese setup screen at 390px/1440px, validation/token errors, admin creation with automatic sign-in, setup hidden after completion |
 | Admin | Permission catalogue, built-in roles, role-name validation, create/edit/delete custom role, User search, role assignment, protected-owner/last-admin rejection, hidden admin controls for a member, server `403 forbidden` |
+| Monitoring | "Giám sát" nav visibility and permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels and endpoint table, 5-second polling with pause/resume, inactive-view polling stop, loading/empty/error/stale states, no sensitive data |
 | Auth & Notes | Registration with automatic sign-in, Vietnamese validation, create Note and persist across reload, cancel/confirm deletion, sign-out/sign-in again, generic sign-in error |
 | Isolation | Two isolated browser contexts: each User sees only their own Notes and cannot delete the other User's Note |
 
@@ -513,9 +524,9 @@ bun run acceptance
 | Artifact | Contents |
 | --- | --- |
 | `result.json` | Machine-readable pass/fail scenario and check output |
-| `screenshots/` | 390px and 1440px views: onboarding, admin, rejections, hidden controls, validation, Notes, login error, isolation |
-| `traces/` | Playwright traces for onboarding, admin, main, and isolation runs |
-| `videos/` | `onboarding-1440.webm`, `admin-1440.webm`, `main-1440.webm` |
+| `screenshots/` | 390px and 1440px views: onboarding, admin, monitoring, rejections, hidden controls, validation, Notes, login error, isolation |
+| `traces/` | Playwright traces for onboarding, admin, monitoring, main, and isolation runs |
+| `videos/` | `onboarding-1440.webm`, `admin-1440.webm`, `monitoring-1440.webm`, `main-1440.webm` |
 | `logs/` | Backend and frontend logs |
 
 Artifacts are ignored in `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the browser.
@@ -572,7 +583,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 ## 9. Future Considerations / Roadmap
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
-- `monitoring:read` is seeded in the permission catalogue; the authenticated monitoring overview and screen are not built yet.
+- The monitoring screen currently shows the live HTTP snapshot and endpoint breakdown; history charts, process/pool/database/auth/background telemetry, and alerts are follow-ups.
 - Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.
