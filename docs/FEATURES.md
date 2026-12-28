@@ -1,5 +1,7 @@
 # Features
 
+> **Purpose & maintenance:** This file owns the feature acceptance checklist: what the product does, how to try it, and what must happen. Keep one row per feature and update its status and acceptance criteria when behaviour changes; tick a feature only after trying it against the code, and delete rows for removed features. Do not duplicate the API contract, architecture, or operations details from [ARCHITECTURE.md](ARCHITECTURE.md) or the setup guide in [README.md](../README.md); link to them instead.
+
 What the product does, for acceptance. Each row says what to do and what must happen. Checked against the code on 2026-12-28; that is not a production test. Tick a feature only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built. `Code` names the feature folders, so nothing is left out.
