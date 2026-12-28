@@ -32,7 +32,12 @@ async fn assigning_roles_manage_takes_effect_on_the_next_request(pool: PgPool) {
     .await;
     assert_eq!(assigned.status, StatusCode::OK);
 
-    let after = common::send(&app, management_api::roles_request(Some(&target.cookie))).await;
+    let target_admin_cookie = common::admin_login_cookie(&app, "grant-target@example.com").await;
+    let after = common::send(
+        &app,
+        management_api::roles_request(Some(&target_admin_cookie)),
+    )
+    .await;
     assert_eq!(after.status, StatusCode::OK);
 }
 

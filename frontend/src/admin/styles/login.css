@@ -1,0 +1,22 @@
+.admin-login-page {
+  background:
+    radial-gradient(circle at top left, rgba(16, 24, 18, 0.16), transparent 46%),
+    radial-gradient(circle at bottom right, rgba(28, 107, 69, 0.14), transparent 42%),
+    #eef2ee;
+}
+
+.admin-login-page .auth-card {
+  border-color: #c3d4c7;
+}
+
+.admin-back-link {
+  color: #1c6b45;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.admin-back-link:focus-visible {
+  outline: 3px solid #9bd4b3;
+  outline-offset: 2px;
+  border-radius: 4px;
+}

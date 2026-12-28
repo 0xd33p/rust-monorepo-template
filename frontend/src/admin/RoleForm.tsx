@@ -84,9 +84,9 @@ export default function RoleForm({
     <section className="admin-panel" aria-labelledby="role-form-title">
       <div className="panel-heading">
         <p className="eyebrow">Quản trị phân quyền</p>
-        <h1 id="role-form-title">
+        <h2 id="role-form-title">
           {isEditing ? 'Sửa vai trò' : 'Tạo vai trò'}
-        </h1>
+        </h2>
       </div>
 
       <form className="role-form" onSubmit={handleSubmit} noValidate>

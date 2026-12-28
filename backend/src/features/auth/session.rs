@@ -16,6 +16,7 @@ use super::{AuthBackend, user::User};
 use crate::{error::AppError, state::AppState};
 
 const ABSOLUTE_EXPIRY_KEY: &str = "auth.absolute_expiry_ms";
+const ADMIN_SCOPE_KEY: &str = "auth.admin_scope";
 
 pub async fn establish(
     auth_session: &AuthSession<AuthBackend>,
@@ -46,6 +47,45 @@ pub async fn establish(
         })?;
     apply_expiry(session, idle_timeout, absolute_deadline_ms);
     Ok(())
+}
+
+pub async fn establish_admin(
+    auth_session: &AuthSession<AuthBackend>,
+    session: &Session,
+    user: &User,
+    idle_timeout: Duration,
+    absolute_timeout: Duration,
+) -> Result<(), AppError> {
+    establish(auth_session, session, user, idle_timeout, absolute_timeout).await?;
+    session
+        .insert(ADMIN_SCOPE_KEY, true)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to store admin scope");
+            AppError::internal()
+        })
+}
+
+pub async fn has_admin_scope(session: &Session) -> Result<bool, AppError> {
+    session
+        .get::<bool>(ADMIN_SCOPE_KEY)
+        .await
+        .map(|value| value == Some(true))
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to read admin scope");
+            AppError::internal()
+        })
+}
+
+pub async fn clear_admin_scope(session: &Session) -> Result<(), AppError> {
+    session
+        .remove::<bool>(ADMIN_SCOPE_KEY)
+        .await
+        .map(|_| ())
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to clear admin scope");
+            AppError::internal()
+        })
 }
 
 pub async fn enforce_lifetime(

@@ -71,7 +71,11 @@ pub(super) async fn register_admin(app: &axum::Router, pool: &PgPool, email: &st
     let user = register(app, email).await;
     let admin = builtin_role_id(pool, "admin").await;
     replace_roles(pool, user.id, &[admin]).await;
-    user
+    let cookie = common::admin_login_cookie(app, email).await;
+    TestUser {
+        id: user.id,
+        cookie,
+    }
 }
 
 pub(super) fn assert_error(response: &common::TestResponse, status: StatusCode, code: &str) {

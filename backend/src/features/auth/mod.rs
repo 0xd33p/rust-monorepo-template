@@ -14,7 +14,7 @@ use crate::{
     extract::ApiJson,
     features::{
         monitoring::{AuthEvent, DatabaseOperation},
-        rbac,
+        rbac::{self, Permission},
     },
     state::AppState,
 };
@@ -50,6 +50,10 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/auth/login", post(login))
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
+        .route(
+            "/admin/session",
+            get(admin_session).post(admin_login).delete(admin_logout),
+        )
         .layer(middleware::from_fn_with_state(state, throttle::limit_by_ip))
 }
 
@@ -101,25 +105,8 @@ async fn login(
     session: Session,
     ApiJson(payload): ApiJson<LoginRequest>,
 ) -> Result<(StatusCode, Json<UserResponse>), AppError> {
-    let credentials = Credentials {
-        email: payload.email,
-        password: payload.password,
-    };
-    let user = match auth_session.authenticate(credentials).await {
-        Ok(Some(user)) => user,
-        Ok(None) => {
-            state.monitoring.record_auth_event(AuthEvent::SignInFailure);
-            return Err(AppError::invalid_credentials());
-        }
-        Err(axum_login::Error::Backend(BackendError::RateLimited)) => {
-            state.monitoring.record_auth_event(AuthEvent::SignInLockout);
-            return Err(AppError::rate_limited());
-        }
-        Err(error) => {
-            tracing::error!(error = %error, "sign-in failed");
-            return Err(AppError::internal());
-        }
-    };
+    let user =
+        authenticate_credentials(&state, &auth_session, payload.email, payload.password).await?;
 
     session::establish(
         &auth_session,
@@ -134,6 +121,65 @@ async fn login(
     Ok((StatusCode::OK, Json(user.into())))
 }
 
+async fn admin_login(
+    State(state): State<AppState>,
+    auth_session: AuthSession<AuthBackend>,
+    session: Session,
+    ApiJson(payload): ApiJson<LoginRequest>,
+) -> Result<Json<CurrentUserResponse>, AppError> {
+    let user =
+        authenticate_credentials(&state, &auth_session, payload.email, payload.password).await?;
+    let permissions = load_permissions(&state, user.id).await?;
+    if !can_access_admin(&permissions) {
+        return Err(AppError::forbidden());
+    }
+
+    session::establish_admin(
+        &auth_session,
+        &session,
+        &user,
+        state.session_idle_timeout,
+        state.session_absolute_timeout,
+    )
+    .await?;
+
+    state.monitoring.record_auth_event(AuthEvent::SignInSuccess);
+    Ok(Json(CurrentUserResponse::new(user, permissions)))
+}
+
+async fn admin_session(
+    State(state): State<AppState>,
+    auth_session: AuthSession<AuthBackend>,
+    session: Session,
+) -> Result<Json<CurrentUserResponse>, AppError> {
+    let user = auth_session
+        .user()
+        .await
+        .ok_or_else(AppError::unauthorized)?;
+    if !session::has_admin_scope(&session).await? {
+        return Err(AppError::unauthorized());
+    }
+    let permissions = load_permissions(&state, user.id).await?;
+    if !can_access_admin(&permissions) {
+        return Err(AppError::forbidden());
+    }
+    Ok(Json(CurrentUserResponse::new(user, permissions)))
+}
+
+async fn admin_logout(
+    auth_session: AuthSession<AuthBackend>,
+    session: Session,
+) -> Result<StatusCode, AppError> {
+    if auth_session.user().await.is_none() {
+        return Err(AppError::unauthorized());
+    }
+    if !session::has_admin_scope(&session).await? {
+        return Err(AppError::unauthorized());
+    }
+    session::clear_admin_scope(&session).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn me(
     State(state): State<AppState>,
     auth_session: AuthSession<AuthBackend>,
@@ -142,18 +188,52 @@ async fn me(
         .user()
         .await
         .ok_or_else(AppError::unauthorized)?;
-    let permissions = state
+    let permissions = load_permissions(&state, user.id).await?;
+    Ok(Json(CurrentUserResponse::new(user, permissions)))
+}
+
+async fn authenticate_credentials(
+    state: &AppState,
+    auth_session: &AuthSession<AuthBackend>,
+    email: String,
+    password: String,
+) -> Result<User, AppError> {
+    let credentials = Credentials { email, password };
+    match auth_session.authenticate(credentials).await {
+        Ok(Some(user)) => Ok(user),
+        Ok(None) => {
+            state.monitoring.record_auth_event(AuthEvent::SignInFailure);
+            Err(AppError::invalid_credentials())
+        }
+        Err(axum_login::Error::Backend(BackendError::RateLimited)) => {
+            state.monitoring.record_auth_event(AuthEvent::SignInLockout);
+            Err(AppError::rate_limited())
+        }
+        Err(error) => {
+            tracing::error!(error = %error, "sign-in failed");
+            Err(AppError::internal())
+        }
+    }
+}
+
+async fn load_permissions(state: &AppState, user_id: uuid::Uuid) -> Result<Vec<String>, AppError> {
+    state
         .monitoring
         .time_database_operation(
             DatabaseOperation::RbacEffectivePermissions,
-            rbac::effective_permissions(&state.pool, user.id),
+            rbac::effective_permissions(&state.pool, user_id),
         )
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to load effective permissions");
             AppError::internal()
-        })?;
-    Ok(Json(CurrentUserResponse::new(user, permissions)))
+        })
+}
+
+fn can_access_admin(permissions: &[String]) -> bool {
+    permissions.iter().any(|code| {
+        code == Permission::RolesManage.code() || code == Permission::MonitoringRead.code()
+    })
 }
 
 async fn logout(auth_session: AuthSession<AuthBackend>) -> Result<StatusCode, AppError> {

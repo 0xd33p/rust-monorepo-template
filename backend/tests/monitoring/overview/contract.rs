@@ -118,6 +118,13 @@ async fn overview_reports_rate_limited_requests(pool: PgPool) {
     let admin = register(&app, "overview-throttle-admin@example.com").await;
     let admin_role = builtin_role_id(&pool, "admin").await;
     replace_roles(&pool, admin.id, &[admin_role]).await;
+    let admin_cookie = common::admin_login_cookie_from(
+        &app,
+        common::ip(9),
+        "overview-throttle-admin@example.com",
+        common::VALID_PASSWORD,
+    )
+    .await;
 
     let limited = common::send(
         &app,
@@ -129,7 +136,7 @@ async fn overview_reports_rate_limited_requests(pool: PgPool) {
 
     let response = common::send(
         &app,
-        common::monitoring::overview_request(Some(&admin.cookie)),
+        common::monitoring::overview_request(Some(&admin_cookie)),
     )
     .await;
     assert_eq!(response.status, StatusCode::OK);

@@ -174,8 +174,8 @@ async fn editing_a_role_cannot_remove_the_protected_owner_roles_manage_capabilit
     )
     .await;
     assert_eq!(owner.status, StatusCode::CREATED);
-    let owner_cookie = owner.session_cookie_pair();
     let owner_id = Uuid::parse_str(owner.json()["id"].as_str().expect("owner id")).expect("UUID");
+    let owner_cookie = common::admin_login_cookie(&app, "role-owner@example.com").await;
     let backup_admin = register_admin(&app, &pool, "role-backup-admin@example.com").await;
 
     let created = common::send(

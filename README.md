@@ -22,13 +22,14 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🔐 Auth & sessions | Register, sign in and sign out with email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; 7-day idle and 30-day absolute expiry; background cleanup |
 | 🛡️ Abuse protection | Per-IP throttling on `/api/auth/*`, persisted per-user lockout after repeated failed sign-ins, and generic sign-in errors that do not reveal registered emails |
 | 👑 First-run onboarding | Durable setup state, first admin creation through the UI, protected owner, and no default credentials |
-| 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screen for roles and user role assignment |
+| 🔐 Admin portal | Separate `/admin` area with fresh admin sign-in and server-enforced admin session scope; Notes has no admin entry |
+| 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screens for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
-| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen with green/warning/critical alert panel, 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
+| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -36,7 +37,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Layer | Stack |
 | --- | --- |
 | Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, tracing |
-| Frontend | React 19, TypeScript, Vite 8, Oxlint, plain CSS, Vietnamese UI |
+| Frontend | React 19, TypeScript, React Router, Vite 8, Oxlint, plain CSS, Vietnamese UI |
 | Database | PostgreSQL 19 via Docker Compose |
 | Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
 | Testing | Cargo tests, Bun test harness, Playwright browser acceptance |
@@ -92,6 +93,8 @@ Stop PostgreSQL with `docker compose down`, or remove its data volume with `dock
 
 On a fresh database, open <http://localhost:5173>, enter the first admin's email, password, and password confirmation, and complete setup at `/`. Setup is permanently disabled after completion; see [First-run setup](docs/ARCHITECTURE.md#first-run-setup) for behavior details.
 
+After setup, `/` is the Notes workspace and never shows an admin entry. The admin area is available only by opening `/admin` (roles at `/admin/roles`, users at `/admin/users`, monitoring at `/admin/monitoring`) and signing in again there, even if the account is already signed in to Notes. Leaving the admin area clears the admin session scope.
+
 To recover an existing user as admin from the server:
 
 ```sh
@@ -125,7 +128,7 @@ For production, terminate TLS, set `COOKIE_SECURE=true`, and point `APP_ORIGIN` 
 
 ### Monitoring overview
 
-`METRICS_BIND_ADDR` enables the optional internal Prometheus listener and stays disabled unless set; never expose it through the public reverse proxy. The authenticated `GET /api/monitoring/overview` powers the Vietnamese "Giám sát" screen, including computed alerts. See [Monitoring](docs/ARCHITECTURE.md#monitoring) for the contract and alert thresholds, and [Measuring performance](docs/ARCHITECTURE.md#measuring-performance) for the repeatable benchmark workflow.
+`METRICS_BIND_ADDR` enables the optional internal Prometheus listener and stays disabled unless set; never expose it through the public reverse proxy. The authenticated `GET /api/monitoring/overview` powers the Vietnamese "Giám sát" screen inside `/admin/monitoring`, including computed alerts. See [Monitoring](docs/ARCHITECTURE.md#monitoring) for the contract and alert thresholds, and [Measuring performance](docs/ARCHITECTURE.md#measuring-performance) for the repeatable benchmark workflow.
 
 ## 🧪 Checks and acceptance
 

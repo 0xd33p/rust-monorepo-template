@@ -71,6 +71,10 @@ export async function assertInputValue(
   assertEqual(actual, expected, label)
 }
 
+export function assertPath(page: Page, expected: string, label: string): void {
+  assertEqual(new URL(page.url()).pathname, expected, label)
+}
+
 export interface Scenario {
   step: (name: string, action: () => Promise<void>) => Promise<void>
   screenshot: (page: Page, name: string) => Promise<string>

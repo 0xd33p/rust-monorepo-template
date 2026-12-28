@@ -15,7 +15,6 @@ async fn role_management_logs_record_role_and_permission_changes_without_secrets
     assert_eq!(registered.status.as_u16(), 201);
     let user_id =
         Uuid::parse_str(registered.json()["id"].as_str().expect("user id")).expect("user UUID");
-    let cookie = registered.session_cookie_pair();
     let admin_role: Uuid = sqlx::query_scalar("select id from roles where key = 'admin'")
         .fetch_one(&pool)
         .await
@@ -26,6 +25,8 @@ async fn role_management_logs_record_role_and_permission_changes_without_secrets
         .execute(&pool)
         .await
         .expect("assign admin");
+    let cookie =
+        common::admin_login_cookie_with_password(&app, "role-logs@example.com", password).await;
 
     let buffer = LogBuffer::default();
     let subscriber = tracing_subscriber::fmt()

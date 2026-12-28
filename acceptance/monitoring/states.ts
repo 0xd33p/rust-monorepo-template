@@ -7,8 +7,16 @@ import {
   waitVisible,
   type Scenario,
 } from '../assertions'
-import { messages, type Viewport } from '../config'
+import { acceptancePassword, messages, type Viewport } from '../config'
+import {
+  fillAdminLoginForm,
+  leaveAdminToNotes,
+  openAdminPortal,
+  submitAdminLogin,
+  waitForAdminArea,
+} from '../ui'
 import { OVERVIEW_ROUTE, isOverviewRequestUrl } from './api'
+import { openAdminRolesView, openMonitoringView } from './navigation'
 import { unavailableEmptyOverviewPayload } from './payloads'
 import { runBackgroundTaskErrorStep } from './telemetry'
 
@@ -22,28 +30,11 @@ function isOverviewRequest(request: { method(): string; url(): string }): boolea
   return request.method() === 'GET' && isOverviewRequestUrl(request.url())
 }
 
-async function openNotesView(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Ghi chú', exact: true }).click()
-  await waitVisible(
-    page.getByRole('heading', { name: messages.notesHeading, exact: true }),
-    'notes heading',
-  )
-}
-
-async function openMonitoringView(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: messages.monitoringNav, exact: true })
-    .click()
-  await waitVisible(
-    page.getByRole('heading', { name: messages.monitoringHeading, exact: true }),
-    'monitoring heading',
-  )
-}
-
 export async function runScreenStates(
   scenario: Scenario,
   page: Page,
   viewport: Viewport,
+  adminEmail: string,
 ): Promise<void> {
   const overviewRequests: string[] = []
   page.on('request', (request) => {
@@ -114,9 +105,18 @@ export async function runScreenStates(
   )
 
   await scenario.step(
-    'does not poll while Notes or Admin views are active',
+    'does not poll while another admin view or Notes is active',
     async () => {
-      await openNotesView(page)
+      await openAdminRolesView(page)
+      const countWhileAdmin = overviewRequests.length
+      await page.waitForTimeout(5_600)
+      assertEqual(
+        overviewRequests.length,
+        countWhileAdmin,
+        'overview requests while Admin roles is active',
+      )
+
+      await leaveAdminToNotes(page)
       const countWhileNotes = overviewRequests.length
       await page.waitForTimeout(5_600)
       assertEqual(
@@ -125,22 +125,18 @@ export async function runScreenStates(
         'overview requests while Notes is active',
       )
 
-      await page
-        .getByRole('button', { name: messages.adminNav, exact: true })
-        .click()
+      await openAdminPortal(page)
+      await fillAdminLoginForm(page, adminEmail, acceptancePassword)
+      const login = await submitAdminLogin(page)
+      assertEqual(login.status(), 200, 'admin re-login after leaving status')
+      await waitForAdminArea(page)
+      await page.waitForURL('**/admin/roles')
       await waitVisible(
         page.getByRole('heading', {
           name: messages.adminRolesHeading,
           exact: true,
         }),
-        'admin roles heading',
-      )
-      const countWhileAdmin = overviewRequests.length
-      await page.waitForTimeout(5_600)
-      assertEqual(
-        overviewRequests.length,
-        countWhileAdmin,
-        'overview requests while Admin is active',
+        'admin roles heading after re-login',
       )
     },
   )
@@ -166,7 +162,7 @@ export async function runScreenStates(
       )
       await page.unroute(OVERVIEW_ROUTE)
 
-      await openNotesView(page)
+      await openAdminRolesView(page)
       await page.route(OVERVIEW_ROUTE, (route) => route.abort())
       await openMonitoringView(page)
       await waitVisible(
@@ -199,7 +195,7 @@ export async function runScreenStates(
         'monitoring recovered after retry',
       )
 
-      await openNotesView(page)
+      await openAdminRolesView(page)
       await page.route(OVERVIEW_ROUTE, (route) =>
         route.fulfill({
           status: 200,

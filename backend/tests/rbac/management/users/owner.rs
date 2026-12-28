@@ -11,7 +11,8 @@ async fn onboard_owner(app: &axum::Router, email: &str) -> (Uuid, String) {
     let response = common::send(app, setup_api::admin_request(email, common::VALID_PASSWORD)).await;
     assert_eq!(response.status, StatusCode::CREATED);
     let id = Uuid::parse_str(response.json()["id"].as_str().expect("owner id")).expect("UUID");
-    (id, response.session_cookie_pair())
+    let cookie = common::admin_login_cookie(app, email).await;
+    (id, cookie)
 }
 
 #[sqlx::test]
