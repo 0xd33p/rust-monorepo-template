@@ -71,6 +71,30 @@ export async function assertInputValue(
   assertEqual(actual, expected, label)
 }
 
+export async function assertFontSize(
+  locator: Locator,
+  expected: string,
+  label: string,
+): Promise<void> {
+  await waitVisible(locator, label)
+  const actual = await locator
+    .first()
+    .evaluate((element) => getComputedStyle(element).fontSize)
+  assertEqual(actual, expected, label)
+}
+
+export async function assertFontWeight(
+  locator: Locator,
+  expected: string,
+  label: string,
+): Promise<void> {
+  await waitVisible(locator, label)
+  const actual = await locator
+    .first()
+    .evaluate((element) => getComputedStyle(element).fontWeight)
+  assertEqual(actual, expected, label)
+}
+
 export function assertPath(page: Page, expected: string, label: string): void {
   assertEqual(new URL(page.url()).pathname, expected, label)
 }

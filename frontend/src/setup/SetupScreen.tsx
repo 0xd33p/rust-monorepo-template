@@ -1,7 +1,7 @@
+import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { createFirstAdmin } from '../api/setup'
 import type { User } from '../api/auth'
-import AuthField from '../auth/AuthField'
 import PasswordRequirements from '../auth/PasswordRequirements'
 import {
   applyFieldError,
@@ -87,49 +87,70 @@ export default function SetupScreen({
             </p>
           )}
 
-          <AuthField
+          <Field
             id="email"
             label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={setEmail}
-            error={errors.email}
-          />
-
-          <AuthField
-            id="password"
-            label="Mật khẩu"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={setPassword}
-            error={errors.password}
-            describedBy="setup-password-requirements"
+            error={
+              errors.email ? (
+                <span role="alert">{errors.email}</span>
+              ) : undefined
+            }
           >
-            <PasswordRequirements id="setup-password-requirements" />
-          </AuthField>
+            <Input
+              name="email"
+              type="email"
+              autoComplete="email"
+              aria-required="true"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </Field>
 
-          <AuthField
+          <div className="auth-field-stack">
+            <Field
+              id="password"
+              label="Mật khẩu"
+              error={
+                errors.password ? (
+                  <span role="alert">{errors.password}</span>
+                ) : undefined
+              }
+            >
+              <Input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                aria-required="true"
+                aria-describedby="setup-password-requirements"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </Field>
+            <PasswordRequirements id="setup-password-requirements" />
+          </div>
+
+          <Field
             id="confirm-password"
             label="Xác nhận mật khẩu"
-            name="confirmPassword"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            error={errors.confirmPassword}
-          />
-
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={submitting}
+            error={
+              errors.confirmPassword ? (
+                <span role="alert">{errors.confirmPassword}</span>
+              ) : undefined
+            }
           >
+            <Input
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              aria-required="true"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
+          </Field>
+
+          <Button type="submit" size="lg" loading={submitting}>
             {submitting ? 'Đang thiết lập…' : 'Hoàn tất thiết lập'}
-          </button>
+          </Button>
         </form>
       </section>
     </main>

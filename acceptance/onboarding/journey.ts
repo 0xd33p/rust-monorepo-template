@@ -2,6 +2,8 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
+  assertFontSize,
+  assertFontWeight,
   assertInputValue,
   assertPath,
   assertText,
@@ -74,6 +76,34 @@ export async function runOnboardingJourney(
           1,
           'setup submit button count',
         )
+        await assertFontSize(
+          page.getByLabel('Email', { exact: true }),
+          '15px',
+          'setup email design-system size',
+        )
+        await assertFontSize(
+          page.getByRole('button', {
+            name: messages.setupSubmit,
+            exact: true,
+          }),
+          '17px',
+          'setup submit design-system size',
+        )
+        await assertFontWeight(
+          page.getByRole('button', {
+            name: messages.setupSubmit,
+            exact: true,
+          }),
+          '700',
+          'setup submit design-system weight',
+        )
+        assertEqual(
+          await page
+            .getByLabel('Mật khẩu', { exact: true })
+            .getAttribute('aria-describedby'),
+          'setup-password-requirements',
+          'setup password describedby',
+        )
       }
       await scenario.screenshot(mobilePage, 'onboarding-390')
       await scenario.screenshot(desktopPage, 'onboarding-1440')
@@ -128,6 +158,11 @@ export async function runOnboardingJourney(
           messages.invalidEmail,
           `setup email error at ${label}px`,
         )
+        await assertFontSize(
+          page.getByRole('alert').filter({ hasText: messages.invalidEmail }),
+          '13px',
+          `setup email error design-system size at ${label}px`,
+        )
 
         await fillSetupForm(page, adminEmail, 'short')
         const passwordResponse = await submitSetup(page)
@@ -140,6 +175,18 @@ export async function runOnboardingJourney(
           page,
           messages.invalidPassword,
           `setup password error at ${label}px`,
+        )
+        await assertFontSize(
+          page.getByRole('alert').filter({ hasText: messages.invalidPassword }),
+          '13px',
+          `setup password error design-system size at ${label}px`,
+        )
+        assertEqual(
+          await page
+            .getByLabel('Mật khẩu', { exact: true })
+            .getAttribute('aria-describedby'),
+          'setup-password-requirements password-error',
+          `setup password describedby at ${label}px`,
         )
         await scenario.screenshot(page, `onboarding-${label}-validation`)
       }
