@@ -50,20 +50,18 @@ impl DatabaseMetrics {
 }
 
 pub(super) struct DatabaseOperationSnapshot {
-    pub operation: String,
+    pub operation: DatabaseOperation,
     pub requests: u64,
     pub errors: u64,
     pub buckets: Buckets,
 }
 
 pub(super) fn database_operations(registry: &Registry) -> Vec<DatabaseOperationSnapshot> {
-    let mut operations: BTreeMap<String, DatabaseOperationSnapshot> = DatabaseOperation::ALL
-        .iter()
-        .map(|operation| {
-            let name = operation.as_str().to_owned();
-            (name.clone(), empty_snapshot(name))
-        })
-        .collect();
+    let mut operations: BTreeMap<DatabaseOperation, DatabaseOperationSnapshot> =
+        DatabaseOperation::ALL
+            .into_iter()
+            .map(|operation| (operation, empty_snapshot(operation)))
+            .collect();
 
     for family in registry.gather() {
         match family.name() {
@@ -74,8 +72,8 @@ pub(super) fn database_operations(registry: &Registry) -> Vec<DatabaseOperationS
                     };
                     let histogram = metric.get_histogram();
                     let snapshot = operations
-                        .entry(operation.to_owned())
-                        .or_insert_with(|| empty_snapshot(operation.to_owned()));
+                        .entry(operation)
+                        .or_insert_with(|| empty_snapshot(operation));
                     snapshot.requests = snapshot
                         .requests
                         .saturating_add(histogram.get_sample_count());
@@ -89,8 +87,8 @@ pub(super) fn database_operations(registry: &Registry) -> Vec<DatabaseOperationS
                     };
                     let errors = metric.get_counter().get_value().max(0.0).round() as u64;
                     let snapshot = operations
-                        .entry(operation.to_owned())
-                        .or_insert_with(|| empty_snapshot(operation.to_owned()));
+                        .entry(operation)
+                        .or_insert_with(|| empty_snapshot(operation));
                     snapshot.errors = snapshot.errors.saturating_add(errors);
                 }
             }
@@ -103,12 +101,12 @@ pub(super) fn database_operations(registry: &Registry) -> Vec<DatabaseOperationS
         right
             .requests
             .cmp(&left.requests)
-            .then_with(|| left.operation.cmp(&right.operation))
+            .then_with(|| left.operation.as_str().cmp(right.operation.as_str()))
     });
     snapshots
 }
 
-fn empty_snapshot(operation: String) -> DatabaseOperationSnapshot {
+fn empty_snapshot(operation: DatabaseOperation) -> DatabaseOperationSnapshot {
     DatabaseOperationSnapshot {
         operation,
         requests: 0,
@@ -117,10 +115,10 @@ fn empty_snapshot(operation: String) -> DatabaseOperationSnapshot {
     }
 }
 
-fn operation_label(metric: &proto::Metric) -> Option<&str> {
+fn operation_label(metric: &proto::Metric) -> Option<DatabaseOperation> {
     metric
         .get_label()
         .iter()
         .find(|label| label.name() == "operation")
-        .map(|label| label.value())
+        .and_then(|label| DatabaseOperation::from_label(label.value()))
 }

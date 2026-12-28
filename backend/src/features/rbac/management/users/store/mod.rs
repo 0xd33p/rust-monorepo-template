@@ -22,6 +22,12 @@ impl From<sqlx::Error> for UserRoleError {
     }
 }
 
+impl UserRoleError {
+    pub fn is_database_error(&self) -> bool {
+        matches!(self, Self::Database(_))
+    }
+}
+
 #[derive(Serialize)]
 pub struct UserSummary {
     pub id: Uuid,

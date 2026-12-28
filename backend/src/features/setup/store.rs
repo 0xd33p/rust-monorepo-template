@@ -16,6 +16,12 @@ impl From<sqlx::Error> for CompleteSetupError {
     }
 }
 
+impl CompleteSetupError {
+    pub fn is_database_error(&self) -> bool {
+        matches!(self, Self::Database(_))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupPhase {
     Pending,

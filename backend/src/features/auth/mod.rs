@@ -67,9 +67,10 @@ async fn register(
 
     let user = match state
         .monitoring
-        .time_database_operation(
+        .time_database_operation_with_error_check(
             DatabaseOperation::AuthRegister,
             insert(&state.pool, &email, &password_hash),
+            |error| !is_unique_violation(error),
         )
         .await
     {

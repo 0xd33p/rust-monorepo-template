@@ -17,7 +17,7 @@ use crate::{
     extract::ApiJson,
     features::{
         auth::{self, AuthBackend, UserResponse},
-        monitoring::{AuthEvent, DatabaseOperation},
+        monitoring::{AuthEvent, DatabaseOperation, Monitoring},
     },
     state::AppState,
 };
@@ -55,8 +55,11 @@ pub fn routes(state: AppState) -> Router<AppState> {
 pub async fn warn_on_startup(
     pool: &PgPool,
     setup_token: Option<&SetupToken>,
+    monitoring: &Monitoring,
 ) -> Result<(), sqlx::Error> {
-    let completed = store::completed_at(pool).await?;
+    let completed = monitoring
+        .time_database_operation(DatabaseOperation::SetupStatus, store::completed_at(pool))
+        .await?;
     if completed.is_none() && setup_token.is_none() {
         tracing::warn!(
             "setup is pending and SETUP_TOKEN is not configured; admin onboarding is unavailable"
@@ -128,10 +131,10 @@ async fn create_admin(
 
     let user = match state
         .monitoring
-        .time_database_operation_classified(
+        .time_database_operation_with_error_check(
             DatabaseOperation::SetupComplete,
             store::complete(&state.pool, &email, &password_hash),
-            |error| matches!(error, CompleteSetupError::Database(_)),
+            CompleteSetupError::is_database_error,
         )
         .await
     {

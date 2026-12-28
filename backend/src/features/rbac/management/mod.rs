@@ -71,10 +71,10 @@ async fn create_role(
         .map_err(AppError::validation_error)?;
     let role = state
         .monitoring
-        .time_database_operation_classified(
+        .time_database_operation_with_error_check(
             DatabaseOperation::RbacRoleCreate,
             store::create_role(&state.pool, valid),
-            |error| matches!(error, RoleError::Database(_)),
+            RoleError::is_database_error,
         )
         .await
         .map_err(role_error)?;
@@ -93,10 +93,10 @@ async fn update_role(
         .map_err(AppError::validation_error)?;
     let update = state
         .monitoring
-        .time_database_operation_classified(
+        .time_database_operation_with_error_check(
             DatabaseOperation::RbacRoleUpdate,
             store::update_role(&state.pool, id, valid),
-            |error| matches!(error, RoleError::Database(_)),
+            RoleError::is_database_error,
         )
         .await
         .map_err(role_error)?;
@@ -112,10 +112,10 @@ async fn remove_role(
     let id = Uuid::parse_str(&id).map_err(|_| AppError::bad_request())?;
     let deleted = state
         .monitoring
-        .time_database_operation_classified(
+        .time_database_operation_with_error_check(
             DatabaseOperation::RbacRoleDelete,
             store::delete_role(&state.pool, id),
-            |error| matches!(error, RoleError::Database(_)),
+            RoleError::is_database_error,
         )
         .await
         .map_err(role_error)?;

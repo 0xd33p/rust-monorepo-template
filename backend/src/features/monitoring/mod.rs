@@ -121,11 +121,11 @@ impl Monitoring {
         operation: DatabaseOperation,
         future: impl Future<Output = Result<T, E>>,
     ) -> Result<T, E> {
-        self.time_database_operation_classified(operation, future, |_| true)
+        self.time_database_operation_with_error_check(operation, future, |_| true)
             .await
     }
 
-    pub async fn time_database_operation_classified<T, E>(
+    pub async fn time_database_operation_with_error_check<T, E>(
         &self,
         operation: DatabaseOperation,
         future: impl Future<Output = Result<T, E>>,
