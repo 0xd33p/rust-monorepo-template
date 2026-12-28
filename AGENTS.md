@@ -1,10 +1,15 @@
 # AGENTS.md
 
+## Goal
+
+Build a product-ready Rust full-stack template with world-class security, stability, and operational readiness. See [README.md](README.md#-goal).
+
 ## General rules
 
 - English is the primary language in all code.
 - Respond to the user in their language.
 - Before editing a file, understand its format/pattern to keep content consistent.
+- When writing code, name the same concept consistently across every slice and layer (domain, API, UI, tests) using the domain language in `docs/ARCHITECTURE.md`.
 - When you see a diff of a `.md` file in another language, rewrite it in English.
 - Commit messages must follow `<icon> <action> <result> <related>` in sentence case (capitalize only the first word after the icon; keep proper nouns as-is) with an icon from `commitlint.config.ts` and at most 60 characters.
 - Never bypass git hooks with `--no-verify` or `LEFTHOOK=0`; fix the reported lint error instead.
@@ -18,6 +23,29 @@
 - `backend/.env.example` is committed; `backend/.env` is local and ignored. Backend configuration comes from environment variables.
 - Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling, the acceptance driver command, and Playwright.
 - Shared Rust lints apply to the backend package: `unsafe_code = "forbid"` and `clippy::all = deny`.
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system architecture, API contract, operations, security, and domain language.
+- [docs/FEATURES.md](docs/FEATURES.md) — feature-by-feature acceptance checklist.
+
+### Documentation maintenance
+
+Draft rules to keep documentation scoped, readable, and free of duplication:
+
+- **No new Markdown files unless requested.** Do not create a new `.md` file on your own. If content seems to need its own file, propose the file and its scope to the user first.
+- **One document, one scope.** Write only what the document owns; route everything else to the owning document.
+- **Link, do not duplicate.** A fact has one owner; link to it instead of copying it. Update the owner when the fact changes and remove stale statements in the same change.
+- **Keep it short and scannable.** Lead with purpose and scope, prefer tables, bullets, and short paragraphs, and avoid changelogs, implementation dumps, and repetition.
+- **Keep the reading surface small.** Add only what helps the reader understand or act; delete anything that no longer does.
+
+| Document | Owns |
+| --- | --- |
+| `README.md` | Project front door: value, feature highlights, quick start, configuration, checks, doc links |
+| `docs/ARCHITECTURE.md` | System architecture, API contract, operations, security, domain language, and durable decisions |
+| `docs/FEATURES.md` | Feature-by-feature acceptance checklist and current status |
+| `docs/agents/*.md` | Issue-tracker, triage-label, and domain workflow instructions for agents |
+| `AGENTS.md` | Agent working rules, commands, and documentation routing |
 
 ## Commands
 
