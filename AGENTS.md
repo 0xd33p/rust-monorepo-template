@@ -13,6 +13,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 - When you see a diff of a `.md` file in another language, rewrite it in English.
 - Commit messages must follow `<icon> <action> <result> <related>` in sentence case (capitalize only the first word after the icon; keep proper nouns as-is) with an icon from `commitlint.config.ts` and at most 60 characters.
 - Never bypass git hooks with `--no-verify` or `LEFTHOOK=0`; fix the reported lint error instead.
+- End every working session with a brief overall progress report when next steps remain: completed work, verification, and remaining tickets or next move.
 
 ## Repository layout
 
