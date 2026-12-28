@@ -2,7 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertFontSize,
-  assertFontWeight,
   assertPath,
   assertText,
   waitVisible,
@@ -13,7 +12,12 @@ import {
   permissionCatalogueCodes,
   type Viewport,
 } from '../../../config'
-import { assertDescribedByText, assertDesignButton } from '../design-system'
+import {
+  assertDescribedByText,
+  assertDesignButton,
+  assertDesignCheckboxLabel,
+  assertDesignField,
+} from '../design-system'
 import { roleItem } from './items'
 
 export async function openAdminScreen(
@@ -39,24 +43,10 @@ export async function openAdminScreen(
       const roleNameInput = page.getByLabel(messages.adminRoleNameLabel, {
         exact: true,
       })
-      await assertFontSize(
-        roleNameInput,
-        '15px',
-        'role name input design-system size',
-      )
       const roleNameLabel = page
         .getByText(messages.adminRoleNameLabel, { exact: true })
         .first()
-      await assertFontSize(
-        roleNameLabel,
-        '14px',
-        'role name label design-system size',
-      )
-      await assertFontWeight(
-        roleNameLabel,
-        '700',
-        'role name label design-system weight',
-      )
+      await assertDesignField(roleNameInput, roleNameLabel, 'role name input')
       await assertFontSize(
         page.getByText(messages.adminRoleNameHint, { exact: true }),
         '13px',
@@ -77,15 +67,9 @@ export async function openAdminScreen(
         }),
         'monitoring permission checkbox accessible name',
       )
-      await assertFontSize(
+      await assertDesignCheckboxLabel(
         permissionGroup.getByText('Xem giám sát', { exact: true }),
-        '14px',
-        'permission checkbox label design-system size',
-      )
-      await assertFontWeight(
-        permissionGroup.getByText('Xem giám sát', { exact: true }),
-        '500',
-        'permission checkbox label design-system weight',
+        'permission checkbox label',
       )
       await assertDesignButton(
         page.getByRole('button', {

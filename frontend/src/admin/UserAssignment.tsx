@@ -1,3 +1,4 @@
+import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { searchUsers, type AdminUser, type Role } from '../api/admin'
 import { isUnauthorized } from '../api/client'
@@ -56,27 +57,24 @@ export default function UserAssignment({
         <h2 id="user-assignment-title">Phân quyền người dùng</h2>
       </div>
       <form className="user-search" onSubmit={handleSearch} noValidate>
-        <div className="field">
-          <label htmlFor="admin-user-email">Tìm theo email</label>
-          <input
-            id="admin-user-email"
+        <Field
+          id="admin-user-email"
+          label="Tìm theo email"
+          className="user-search-field"
+          error={error ? <span role="alert">{error}</span> : undefined}
+        >
+          <Input
             name="user-email"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="nguoi@example.com"
-            aria-invalid={error ? true : undefined}
             autoComplete="off"
           />
-        </div>
-        <button className="primary-button" type="submit" disabled={searching}>
+        </Field>
+        <Button type="submit" loading={searching}>
           {searching ? 'Đang tìm…' : 'Tìm người dùng'}
-        </button>
+        </Button>
       </form>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
       {users !== null && users.length === 0 && (
         <p className="role-empty">Không tìm thấy người dùng nào.</p>
       )}

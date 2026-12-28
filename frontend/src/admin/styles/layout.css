@@ -103,36 +103,6 @@
   gap: 8px;
 }
 
-.permission-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid #dce4dd;
-  border-radius: 12px;
-  background: #fbfcfb;
-  cursor: pointer;
-}
-
-.permission-option:hover {
-  border-color: #9fb3a5;
-}
-
-.permission-option input {
-  margin-top: 2px;
-  accent-color: #1c6b45;
-}
-
-.permission-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: #25372c;
-  font-size: 0.9rem;
-  line-height: 1.35;
-}
-
-.permission-option code,
 .permission-chip code,
 .permission-catalogue code {
   color: #4d6b58;

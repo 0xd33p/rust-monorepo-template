@@ -1,3 +1,4 @@
+import { Button, Checkbox } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import {
   replaceUserRoles,
@@ -80,18 +81,14 @@ export default function UserItem({
             {roles.map((role) => {
               const id = `user-${user.id}-role-${role.id}`
               return (
-                <label key={role.id} htmlFor={id} className="permission-option">
-                  <input
-                    id={id}
-                    type="checkbox"
-                    checked={selected.includes(role.id)}
-                    onChange={() => toggleRole(role.id)}
-                  />
-                  <span>
-                    {role.name}
-                    <code>{role.key ?? 'custom'}</code>
-                  </span>
-                </label>
+                <Checkbox
+                  key={role.id}
+                  id={id}
+                  label={role.name}
+                  description={<code>{role.key ?? 'custom'}</code>}
+                  checked={selected.includes(role.id)}
+                  onChange={() => toggleRole(role.id)}
+                />
               )
             })}
           </div>
@@ -107,9 +104,9 @@ export default function UserItem({
           </p>
         )}
         <div className="role-form-actions">
-          <button className="primary-button" type="submit" disabled={saving}>
+          <Button type="submit" loading={saving}>
             {saving ? 'Đang lưu…' : 'Lưu vai trò'}
-          </button>
+          </Button>
         </div>
       </form>
     </li>
