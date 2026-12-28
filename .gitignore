@@ -2,5 +2,5 @@
 /node_modules
 /backend/.env
 /.playwright-mcp/
-
+docs/research/*
 /acceptance/artifacts/
