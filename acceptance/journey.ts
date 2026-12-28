@@ -370,6 +370,62 @@ async function journey(
     await scenario.screenshot(page, `main-${viewport.label}-login-error`)
   })
 
+  await scenario.step(
+    'shows loading and disabled controls while signing in',
+    async () => {
+      let releaseLogin: () => void = () => undefined
+      const loginGate = new Promise<void>((resolve) => {
+        releaseLogin = resolve
+      })
+      await page.route('**/api/auth/login', async (route) => {
+        await loginGate
+        await route.continue()
+      })
+      try {
+        await fillLoginForm(page, email, 'wrong password 123')
+        const responsePromise = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/auth/login',
+        )
+        await submitLogin(page)
+        const loadingButton = page.getByRole('button', {
+          name: 'Đang đăng nhập…',
+          exact: true,
+        })
+        await waitVisible(loadingButton, 'login loading button')
+        assertEqual(
+          await loadingButton.isDisabled(),
+          true,
+          'login loading button disabled',
+        )
+        assertEqual(
+          await loadingButton.getAttribute('aria-busy'),
+          'true',
+          'login loading button aria-busy',
+        )
+        assertEqual(
+          await page
+            .getByRole('button', { name: 'Đăng ký', exact: true })
+            .isDisabled(),
+          true,
+          'login mode switch disabled while submitting',
+        )
+        releaseLogin()
+        const response = await responsePromise
+        assertEqual(response.status(), 401, 'delayed login response status')
+        await waitForAlert(
+          page,
+          messages.invalidCredentials,
+          'login error after delayed response',
+        )
+      } finally {
+        releaseLogin()
+        await page.unroute('**/api/auth/login')
+      }
+    },
+  )
+
   await scenario.step('signs in again and loads the saved Note', async () => {
     await fillLoginForm(page, email, acceptancePassword)
     await submitLogin(page)

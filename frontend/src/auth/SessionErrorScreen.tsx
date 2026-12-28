@@ -20,14 +20,15 @@ export default function SessionErrorScreen({
     <main className="auth-page">
       <section
         className="auth-card session-error"
-        role="alert"
         aria-labelledby="session-error-title"
       >
         <header className="auth-card-header">
           <p className="eyebrow">{eyebrow}</p>
           <h1 id="session-error-title">{title}</h1>
         </header>
-        <p className="lede">{message}</p>
+        <p className="lede" role="alert">
+          {message}
+        </p>
         <Button
           type="button"
           size="lg"
