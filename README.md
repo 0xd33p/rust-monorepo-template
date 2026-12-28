@@ -22,7 +22,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🔐 Auth & sessions | Register, sign in and sign out with email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; 7-day idle and 30-day absolute expiry; background cleanup |
 | 🛡️ Abuse protection | Per-IP throttling on `/api/auth/*`, persisted per-user lockout after repeated failed sign-ins, and generic sign-in errors that do not reveal registered emails |
 | 👑 First-run onboarding | Durable setup state, operator-supplied `SETUP_TOKEN`, first admin creation, protected owner, and no default credentials |
-| 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, five fixed permissions, Vietnamese admin screen for roles and user role assignment |
+| 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screen for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
 | 🧰 Operator tools | `notes-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |

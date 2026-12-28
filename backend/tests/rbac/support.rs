@@ -33,6 +33,37 @@ pub async fn role_id_by_key(pool: &PgPool, key: &str) -> Uuid {
         .expect("built-in role")
 }
 
+pub fn permission_catalogue_codes() -> Vec<&'static str> {
+    vec![
+        "monitoring:read",
+        "notes:create",
+        "notes:delete",
+        "notes:read",
+        "notes:update",
+        "roles:manage",
+    ]
+}
+
+pub fn member_permission_codes() -> Vec<&'static str> {
+    vec!["notes:create", "notes:delete", "notes:read", "notes:update"]
+}
+
+pub async fn role_permission_codes(pool: &PgPool, key: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        r#"
+        select rp.permission_code
+        from role_permissions rp
+        join roles r on r.id = rp.role_id
+        where r.key = $1
+        order by rp.permission_code
+        "#,
+    )
+    .bind(key)
+    .fetch_all(pool)
+    .await
+    .expect("role permissions")
+}
+
 pub async fn register_admin(app: &Router, pool: &PgPool, email: &str) -> RegisteredUser {
     let user = register_user(app, email).await;
     let admin = role_id_by_key(pool, "admin").await;

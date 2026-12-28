@@ -1,6 +1,8 @@
 use notes_backend::features::rbac::Permission;
 use sqlx::PgPool;
 
+use crate::support::permission_catalogue_codes;
+
 #[sqlx::test]
 async fn permission_enum_matches_the_seeded_catalogue(pool: PgPool) {
     let mut enum_codes: Vec<&str> = Permission::ALL.iter().map(|p| p.code()).collect();
@@ -12,15 +14,6 @@ async fn permission_enum_matches_the_seeded_catalogue(pool: PgPool) {
         .expect("seeded permissions");
     seeded_codes.sort();
 
-    assert_eq!(
-        enum_codes,
-        vec![
-            "notes:create",
-            "notes:delete",
-            "notes:read",
-            "notes:update",
-            "roles:manage",
-        ]
-    );
+    assert_eq!(enum_codes, permission_catalogue_codes());
     assert_eq!(seeded_codes, enum_codes);
 }

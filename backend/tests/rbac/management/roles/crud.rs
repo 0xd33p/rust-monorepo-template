@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::{
     common::{self, management_api},
-    support::register_admin,
+    support::{member_permission_codes, permission_catalogue_codes, register_admin},
 };
 
 use super::role_by_name;
@@ -29,16 +29,7 @@ async fn lists_permission_catalogue_and_builtin_roles_with_their_permissions(poo
         .iter()
         .map(|permission| permission["code"].as_str().expect("code"))
         .collect();
-    assert_eq!(
-        codes,
-        vec![
-            "notes:create",
-            "notes:delete",
-            "notes:read",
-            "notes:update",
-            "roles:manage"
-        ]
-    );
+    assert_eq!(codes, permission_catalogue_codes());
     for permission in catalogue.as_array().expect("permissions array") {
         assert!(
             permission["description"]
@@ -54,20 +45,11 @@ async fn lists_permission_catalogue_and_builtin_roles_with_their_permissions(poo
     assert_eq!(admin_role["key"], "admin");
     assert_eq!(
         admin_role["permissions"],
-        json!([
-            "notes:create",
-            "notes:delete",
-            "notes:read",
-            "notes:update",
-            "roles:manage"
-        ])
+        json!(permission_catalogue_codes())
     );
     let member_role = role_by_name(&body, "Member");
     assert_eq!(member_role["key"], "member");
-    assert_eq!(
-        member_role["permissions"],
-        json!(["notes:create", "notes:delete", "notes:read", "notes:update"])
-    );
+    assert_eq!(member_role["permissions"], json!(member_permission_codes()));
 }
 
 #[sqlx::test]

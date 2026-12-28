@@ -9,6 +9,7 @@ export interface AdminUiError {
 }
 
 const PERMISSION_LABELS: Record<string, string> = {
+  'monitoring:read': 'Xem giám sát',
   'notes:create': 'Tạo ghi chú',
   'notes:read': 'Xem ghi chú',
   'notes:update': 'Sửa ghi chú',

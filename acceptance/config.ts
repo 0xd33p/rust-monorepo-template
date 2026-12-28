@@ -28,6 +28,15 @@ export const viewports = [
 
 export type Viewport = (typeof viewports)[number]
 
+export const permissionCatalogueCodes = [
+  'monitoring:read',
+  'notes:create',
+  'notes:delete',
+  'notes:read',
+  'notes:update',
+  'roles:manage',
+] as const
+
 export const messages = {
   registerHeading: 'Đăng ký',
   loginHeading: 'Đăng nhập',
@@ -51,6 +60,7 @@ export const messages = {
   adminNav: 'Quản trị',
   adminRolesHeading: 'Danh sách vai trò',
   adminPermissionsHeading: 'Danh mục quyền',
+  adminMonitoringReadLabel: 'Xem giám sát',
   adminRoleNameLabel: 'Tên vai trò',
   adminCreateSubmit: 'Tạo vai trò',
   adminUpdateSubmit: 'Lưu thay đổi',

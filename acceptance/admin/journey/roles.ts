@@ -51,6 +51,7 @@ export async function runRoleManagementSteps(
     await page
       .getByLabel(messages.adminRoleNameLabel, { exact: true })
       .fill(`  ${originalName}  `)
+    await togglePermission(page, 'monitoring:read', true)
     await togglePermission(page, 'notes:read', true)
     await togglePermission(page, 'notes:update', true)
     const response = await submitRoleForm(
@@ -69,6 +70,10 @@ export async function runRoleManagementSteps(
       item.getByText(messages.adminCustomBadge, { exact: true }),
       messages.adminCustomBadge,
       'custom role badge',
+    )
+    await waitVisible(
+      item.getByText('monitoring:read', { exact: true }),
+      'created role monitoring permission',
     )
     await waitVisible(
       item.getByText('notes:read', { exact: true }),
@@ -117,6 +122,10 @@ export async function runRoleManagementSteps(
     await waitVisible(
       updated.getByText('notes:create', { exact: true }),
       'updated role create permission',
+    )
+    await waitVisible(
+      updated.getByText('monitoring:read', { exact: true }),
+      'updated role monitoring permission',
     )
     await waitVisible(
       updated.getByText('notes:read', { exact: true }),
