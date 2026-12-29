@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        insert into users (email, password_hash)\n        values ($1, $2)\n        returning id, email, password_hash, created_at as \"created_at: DateTime<Utc>\"\n        ",
+  "query": "\n        select id, email, password_hash, password_version, created_at as \"created_at: DateTime<Utc>\"\n        from users\n        where email = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "password_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "password_version"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "created_at: DateTime<Utc>",
         "type_info": "Timestamptz",
         "origin": {
@@ -50,7 +61,6 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
         "Text"
       ]
     },
@@ -58,8 +68,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "7c549c99c7d29a3350d8fad4b60f9646247e73b5d2a490c9c6a43da21c1feebb"
+  "hash": "d58f5fc048dfc81b594d07d6309e7c5bf320ae2ae7ec211bfcae3b7d25f6bee0"
 }

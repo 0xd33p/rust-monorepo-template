@@ -67,7 +67,7 @@ async fn consume_reset_token(
     let updated = sqlx::query!(
         r#"
         update users
-        set password_hash = $2
+        set password_hash = $2, password_version = password_version + 1
         where id = $1
         "#,
         user_id,
