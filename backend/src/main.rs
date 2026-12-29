@@ -50,10 +50,15 @@ async fn main() -> ExitCode {
 async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     init_tracing(&config.log_filter);
+    if config.smtp.is_none() {
+        tracing::warn!(
+            "SMTP is not configured; password reset email delivery is disabled and forgot-password returns 503"
+        );
+    }
 
     let pool = db::connect(&config.database_url).await?;
     db::run_migrations(&pool).await?;
-    let state = AppState::from_config(pool, &config);
+    let state = AppState::from_config(pool, &config)?;
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     let metrics_listener = match config.metrics_bind_addr {

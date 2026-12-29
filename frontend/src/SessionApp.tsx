@@ -9,6 +9,7 @@ import {
 import type { User } from './api/auth'
 import { SESSION_EXPIRED_MESSAGE } from './api/messages'
 import AuthScreen, { type AuthMode } from './auth/AuthScreen'
+import ForgotPasswordScreen from './auth/ForgotPasswordScreen'
 import { loginPathFor, safeSignedInRedirect } from './auth/next'
 import SessionErrorScreen from './auth/SessionErrorScreen'
 import { loadInitialState, type AppState } from './bootstrap'
@@ -133,6 +134,7 @@ export default function SessionApp({ initialState }: SessionAppProps) {
             />
           }
         />
+        <Route path="forgot-password" element={<ForgotPasswordScreen />} />
         {product.routes.map((route) => (
           <Route
             key={route.path}

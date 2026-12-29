@@ -73,6 +73,18 @@
     text-align: center;
   }
 
+  .auth-forgot {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -8px;
+  }
+
+  .auth-link {
+    color: #1c6b45;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+
   .session-error .lede {
     margin-bottom: 24px;
   }

@@ -1,5 +1,6 @@
 import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { login, register, type User } from '../api/auth'
 import { useProduct } from '../productContext'
 import PasswordRequirements from './PasswordRequirements'
@@ -150,6 +151,14 @@ export default function AuthScreen({
             </Field>
             {isRegister && <PasswordRequirements id="password-requirements" />}
           </div>
+
+          {!isRegister && (
+            <p className="auth-forgot">
+              <Link className="auth-link" to="/forgot-password">
+                Quên mật khẩu?
+              </Link>
+            </p>
+          )}
 
           {isRegister && (
             <Field

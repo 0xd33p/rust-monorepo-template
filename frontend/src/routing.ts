@@ -27,7 +27,12 @@ export interface ProductModule {
   readonly routes: readonly ProductRouteDefinition[]
 }
 
-const reservedPrefixes = ['/setup', '/login', '/register'] as const
+const reservedPrefixes = [
+  '/setup',
+  '/login',
+  '/register',
+  '/forgot-password',
+] as const
 const productPathPattern = /^\/[A-Za-z0-9_~-]+(?:\/[A-Za-z0-9_~-]+)*$/
 
 export function isAdminPath(pathname: string): boolean {

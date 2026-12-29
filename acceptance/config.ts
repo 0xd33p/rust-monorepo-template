@@ -13,6 +13,7 @@ export const videosDir = join(artifactsDir, 'videos')
 
 export const baseUrl = 'http://127.0.0.1:5173'
 export const backendUrl = 'http://127.0.0.1:3000'
+export const mailpitUrl = 'http://127.0.0.1:8025'
 export const acceptanceDatabaseName = 'starter_acceptance'
 export const databaseUrl = `postgres://starter:starter@127.0.0.1:5432/${acceptanceDatabaseName}`
 export const acceptancePassword = 'acceptance password 2026'
@@ -47,6 +48,18 @@ export const messages = {
     'Mật khẩu cần từ 15 đến 128 ký tự và không nằm trong danh sách mật khẩu phổ biến.',
   invalidCredentials:
     'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
+  forgotLink: 'Quên mật khẩu?',
+  forgotHeading: 'Quên mật khẩu',
+  forgotDescription:
+    'Nhập email của bạn để nhận liên kết đặt lại mật khẩu.',
+  forgotSubmit: 'Gửi liên kết đặt lại mật khẩu',
+  forgotLoading: 'Đang gửi…',
+  forgotSent:
+    'Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật khẩu. Vui lòng kiểm tra hộp thư của bạn.',
+  forgotBack: 'Quay lại đăng nhập',
+  forgotUnavailable:
+    'Chức năng gửi email đặt lại mật khẩu chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
+  passwordResetEmailSubject: 'Đặt lại mật khẩu tài khoản của bạn',
   serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
   signOut: 'Đăng xuất',
   signOutLoading: 'Đang đăng xuất…',
