@@ -20,17 +20,19 @@ use crate::{
 };
 
 mod backend;
+pub mod email_verification;
 pub mod password;
 mod password_change;
 pub mod password_reset;
 mod password_update;
 pub mod session;
 pub mod throttle;
+mod token;
 mod user;
 pub(crate) mod validation;
 
 pub use backend::AuthBackend;
-pub(crate) use user::{CurrentUserResponse, User, UserResponse, insert_user};
+pub(crate) use user::{CurrentUserResponse, User, UserResponse, insert_verified_user};
 
 use backend::{BackendError, Credentials};
 use user::insert;
@@ -62,6 +64,7 @@ pub fn routes(state: AppState) -> Router<AppState> {
             post(password_change::change_password),
         )
         .merge(password_reset::routes())
+        .merge(email_verification::routes())
         .layer(middleware::from_fn_with_state(state, throttle::limit_by_ip))
 }
 
@@ -103,6 +106,7 @@ async fn register(
     )
     .await?;
 
+    email_verification::issue_after_registration(&state, &user).await;
     state.monitoring.record_auth_event(AuthEvent::Registration);
     Ok((StatusCode::CREATED, Json(user.into())))
 }

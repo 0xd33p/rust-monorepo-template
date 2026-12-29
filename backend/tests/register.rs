@@ -35,13 +35,14 @@ async fn registration_returns_user_and_starts_server_side_session(pool: PgPool) 
     let user_id = Uuid::parse_str(body["id"].as_str().expect("user id")).expect("valid UUID");
     DateTime::parse_from_rfc3339(body["created_at"].as_str().expect("created_at"))
         .expect("RFC 3339 timestamp");
+    assert_eq!(body["email_verified"], false);
     assert_eq!(
         body.as_object()
             .expect("object")
             .keys()
             .cloned()
             .collect::<Vec<_>>(),
-        vec!["created_at", "email", "id"]
+        vec!["created_at", "email", "email_verified", "id"]
     );
     assert!(!response.text().contains(password));
 

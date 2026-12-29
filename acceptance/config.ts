@@ -72,6 +72,13 @@ export const messages = {
   resetRequestNew: 'Yêu cầu email đặt lại mật khẩu mới',
   resetBack: 'Quay lại đăng nhập',
   resetRequirement: 'Từ 15 đến 128 ký tự.',
+  verifyHeading: 'Xác minh email',
+  verifySuccess: 'Email của bạn đã được xác minh.',
+  verifyInvalidLink:
+    'Liên kết xác minh email không hợp lệ, đã hết hạn hoặc đã được sử dụng.',
+  verifyBack: 'Quay lại đăng nhập',
+  verifyEmailSubject: 'Xác minh địa chỉ email của bạn',
+  verifyEmailLifetime: '24 giờ',
   changeLink: 'Đổi mật khẩu',
   changeHeading: 'Đổi mật khẩu',
   changeDescription:

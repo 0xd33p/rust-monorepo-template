@@ -12,6 +12,7 @@ import AuthScreen, { type AuthMode } from './auth/AuthScreen'
 import ChangePasswordScreen from './auth/ChangePasswordScreen'
 import ForgotPasswordScreen from './auth/ForgotPasswordScreen'
 import ResetPasswordScreen from './auth/ResetPasswordScreen'
+import VerifyEmailScreen from './auth/VerifyEmailScreen'
 import { RESET_PASSWORD_SUCCESS_MESSAGE } from './auth/messages'
 import { loginPathFor, safeSignedInRedirect } from './auth/next'
 import SessionErrorScreen from './auth/SessionErrorScreen'
@@ -83,6 +84,10 @@ export default function SessionApp({ initialState }: SessionAppProps) {
       setForceSignIn(true)
     }
     navigate('/login', { replace: true })
+  }
+
+  function handleVerified(user: User) {
+    setState({ status: 'signed_in', user })
   }
 
   async function handleSetupCompleted() {
@@ -160,6 +165,16 @@ export default function SessionApp({ initialState }: SessionAppProps) {
             />
           }
         />
+        <Route
+          path="verify-email"
+          element={
+            <VerifyEmailScreen
+              key={location.hash}
+              signedIn={false}
+              onVerified={() => undefined}
+            />
+          }
+        />
         {product.routes.map((route) => (
           <Route
             key={route.path}
@@ -186,6 +201,16 @@ export default function SessionApp({ initialState }: SessionAppProps) {
           <ResetPasswordScreen
             key={location.hash}
             onResetSuccess={handleResetSuccess}
+          />
+        }
+      />
+      <Route
+        path="verify-email"
+        element={
+          <VerifyEmailScreen
+            key={location.hash}
+            signedIn
+            onVerified={handleVerified}
           />
         }
       />

@@ -139,7 +139,7 @@ pub async fn complete(
         return Err(CompleteSetupError::Completed);
     }
 
-    let user = match auth::insert_user(&mut *transaction, email, password_hash).await {
+    let user = match auth::insert_verified_user(&mut *transaction, email, password_hash).await {
         Ok(user) => user,
         Err(error) if is_unique_violation(&error) => {
             transaction.rollback().await?;

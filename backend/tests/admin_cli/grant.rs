@@ -8,6 +8,32 @@ use crate::common::database::{setup_row, user_roles};
 use crate::support::{database_url, register, run, stderr, stdout};
 
 #[sqlx::test]
+async fn admin_grant_leaves_email_verification_untouched(pool: PgPool) {
+    let app = common::setup(pool.clone()).await;
+    let user_id = register(&app, "grant-verification@example.com").await;
+    let database_url = database_url(&pool).await;
+
+    let output = run(
+        &database_url,
+        &["admin", "grant", "grant-verification@example.com"],
+        "y\n",
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr was: {}",
+        stderr(&output)
+    );
+    let verified_at: Option<DateTime<chrono::Utc>> =
+        sqlx::query_scalar("select email_verified_at from users where id = $1")
+            .bind(user_id)
+            .fetch_one(&pool)
+            .await
+            .expect("email_verified_at");
+    assert!(verified_at.is_none());
+}
+
+#[sqlx::test]
 async fn confirmed_grant_shows_user_grants_admin_and_completes_pending_setup(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let user_id = register(&app, "granted@example.com").await;

@@ -17,6 +17,8 @@ pub const DEFAULT_LOGIN_LOCKOUT_SECS: u64 = 15 * 60;
 pub const DEFAULT_LOG_FILTER: &str = "info";
 pub const DEFAULT_PASSWORD_RESET_TTL_SECS: u64 = 30 * 60;
 pub const DEFAULT_PASSWORD_RESET_COOLDOWN_SECS: u64 = 60;
+pub const DEFAULT_EMAIL_VERIFICATION_TTL_SECS: u64 = 24 * 60 * 60;
+pub const DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS: u64 = 60;
 pub const DEFAULT_SMTP_PORT: u16 = 587;
 pub const DEFAULT_SMTP_TLS: &str = "starttls";
 
@@ -50,6 +52,21 @@ impl Default for PasswordResetConfig {
         Self {
             token_ttl: Duration::from_secs(DEFAULT_PASSWORD_RESET_TTL_SECS),
             cooldown: Duration::from_secs(DEFAULT_PASSWORD_RESET_COOLDOWN_SECS),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct EmailVerificationConfig {
+    pub token_ttl: Duration,
+    pub cooldown: Duration,
+}
+
+impl Default for EmailVerificationConfig {
+    fn default() -> Self {
+        Self {
+            token_ttl: Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_TTL_SECS),
+            cooldown: Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS),
         }
     }
 }
@@ -96,6 +113,7 @@ pub struct Config {
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
     pub password_reset: PasswordResetConfig,
+    pub email_verification: EmailVerificationConfig,
     pub smtp: Option<SmtpConfig>,
     pub metrics_bind_addr: Option<SocketAddr>,
 }
@@ -204,6 +222,19 @@ impl Config {
             )?,
         };
 
+        let email_verification = EmailVerificationConfig {
+            token_ttl: parse_timeout(
+                &lookup,
+                "EMAIL_VERIFICATION_TTL_SECS",
+                DEFAULT_EMAIL_VERIFICATION_TTL_SECS,
+            )?,
+            cooldown: parse_timeout(
+                &lookup,
+                "EMAIL_VERIFICATION_COOLDOWN_SECS",
+                DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS,
+            )?,
+        };
+
         let smtp = parse_smtp(&lookup)?;
 
         Ok(Self {
@@ -216,6 +247,7 @@ impl Config {
             session_absolute_timeout,
             throttle,
             password_reset,
+            email_verification,
             smtp,
             metrics_bind_addr,
         })

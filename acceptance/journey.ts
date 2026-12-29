@@ -3,6 +3,7 @@ import { AcceptanceRun, errorMessage, type Scenario } from './assertions'
 import { viewports, type Viewport } from './config'
 import { runAuthJourneySteps } from './main/auth'
 import { runChangePasswordJourney } from './main/change-password'
+import { runVerifyJourney } from './main/verify'
 import { closeRecordedPage, openRecordedPage } from './recording'
 
 export async function runMainJourneys(
@@ -70,6 +71,35 @@ async function runMainJourney(
       throw error
     } finally {
       await closeRecordedPage(recorded, scenario, changeScenarioName)
+    }
+  })
+
+  const verifyScenarioName = `verify-email-${viewport.label}`
+  await run.runScenario(verifyScenarioName, async (scenario) => {
+    const recorded = await openRecordedPage(
+      browser,
+      viewport,
+      verifyScenarioName,
+    )
+    try {
+      await runVerifyJourney(
+        scenario,
+        browser,
+        recorded.page,
+        viewport,
+        runId,
+      )
+    } catch (error) {
+      await scenario
+        .screenshot(recorded.page, `${verifyScenarioName}-failure`)
+        .catch((screenshotError) => {
+          console.error(
+            `    WARN could not capture failure screenshot: ${errorMessage(screenshotError)}`,
+          )
+        })
+      throw error
+    } finally {
+      await closeRecordedPage(recorded, scenario, verifyScenarioName)
     }
   })
 }

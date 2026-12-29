@@ -23,14 +23,16 @@ pub async fn setup_with_mail(pool: PgPool, mailer: &CaptureMailer) -> Router {
 }
 
 pub async fn request_reset_token(app: &Router, mailer: &CaptureMailer, email: &str) -> String {
-    let before = mailer.messages().len();
+    let before = mailer
+        .messages_matching(CaptureMailer::is_reset_message)
+        .len();
     let response = common::send(
         app,
         common::forgot_password_request_from(common::ip(200), email),
     )
     .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(before + 1).await;
+    let messages = mailer.wait_for_reset_matches(before + 1).await;
     let body = &messages.last().expect("reset message").body;
     let link = body
         .lines()

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        insert into users (email, password_hash)\n        values ($1, $2)\n        returning id, email, password_hash, password_version, created_at as \"created_at: DateTime<Utc>\"\n        ",
+  "query": "\n        insert into users (email, password_hash, email_verified_at)\n        values ($1, $2, case when $3 then now() else null end)\n        returning id, email, password_hash, password_version,\n            created_at as \"created_at: DateTime<Utc>\",\n            email_verified_at as \"email_verified_at: DateTime<Utc>\"\n        ",
   "describe": {
     "columns": [
       {
@@ -57,12 +57,24 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "email_verified_at: DateTime<Utc>",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_verified_at"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Text",
-        "Text"
+        "Text",
+        "Bool"
       ]
     },
     "nullable": [
@@ -70,8 +82,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "908abf5527bca01c4bac2821007215e2c48e56d8c06af66a2e64e786c5bc10dd"
+  "hash": "50620c2dd404db149c909b237199d095516381114399767ed7bafb9c994cbe8f"
 }

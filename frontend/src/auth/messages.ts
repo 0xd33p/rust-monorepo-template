@@ -19,6 +19,11 @@ export const INVALID_RESET_TOKEN_MESSAGE =
 export const RESET_PASSWORD_SUCCESS_MESSAGE =
   'Mật khẩu đã được đặt lại. Vui lòng đăng nhập bằng mật khẩu mới.'
 
+export const INVALID_VERIFICATION_LINK_MESSAGE =
+  'Liên kết xác minh email không hợp lệ, đã hết hạn hoặc đã được sử dụng.'
+
+export const VERIFICATION_SUCCESS_MESSAGE = 'Email của bạn đã được xác minh.'
+
 export const INVALID_CURRENT_PASSWORD_MESSAGE =
   'Mật khẩu hiện tại không đúng. Vui lòng thử lại.'
 
@@ -48,6 +53,20 @@ export function resetPasswordErrorMessage(error: unknown): UiError {
     error.field === 'new_password'
   ) {
     return { field: 'new_password', message: INVALID_PASSWORD_MESSAGE }
+  }
+  return authErrorMessage(error)
+}
+
+export function verifyEmailErrorMessage(error: unknown): UiError {
+  if (error instanceof ApiError && error.code === 'invalid_verification_token') {
+    return { field: 'token', message: INVALID_VERIFICATION_LINK_MESSAGE }
+  }
+  if (
+    error instanceof ApiError &&
+    error.code === 'validation_error' &&
+    error.field === 'token'
+  ) {
+    return { field: 'token', message: INVALID_VERIFICATION_LINK_MESSAGE }
   }
   return authErrorMessage(error)
 }
