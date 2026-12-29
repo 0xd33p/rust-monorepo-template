@@ -10,6 +10,7 @@ on:
       - 'docs/ARCHITECTURE.md'
       - 'package.json'
       - 'bun.lock'
+      - 'commitlint.config.ts'
       - 'rust-toolchain.toml'
       - 'rustfmt.toml'
       - '.github/workflows/sample-product.yml'
@@ -21,6 +22,7 @@ on:
       - 'docs/ARCHITECTURE.md'
       - 'package.json'
       - 'bun.lock'
+      - 'commitlint.config.ts'
       - 'rust-toolchain.toml'
       - 'rustfmt.toml'
       - '.github/workflows/sample-product.yml'
@@ -52,6 +54,9 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/backend/target
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt

@@ -175,7 +175,7 @@ bun run acceptance
 bun run sample-product
 ```
 
-`bun run acceptance` starts the real PostgreSQL, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree.
+`bun run acceptance` starts the real PostgreSQL, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 

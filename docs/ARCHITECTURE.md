@@ -55,7 +55,7 @@ This section maps the repository by architectural layer and major functional are
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys and sample-product check
 │   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts, commitlint.test.ts
-│   ├── sample-product/      # Temporary-copy sample product generator, boundary check, and runner
+│   ├── sample-product/      # Sample product generator, boundary check, previous-release merge/upgrade check, and runner
 │   ├── recording.ts, assertions.ts, api.ts, config.ts, database.ts
 │   ├── onboarding.ts, onboarding/
 │   ├── admin.ts, admin/
@@ -639,7 +639,7 @@ bun run test
 bun run sample-product
 ```
 
-The check copies the current files to a temporary directory, applies the documented forward-only Notes removal, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend, frontend, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; the check asserts the source repository's git status is unchanged and removes the temporary copy and throwaway database. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19.
+The command runs two checks in temporary copies and leaves the working tree unchanged. The fresh check copies the current files, applies the documented forward-only Notes removal, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend, frontend, and root checks. From the second release onward, the upgrade check uses the previous release tag when one is reachable (skipping only on the first release tag with a clean tree): it creates the sample product from that tag, migrates its database with existing Users, Roles, and `projects` data, merges the candidate with a merge commit while failing on any conflict in a template-owned file and resolving product-owned or generated cache conflicts, applies candidate migrations to the existing database, regenerates the SQLx offline cache instead of merging it, starts the upgraded backend against that database, verifies the existing data, and runs the upgraded backend, frontend, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; failures name the failing step, and the check removes its temporary copies and throwaway databases. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19 and fetches full Git history and tags.
 
 ### Downstream products
 
@@ -697,7 +697,7 @@ Push the branch and open the pull request. Merge it with a merge commit; never s
 
 #### Release a Template version
 
-Release only after all checks pass on `main`. Tag the semantic version (`git tag -a vX.Y.Z -m vX.Y.Z`) and publish a GitHub Release whose notes cover:
+Release only after all checks pass on `main`, including `bun run sample-product` (and its CI workflow), which proves the candidate upgrades a product created from the previous release tag. Tag the semantic version (`git tag -a vX.Y.Z -m vX.Y.Z`) and publish a GitHub Release whose notes cover:
 
 - **Security fixes:** advisories addressed, dependency updates, and any accepted audit exceptions.
 - **Migrations:** new Template migrations and what a product migration must do.
