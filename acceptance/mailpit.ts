@@ -102,3 +102,22 @@ export function resetTokenFromMessage(message: MailpitMessage): string {
   }
   return token
 }
+
+export function verificationLinkFromMessage(message: MailpitMessage): string {
+  const match = message.Text.match(
+    /https?:\/\/[^\s]+\/verify-email#token=[A-Za-z0-9_-]+/,
+  )
+  if (!match) {
+    throw new Error(`verification link missing from email body: ${message.Text}`)
+  }
+  return match[0]
+}
+
+export function verificationTokenFromMessage(message: MailpitMessage): string {
+  const link = verificationLinkFromMessage(message)
+  const token = link.split('#token=')[1]
+  if (!token) {
+    throw new Error(`verification token missing from link: ${link}`)
+  }
+  return token
+}

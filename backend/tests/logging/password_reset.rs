@@ -49,7 +49,7 @@ async fn password_reset_logs_omit_token_password_and_email(pool: PgPool) {
             .status,
         StatusCode::NO_CONTENT
     );
-    let messages = mailer.wait_for_messages(1).await;
+    let messages = mailer.wait_for_reset_matches(1).await;
     let token = token_from_message(&messages[0]);
     let stored_hash: String =
         sqlx::query_scalar("select token_hash from password_reset_tokens where user_id = $1")

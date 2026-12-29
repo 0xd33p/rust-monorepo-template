@@ -67,11 +67,22 @@ async fn forgot_returns_generic_204_and_sends_vietnamese_fragment_link(pool: PgP
     )
     .await;
     let user_id = register_user(&app, "  Person@Example.com  ").await;
+    mailer
+        .wait_for_matches(CaptureMailer::is_verification_message, 1)
+        .await;
+    let attempts_after_registration = mailer.attempts();
 
     let unknown = common::send(&app, common::forgot_password_request("nobody@example.com")).await;
     assert_eq!(unknown.status, StatusCode::NO_CONTENT);
     assert!(unknown.body.is_empty());
-    assert_eq!(mailer.attempts(), 0);
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(mailer.attempts(), attempts_after_registration);
+    assert_eq!(
+        mailer
+            .messages_matching(CaptureMailer::is_reset_message)
+            .len(),
+        0
+    );
 
     let known = common::send(
         &app,
@@ -86,7 +97,7 @@ async fn forgot_returns_generic_204_and_sends_vietnamese_fragment_link(pool: PgP
         "known and unknown responses must be identical"
     );
 
-    let messages = mailer.wait_for_messages(1).await;
+    let messages = mailer.wait_for_reset_matches(1).await;
     assert_eq!(messages.len(), 1);
     let message = &messages[0];
     assert_eq!(message.to, "person@example.com");
@@ -128,6 +139,10 @@ async fn forgot_rejects_invalid_email_before_lookup_or_delivery(pool: PgPool) {
     )
     .await;
     register_user(&app, "existing@example.com").await;
+    mailer
+        .wait_for_matches(CaptureMailer::is_verification_message, 1)
+        .await;
+    let attempts_after_registration = mailer.attempts();
 
     let overlong = format!("{}@example.com", "a".repeat(243));
     for email in [
@@ -146,7 +161,8 @@ async fn forgot_rejects_invalid_email_before_lookup_or_delivery(pool: PgPool) {
         assert_eq!(body["error"]["field"], "email");
     }
 
-    assert_eq!(mailer.attempts(), 0);
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(mailer.attempts(), attempts_after_registration);
     let token_count: i64 = sqlx::query_scalar("select count(*) from password_reset_tokens")
         .fetch_one(&pool)
         .await
@@ -223,9 +239,10 @@ async fn cooldown_suppresses_resend_and_later_request_replaces_token(pool: PgPoo
     )
     .await;
     assert_eq!(first.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(1).await;
+    let messages = mailer.wait_for_reset_matches(1).await;
     let (_, first_token) = token_from_message(&messages[0]);
     let first_hash = hash_token(&first_token);
+    let attempts_after_first = mailer.attempts();
 
     let suppressed = common::send(
         &app,
@@ -235,8 +252,13 @@ async fn cooldown_suppresses_resend_and_later_request_replaces_token(pool: PgPoo
     assert_eq!(suppressed.status, StatusCode::NO_CONTENT);
     assert!(suppressed.body.is_empty());
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(mailer.attempts(), 1);
-    assert_eq!(mailer.messages().len(), 1);
+    assert_eq!(mailer.attempts(), attempts_after_first);
+    assert_eq!(
+        mailer
+            .messages_matching(CaptureMailer::is_reset_message)
+            .len(),
+        1
+    );
 
     sqlx::query(
         "update password_reset_tokens set created_at = created_at - interval '2 minutes' where user_id = $1",
@@ -252,7 +274,7 @@ async fn cooldown_suppresses_resend_and_later_request_replaces_token(pool: PgPoo
     )
     .await;
     assert_eq!(second.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(2).await;
+    let messages = mailer.wait_for_reset_matches(2).await;
     assert_eq!(messages.len(), 2);
     let (_, second_token) = token_from_message(&messages[1]);
     assert_ne!(second_token, first_token);
@@ -313,6 +335,8 @@ async fn delivery_failure_still_returns_204_and_logs_without_secrets(pool: PgPoo
     .await;
     let email = "delivery-secret@example.com";
     register_user(&app, email).await;
+    mailer.wait_for_attempts(1).await;
+    let attempts_before = mailer.attempts();
 
     let _log_guard = LOG_CAPTURE_LOCK.lock().await;
     let (buffer, _guard) = capture_logs();
@@ -322,7 +346,7 @@ async fn delivery_failure_still_returns_204_and_logs_without_secrets(pool: PgPoo
         .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
     assert!(response.body.is_empty());
-    mailer.wait_for_attempts(1).await;
+    mailer.wait_for_attempts(attempts_before + 1).await;
     tokio::time::sleep(Duration::from_millis(20)).await;
 
     let logs = buffer.contents();
@@ -358,7 +382,7 @@ async fn successful_delivery_does_not_log_email_token_or_link(pool: PgPool) {
         .with_current_subscriber()
         .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(1).await;
+    let messages = mailer.wait_for_reset_matches(1).await;
     let (link, token) = token_from_message(&messages[0]);
     tokio::time::sleep(Duration::from_millis(20)).await;
 
@@ -392,7 +416,7 @@ async fn expired_reset_tokens_are_removed_by_background_cleanup(pool: PgPool) {
         let response = common::send(&app, common::forgot_password_request(email)).await;
         assert_eq!(response.status, StatusCode::NO_CONTENT);
     }
-    mailer.wait_for_messages(2).await;
+    mailer.wait_for_reset_matches(2).await;
 
     sqlx::query(
         r#"
@@ -470,7 +494,7 @@ async fn forgot_records_fixed_database_operation_without_sensitive_data(pool: Pg
 
     let response = common::send(&app, common::forgot_password_request(email)).await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(1).await;
+    let messages = mailer.wait_for_reset_matches(1).await;
     let (link, token) = token_from_message(&messages[0]);
 
     let overview = common::send(

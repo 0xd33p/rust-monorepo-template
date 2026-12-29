@@ -115,6 +115,15 @@ impl AppError {
         .with_field("token")
     }
 
+    pub fn invalid_verification_token() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_verification_token",
+            "The verification token is invalid or has expired.",
+        )
+        .with_field("token")
+    }
+
     pub fn invalid_current_password() -> Self {
         Self::new(
             StatusCode::BAD_REQUEST,

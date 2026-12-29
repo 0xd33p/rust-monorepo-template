@@ -106,7 +106,7 @@ async fn reset_records_fixed_database_operation_without_sensitive_data(pool: PgP
     )
     .await;
     assert_eq!(forgot.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(1).await;
+    let messages = mailer.wait_for_reset_matches(1).await;
     let (link, token) = crate::support::token_from_message(&messages[0]);
     let new_password = "Brand New Password 2026!!";
     let reset = common::send(

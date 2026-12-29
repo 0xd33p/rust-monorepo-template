@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        insert into email_verification_tokens (user_id, token_hash, created_at, expires_at)\n        values (\n            $1,\n            $2,\n            now(),\n            now() + ($3::bigint::double precision * interval '1 second')\n        )\n        on conflict (user_id) do update\n        set token_hash = excluded.token_hash,\n            created_at = excluded.created_at,\n            expires_at = excluded.expires_at\n        where email_verification_tokens.created_at\n            <= now() - ($4::bigint::double precision * interval '1 second')\n        returning expires_at as \"expires_at: DateTime<Utc>\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "expires_at: DateTime<Utc>",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "email_verification_tokens",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c4443c88aae980daebb8eafd1b51fa597ce9870887deb7d1654b8223ff56daa0"
+}

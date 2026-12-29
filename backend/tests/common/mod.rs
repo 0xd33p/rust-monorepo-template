@@ -17,7 +17,7 @@ use app_backend::{
     app,
     config::{
         DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS,
-        PasswordResetConfig, ThrottleConfig,
+        EmailVerificationConfig, PasswordResetConfig, ThrottleConfig,
     },
     db,
     features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
@@ -120,6 +120,7 @@ fn state_with_settings(
         session_absolute_timeout,
         throttle,
         password_reset: PasswordResetConfig::default(),
+        email_verification: EmailVerificationConfig::default(),
         mail: None,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
         monitoring,
@@ -143,6 +144,30 @@ pub async fn setup_with_password_reset(
     mail: Option<Arc<dyn MailSender>>,
 ) -> Router {
     setup_router(state_with_password_reset(pool, password_reset, mail)).await
+}
+
+pub fn state_with_email_verification(
+    pool: PgPool,
+    email_verification: EmailVerificationConfig,
+    mail: Option<Arc<dyn MailSender>>,
+) -> AppState {
+    let mut state = state(pool);
+    state.email_verification = email_verification;
+    state.mail = mail;
+    state
+}
+
+pub async fn setup_with_email_verification(
+    pool: PgPool,
+    email_verification: EmailVerificationConfig,
+    mail: Option<Arc<dyn MailSender>>,
+) -> Router {
+    setup_router(state_with_email_verification(
+        pool,
+        email_verification,
+        mail,
+    ))
+    .await
 }
 
 pub async fn setup_with_monitoring_and_mail(
@@ -357,6 +382,49 @@ pub fn reset_password_request_from(ip: IpAddr, token: &str, new_password: &str) 
         json!({ "token": token, "new_password": new_password }).to_string(),
     ))
     .expect("valid request")
+}
+
+pub fn verify_email_request(token: &str) -> Request<Body> {
+    verify_email_request_from(default_ip(), token)
+}
+
+pub fn verify_email_request_from(ip: IpAddr, token: &str) -> Request<Body> {
+    verify_email_body_request_from(ip, json!({ "token": token }).to_string())
+}
+
+pub fn verify_email_body_request(body: impl Into<String>) -> Request<Body> {
+    verify_email_body_request_from(default_ip(), body)
+}
+
+pub fn verify_email_body_request_from(ip: IpAddr, body: impl Into<String>) -> Request<Body> {
+    with_ip(
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/verify-email")
+            .header(CONTENT_TYPE, "application/json")
+            .header(ORIGIN, APP_ORIGIN)
+            .header("x-csrf", "1")
+            .header("sec-fetch-site", "same-origin"),
+        ip,
+    )
+    .body(Body::from(body.into()))
+    .expect("valid request")
+}
+
+pub fn verify_email_request_with_cookie(token: &str, cookie: Option<&str>) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/auth/verify-email")
+        .header(CONTENT_TYPE, "application/json")
+        .header(ORIGIN, APP_ORIGIN)
+        .header("x-csrf", "1")
+        .header("sec-fetch-site", "same-origin");
+    if let Some(cookie) = cookie {
+        builder = builder.header(COOKIE, cookie);
+    }
+    with_ip(builder, default_ip())
+        .body(Body::from(json!({ "token": token }).to_string()))
+        .expect("valid request")
 }
 
 pub fn change_password_request(

@@ -29,13 +29,14 @@ async fn me_includes_sorted_effective_permission_codes(pool: PgPool) {
         body["permissions"],
         json!(member_permission_codes(&pool).await)
     );
+    assert_eq!(body["email_verified"], false);
     assert_eq!(
         body.as_object()
             .expect("object")
             .keys()
             .cloned()
             .collect::<Vec<_>>(),
-        vec!["created_at", "email", "id", "permissions"]
+        vec!["created_at", "email", "email_verified", "id", "permissions"]
     );
 
     let reader = create_role(

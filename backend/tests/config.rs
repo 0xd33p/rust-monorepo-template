@@ -1,8 +1,9 @@
 use std::{collections::HashMap, env::VarError, time::Duration};
 
 use app_backend::config::{
-    Config, ConfigError, DEFAULT_PASSWORD_RESET_COOLDOWN_SECS, DEFAULT_PASSWORD_RESET_TTL_SECS,
-    SmtpTls,
+    Config, ConfigError, DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS,
+    DEFAULT_EMAIL_VERIFICATION_TTL_SECS, DEFAULT_PASSWORD_RESET_COOLDOWN_SECS,
+    DEFAULT_PASSWORD_RESET_TTL_SECS, SmtpTls,
 };
 
 fn config_with(pairs: &[(&str, &str)]) -> Result<Config, ConfigError> {
@@ -32,6 +33,19 @@ fn absent_smtp_disables_mail_and_applies_password_reset_defaults() {
     );
     assert_eq!(config.password_reset.token_ttl, Duration::from_secs(1800));
     assert_eq!(config.password_reset.cooldown, Duration::from_secs(60));
+    assert_eq!(
+        config.email_verification.token_ttl,
+        Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_TTL_SECS)
+    );
+    assert_eq!(
+        config.email_verification.cooldown,
+        Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS)
+    );
+    assert_eq!(
+        config.email_verification.token_ttl,
+        Duration::from_secs(86400)
+    );
+    assert_eq!(config.email_verification.cooldown, Duration::from_secs(60));
 }
 
 #[test]
@@ -204,6 +218,34 @@ fn password_reset_ttl_and_cooldown_parse_and_reject_invalid_values() {
         ("PASSWORD_RESET_COOLDOWN_SECS", "abc"),
     ] {
         let error = config_with(&[(name, invalid)]).expect_err("invalid reset duration");
+        assert!(matches!(
+            error,
+            ConfigError::Invalid { name: error_name, .. } if error_name == name
+        ));
+        assert!(error.to_string().contains(name));
+    }
+}
+
+#[test]
+fn email_verification_ttl_and_cooldown_parse_and_reject_invalid_values() {
+    let config = config_with(&[
+        ("EMAIL_VERIFICATION_TTL_SECS", "7200"),
+        ("EMAIL_VERIFICATION_COOLDOWN_SECS", "30"),
+    ])
+    .expect("custom email verification config");
+    assert_eq!(
+        config.email_verification.token_ttl,
+        Duration::from_secs(7200)
+    );
+    assert_eq!(config.email_verification.cooldown, Duration::from_secs(30));
+
+    for (name, invalid) in [
+        ("EMAIL_VERIFICATION_TTL_SECS", "0"),
+        ("EMAIL_VERIFICATION_TTL_SECS", "abc"),
+        ("EMAIL_VERIFICATION_COOLDOWN_SECS", "0"),
+        ("EMAIL_VERIFICATION_COOLDOWN_SECS", "abc"),
+    ] {
+        let error = config_with(&[(name, invalid)]).expect_err("invalid verification duration");
         assert!(matches!(
             error,
             ConfigError::Invalid { name: error_name, .. } if error_name == name

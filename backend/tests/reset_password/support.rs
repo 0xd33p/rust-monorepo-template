@@ -61,14 +61,16 @@ pub async fn request_reset_token(
     email: &str,
     ip_last_octet: u8,
 ) -> String {
-    let before = mailer.messages().len();
+    let before = mailer
+        .messages_matching(CaptureMailer::is_reset_message)
+        .len();
     let response = common::send(
         app,
         common::forgot_password_request_from(common::ip(ip_last_octet), email),
     )
     .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
-    let messages = mailer.wait_for_messages(before + 1).await;
+    let messages = mailer.wait_for_reset_matches(before + 1).await;
     token_from_message(messages.last().expect("reset message")).1
 }
 

@@ -4,6 +4,7 @@ export interface User {
   id: string
   email: string
   created_at: string
+  email_verified: boolean
   permissions: string[]
 }
 
@@ -23,6 +24,10 @@ export interface ResetPasswordInput {
   new_password: string
 }
 
+export interface VerifyEmailInput {
+  token: string
+}
+
 export interface ChangePasswordInput {
   current_password: string
   new_password: string
@@ -33,12 +38,14 @@ export function parseUserSummary(body: unknown, status: number): User {
     isRecord(body) &&
     typeof body.id === 'string' &&
     typeof body.email === 'string' &&
-    typeof body.created_at === 'string'
+    typeof body.created_at === 'string' &&
+    typeof body.email_verified === 'boolean'
   ) {
     return {
       id: body.id,
       email: body.email,
       created_at: body.created_at,
+      email_verified: body.email_verified,
       permissions: [],
     }
   }
@@ -136,6 +143,13 @@ export function resetPassword(input: ResetPasswordInput): Promise<void> {
       token: input.token,
       new_password: input.new_password,
     }),
+  )
+}
+
+export function verifyEmail(input: VerifyEmailInput): Promise<void> {
+  return postNoContent(
+    '/api/auth/verify-email',
+    JSON.stringify({ token: input.token }),
   )
 }
 

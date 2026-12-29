@@ -3,7 +3,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
-    config::{Config, ConfigError, PasswordResetConfig, ThrottleConfig},
+    config::{Config, ConfigError, EmailVerificationConfig, PasswordResetConfig, ThrottleConfig},
     features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
     mail::{MailSender, SmtpMailer},
 };
@@ -17,6 +17,7 @@ pub struct AppState {
     pub session_absolute_timeout: std::time::Duration,
     pub throttle: ThrottleConfig,
     pub password_reset: PasswordResetConfig,
+    pub email_verification: EmailVerificationConfig,
     pub mail: Option<Arc<dyn MailSender>>,
     pub auth_ip_limiter: Arc<AuthIpLimiter>,
     pub monitoring: Monitoring,
@@ -37,6 +38,7 @@ impl AppState {
             session_absolute_timeout: config.session_absolute_timeout,
             throttle: config.throttle.clone(),
             password_reset: config.password_reset.clone(),
+            email_verification: config.email_verification.clone(),
             mail,
             auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
             monitoring,
