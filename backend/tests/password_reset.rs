@@ -20,6 +20,7 @@ use common::{logging::LogBuffer, mail::CaptureMailer};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use tracing::instrument::WithSubscriber;
 use uuid::Uuid;
 
 fn reset_config(token_ttl_secs: u64, cooldown_secs: u64) -> PasswordResetConfig {
@@ -321,7 +322,9 @@ async fn delivery_failure_still_returns_204_and_logs_without_secrets(pool: PgPoo
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    let response = common::send(&app, common::forgot_password_request(email)).await;
+    let response = common::send(&app, common::forgot_password_request(email))
+        .with_current_subscriber()
+        .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
     assert!(response.body.is_empty());
     mailer.wait_for_attempts(1).await;
@@ -361,7 +364,9 @@ async fn successful_delivery_does_not_log_email_token_or_link(pool: PgPool) {
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    let response = common::send(&app, common::forgot_password_request(email)).await;
+    let response = common::send(&app, common::forgot_password_request(email))
+        .with_current_subscriber()
+        .await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
     let messages = mailer.wait_for_messages(1).await;
     let (link, token) = token_from_message(&messages[0]);
