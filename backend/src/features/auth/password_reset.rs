@@ -6,6 +6,7 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use tracing::instrument::WithSubscriber;
 use uuid::Uuid;
 
 use super::{user, validation};
@@ -84,11 +85,14 @@ async fn request_reset(
             state.password_reset.token_ttl,
         );
         let mailer = Arc::clone(&mail);
-        tokio::spawn(async move {
-            if mailer.send(message).await.is_err() {
-                tracing::error!("password reset email delivery failed");
+        tokio::spawn(
+            async move {
+                if mailer.send(message).await.is_err() {
+                    tracing::error!("password reset email delivery failed");
+                }
             }
-        });
+            .with_current_subscriber(),
+        );
     }
 
     Ok(StatusCode::NO_CONTENT)
