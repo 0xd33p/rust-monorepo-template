@@ -5,13 +5,16 @@ use sqlx::PgPool;
 use tracing::instrument::WithSubscriber;
 use uuid::Uuid;
 
-use super::{build_email, generate_token, hash_token, verification_link};
+use super::{
+    mail::build_email,
+    token::{generate_token, hash_token, verification_link},
+};
 use crate::{
     features::{auth::User, monitoring::TemplateDatabaseOperation},
     state::AppState,
 };
 
-pub async fn store_token(
+pub(super) async fn store_token(
     pool: &PgPool,
     user_id: Uuid,
     token_hash: &str,

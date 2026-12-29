@@ -1,5 +1,5 @@
 import { Suspense, use, useState, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { fetchCurrentUser, verifyEmail, type User } from '../api/auth'
 import { useProduct } from '../productContext'
 import {
@@ -87,9 +87,9 @@ function VerificationCard({ linkTo, linkLabel, children }: CardProps) {
         </header>
         <div className="auth-form">{children}</div>
         <p className="auth-switch">
-          <Link className="auth-link" to={linkTo}>
+          <a className="auth-link" href={linkTo}>
             {linkLabel}
-          </Link>
+          </a>
         </p>
       </section>
     </main>

@@ -449,7 +449,7 @@ commit;
 ### Authentication scope
 
 - Local email/password only. MFA, passkeys, OIDC, and social login are out of MVP scope.
-- Email verification records a verified state in `users.email_verified_at` and exposes `email_verified` in auth payloads. Registration creates an unverified User, signs them in, and, when SMTP is configured, emails a Vietnamese 24-hour single-use `/verify-email#token=...` link stored only as a SHA-256 hash; setup creates the first admin verified and the migration backfills existing Users as verified. `POST /api/auth/verify-email` consumes the token atomically, sets the verified state, and works with or without a session; `/verify-email` confirms the link in the browser whether signed out or signed in. An in-app unverified notice, resend endpoint, and auto-delete of unverified Users are not built yet.
+- Email verification records a verified state in `users.email_verified_at` and exposes `email_verified` in auth payloads. Registration creates an unverified User, signs them in, and, when SMTP is configured, emails a Vietnamese 24-hour single-use `/verify-email#token=...` link stored only as a SHA-256 hash; setup creates the first admin verified and the migration backfills existing Users as verified. `POST /api/auth/verify-email` consumes the token atomically, sets the verified state, and works with or without a session; `/verify-email` confirms the link in the browser whether signed out or signed in.
 - Password reset is available through optional SMTP with Vietnamese `/forgot-password` and `/reset-password` screens, hashed single-use token storage, resend cooldown, expiry cleanup, and generic responses. Signed-in password change is available at `/change-password` and `POST /api/auth/password/change`, keeps the current session (including admin scope) while revoking every other session, counts wrong current-password attempts toward the persisted lockout, and clears reset tokens on success.
 - Available: first-run onboarding, operator `admin grant` recovery CLI, and a separate `/admin` portal with fresh admin sign-in, role management, User role assignment, and monitoring through the API and Vietnamese admin screens, with protected-owner and last-admin guards enforced on the server.
 
@@ -767,7 +767,6 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
 - The monitoring screen shows the live HTTP snapshot, computed critical/warning alerts, bounded history charts and window selector, process and database pool telemetry, database operation telemetry, auth outcome counters, session cleanup status, and endpoint breakdown; alert thresholds remain code constants until a follow-up makes them configurable.
-- Email verification follow-ups: the in-app unverified notice, resend-verification endpoint with its 60-second cooldown, and cleanup of unverified Users older than 24 hours are not built yet.
 - Out of MVP auth scope: MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.

@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::mail::MailMessage;
 
-pub fn build_email(
+pub(super) fn build_email(
     to: &str,
     verification_link: &str,
     expires_at: DateTime<Utc>,

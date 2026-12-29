@@ -2,7 +2,7 @@ use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
 use sqlx::PgPool;
 
-use super::{hash_token, is_well_formed};
+use super::token::{hash_token, is_well_formed};
 use crate::{
     error::AppError, extract::ApiJson, features::monitoring::TemplateDatabaseOperation,
     state::AppState,
