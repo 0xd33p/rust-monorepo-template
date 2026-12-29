@@ -1,64 +1,21 @@
-mod common;
-
 use std::sync::Arc;
 
 use app_backend::{
     background::run_cleanup_cycle, config::EmailVerificationConfig,
     features::monitoring::Monitoring, mail::MailSender,
 };
-use axum::{Router, http::StatusCode};
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use common::mail::CaptureMailer;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn register(app: &Router, email: &str, ip_octet: u8) -> (Uuid, String) {
-    let response = common::send(
-        app,
-        common::register_request_from(common::ip(ip_octet), email, common::VALID_PASSWORD),
-    )
-    .await;
-    assert_eq!(response.status, StatusCode::CREATED);
-    let id = Uuid::parse_str(response.json()["id"].as_str().expect("user id")).expect("valid UUID");
-    (id, response.session_cookie_pair())
-}
-
-async fn backdate_user_created_at(pool: &PgPool, user_id: Uuid, interval: &str) {
-    sqlx::query("update users set created_at = now() - $2::interval where id = $1")
-        .bind(user_id)
-        .bind(interval)
-        .execute(pool)
-        .await
-        .expect("backdate user created_at");
-}
-
-async fn user_exists(pool: &PgPool, user_id: Uuid) -> bool {
-    sqlx::query_scalar("select exists (select 1 from users where id = $1)")
-        .bind(user_id)
-        .fetch_one(pool)
-        .await
-        .expect("user existence")
-}
-
-async fn count_for(pool: &PgPool, table: &str, column: &str, user_id: Uuid) -> i64 {
-    let query = match (table, column) {
-        ("user_roles", "user_id") => "select count(*) from user_roles where user_id = $1",
-        ("notes", "owner_id") => "select count(*) from notes where owner_id = $1",
-        ("login_throttle", "user_id") => "select count(*) from login_throttle where user_id = $1",
-        ("password_reset_tokens", "user_id") => {
-            "select count(*) from password_reset_tokens where user_id = $1"
-        }
-        ("email_verification_tokens", "user_id") => {
-            "select count(*) from email_verification_tokens where user_id = $1"
-        }
-        _ => panic!("unsupported row count for {table}.{column}"),
-    };
-    sqlx::query_scalar(query)
-        .bind(user_id)
-        .fetch_one(pool)
-        .await
-        .expect("row count")
-}
+use crate::{
+    common,
+    support::{
+        DEPENDENTS, VERIFICATION_TOKENS, backdate_user_created_at, count, register, user_exists,
+    },
+};
 
 #[sqlx::test]
 async fn cleanup_deletes_only_unverified_users_older_than_24_hours(pool: PgPool) {
@@ -127,19 +84,8 @@ async fn cleanup_cascades_roles_notes_throttle_and_tokens(pool: PgPool) {
     .await
     .expect("seed verification token");
 
-    let seeded = [
-        ("user_roles", "user_id"),
-        ("notes", "owner_id"),
-        ("login_throttle", "user_id"),
-        ("password_reset_tokens", "user_id"),
-        ("email_verification_tokens", "user_id"),
-    ];
-    for (table, column) in seeded {
-        assert_eq!(
-            count_for(&pool, table, column, old_id).await,
-            1,
-            "seed for {table}"
-        );
+    for (table, query) in DEPENDENTS {
+        assert_eq!(count(&pool, query, old_id).await, 1, "seed for {table}");
     }
 
     backdate_user_created_at(&pool, old_id, "25 hours").await;
@@ -147,9 +93,9 @@ async fn cleanup_cascades_roles_notes_throttle_and_tokens(pool: PgPool) {
     run_cleanup_cycle(&pool, &monitoring).await;
 
     assert!(!user_exists(&pool, old_id).await);
-    for (table, column) in seeded {
+    for (table, query) in DEPENDENTS {
         assert_eq!(
-            count_for(&pool, table, column, old_id).await,
+            count(&pool, query, old_id).await,
             0,
             "cascade must remove {table} rows"
         );
@@ -189,10 +135,7 @@ async fn deleted_unverified_email_can_register_again_with_fresh_lifecycle(pool: 
     let monitoring = Monitoring::with_pool(pool.clone());
     run_cleanup_cycle(&pool, &monitoring).await;
     assert!(!user_exists(&pool, first_id).await);
-    assert_eq!(
-        count_for(&pool, "email_verification_tokens", "user_id", first_id).await,
-        0
-    );
+    assert_eq!(count(&pool, VERIFICATION_TOKENS, first_id).await, 0);
 
     let response = common::send(
         &app,
@@ -217,65 +160,10 @@ async fn deleted_unverified_email_can_register_again_with_fresh_lifecycle(pool: 
         vec!["member".to_owned()]
     );
     mailer.wait_for_messages(2).await;
-    assert_eq!(
-        count_for(&pool, "email_verification_tokens", "user_id", second_id).await,
-        1
-    );
+    assert_eq!(count(&pool, VERIFICATION_TOKENS, second_id).await, 1);
 
     let cookie = response.session_cookie_pair();
     let me = common::send(&app, common::me_request(Some(&cookie))).await;
     assert_eq!(me.status, StatusCode::OK);
     assert_eq!(me.json()["email_verified"], false);
-}
-
-#[sqlx::test]
-async fn cleanup_cycle_removes_expired_sessions_reset_tokens_and_unverified_users(pool: PgPool) {
-    let app = common::setup(pool.clone()).await;
-    let (old_id, _) = register(&app, "cycle-old-user@example.com", 2).await;
-    let (expired_token_id, _) = register(&app, "cycle-expired-token@example.com", 3).await;
-    let (active_token_id, _) = register(&app, "cycle-active-token@example.com", 4).await;
-
-    sqlx::query("update tower_sessions.session set expiry_date = now() - interval '1 hour'")
-        .execute(&pool)
-        .await
-        .expect("expire sessions");
-    sqlx::query(
-        "insert into password_reset_tokens (user_id, token_hash, created_at, expires_at) values ($1, $2, now() - interval '2 hours', now() - interval '1 hour')",
-    )
-    .bind(expired_token_id)
-    .bind("c".repeat(64))
-    .execute(&pool)
-    .await
-    .expect("seed expired reset token");
-    sqlx::query(
-        "insert into password_reset_tokens (user_id, token_hash, created_at, expires_at) values ($1, $2, now(), now() + interval '1 hour')",
-    )
-    .bind(active_token_id)
-    .bind("d".repeat(64))
-    .execute(&pool)
-    .await
-    .expect("seed active reset token");
-    backdate_user_created_at(&pool, old_id, "25 hours").await;
-
-    let monitoring = Monitoring::with_pool(pool.clone());
-    run_cleanup_cycle(&pool, &monitoring).await;
-
-    assert!(!user_exists(&pool, old_id).await);
-    assert!(user_exists(&pool, expired_token_id).await);
-    assert!(user_exists(&pool, active_token_id).await);
-    let session_count: i64 = sqlx::query_scalar("select count(*) from tower_sessions.session")
-        .fetch_one(&pool)
-        .await
-        .expect("session count");
-    assert_eq!(session_count, 0, "expired sessions must be removed");
-    assert_eq!(
-        count_for(&pool, "password_reset_tokens", "user_id", expired_token_id).await,
-        0,
-        "expired reset tokens must be removed"
-    );
-    assert_eq!(
-        count_for(&pool, "password_reset_tokens", "user_id", active_token_id).await,
-        1,
-        "active reset tokens must survive"
-    );
 }
