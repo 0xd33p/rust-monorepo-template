@@ -21,6 +21,7 @@ use crate::{
 
 mod backend;
 pub mod password;
+mod password_change;
 pub mod password_reset;
 pub mod session;
 pub mod throttle;
@@ -54,6 +55,10 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/admin/session",
             get(admin_session).post(admin_login).delete(admin_logout),
+        )
+        .route(
+            "/auth/password/change",
+            post(password_change::change_password),
         )
         .merge(password_reset::routes())
         .layer(middleware::from_fn_with_state(state, throttle::limit_by_ip))

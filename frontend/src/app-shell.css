@@ -48,6 +48,15 @@
     white-space: nowrap;
   }
 
+  .header-link {
+    flex-shrink: 0;
+    color: #1c6b45;
+    font-size: 0.94rem;
+    font-weight: 700;
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+
   .shell-error {
     margin: 12px clamp(16px, 5vw, 56px) 0;
   }
@@ -66,12 +75,14 @@
     }
 
     .user {
+      flex-wrap: wrap;
       width: 100%;
       justify-content: space-between;
     }
 
     .user-email {
-      max-width: calc(100% - 126px);
+      flex-basis: 100%;
+      max-width: 100%;
     }
   }
 }

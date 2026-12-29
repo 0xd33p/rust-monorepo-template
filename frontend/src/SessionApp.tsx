@@ -9,6 +9,7 @@ import {
 import type { User } from './api/auth'
 import { SESSION_EXPIRED_MESSAGE } from './api/messages'
 import AuthScreen, { type AuthMode } from './auth/AuthScreen'
+import ChangePasswordScreen from './auth/ChangePasswordScreen'
 import ForgotPasswordScreen from './auth/ForgotPasswordScreen'
 import ResetPasswordScreen from './auth/ResetPasswordScreen'
 import { RESET_PASSWORD_SUCCESS_MESSAGE } from './auth/messages'
@@ -149,6 +150,7 @@ export default function SessionApp({ initialState }: SessionAppProps) {
           }
         />
         <Route path="forgot-password" element={<ForgotPasswordScreen />} />
+        <Route path="change-password" element={<Navigate to="/login" replace />} />
         <Route
           path="reset-password"
           element={
@@ -172,6 +174,12 @@ export default function SessionApp({ initialState }: SessionAppProps) {
 
   return (
     <Routes>
+      <Route
+        path="change-password"
+        element={
+          <ChangePasswordScreen onSessionExpired={handleSessionExpired} />
+        }
+      />
       <Route
         path="reset-password"
         element={

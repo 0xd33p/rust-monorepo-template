@@ -1,5 +1,5 @@
 import type { Page } from 'playwright'
-import { assertEqual } from '../../assertions'
+import { assertEqual, waitVisible } from '../../assertions'
 import { messages } from '../config'
 import {
   assertDesignButton,
@@ -10,6 +10,16 @@ import {
 import { noteItem } from './ui'
 
 export async function assertNotesShellDesignSystem(page: Page): Promise<void> {
+  const changePassword = page.getByRole('link', {
+    name: messages.changeLink,
+    exact: true,
+  })
+  await waitVisible(changePassword, 'notes change password link')
+  assertEqual(
+    await changePassword.getAttribute('href'),
+    '/change-password',
+    'notes change password link href',
+  )
   await assertDesignButton(
     page.getByRole('button', { name: messages.signOut, exact: true }),
     'notes sign out button',

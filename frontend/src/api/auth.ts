@@ -23,6 +23,11 @@ export interface ResetPasswordInput {
   new_password: string
 }
 
+export interface ChangePasswordInput {
+  current_password: string
+  new_password: string
+}
+
 export function parseUserSummary(body: unknown, status: number): User {
   if (
     isRecord(body) &&
@@ -129,6 +134,16 @@ export function resetPassword(input: ResetPasswordInput): Promise<void> {
     '/api/auth/password/reset',
     JSON.stringify({
       token: input.token,
+      new_password: input.new_password,
+    }),
+  )
+}
+
+export function changePassword(input: ChangePasswordInput): Promise<void> {
+  return postNoContent(
+    '/api/auth/password/change',
+    JSON.stringify({
+      current_password: input.current_password,
       new_password: input.new_password,
     }),
   )

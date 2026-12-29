@@ -72,6 +72,20 @@ export const messages = {
   resetRequestNew: 'Yêu cầu email đặt lại mật khẩu mới',
   resetBack: 'Quay lại đăng nhập',
   resetRequirement: 'Từ 15 đến 128 ký tự.',
+  changeLink: 'Đổi mật khẩu',
+  changeHeading: 'Đổi mật khẩu',
+  changeDescription:
+    'Nhập mật khẩu hiện tại và mật khẩu mới cho tài khoản của bạn.',
+  changeCurrentLabel: 'Mật khẩu hiện tại',
+  changeNewLabel: 'Mật khẩu mới',
+  changeConfirmLabel: 'Xác nhận mật khẩu mới',
+  changeSubmit: 'Đổi mật khẩu',
+  changeLoading: 'Đang đổi…',
+  changeSuccess:
+    'Mật khẩu đã được đổi. Các phiên đăng nhập khác đã được đăng xuất. Vui lòng sử dụng mật khẩu mới trên các thiết bị khác.',
+  invalidCurrentPassword: 'Mật khẩu hiện tại không đúng. Vui lòng thử lại.',
+  rateLimited:
+    'Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.',
   sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
   signOut: 'Đăng xuất',

@@ -359,6 +359,41 @@ pub fn reset_password_request_from(ip: IpAddr, token: &str, new_password: &str) 
     .expect("valid request")
 }
 
+pub fn change_password_request(
+    cookie: Option<&str>,
+    current_password: &str,
+    new_password: &str,
+) -> Request<Body> {
+    change_password_request_from(default_ip(), cookie, current_password, new_password)
+}
+
+pub fn change_password_request_from(
+    ip: IpAddr,
+    cookie: Option<&str>,
+    current_password: &str,
+    new_password: &str,
+) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/auth/password/change")
+        .header(CONTENT_TYPE, "application/json")
+        .header(ORIGIN, APP_ORIGIN)
+        .header("x-csrf", "1")
+        .header("sec-fetch-site", "same-origin");
+    if let Some(cookie) = cookie {
+        builder = builder.header(COOKIE, cookie);
+    }
+    with_ip(builder, ip)
+        .body(Body::from(
+            json!({
+                "current_password": current_password,
+                "new_password": new_password
+            })
+            .to_string(),
+        ))
+        .expect("valid request")
+}
+
 pub fn logout_request(cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::builder()
         .method(Method::POST)

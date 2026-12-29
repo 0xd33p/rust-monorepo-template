@@ -3,5 +3,6 @@ mod common;
 
 mod auth;
 mod management;
+mod password_change;
 mod password_reset;
 mod users;

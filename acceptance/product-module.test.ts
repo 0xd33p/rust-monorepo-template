@@ -60,6 +60,8 @@ test('product module validation freezes routes and rejects reserved or malformed
     '/forgot-password/extra',
     '/reset-password',
     '/reset-password/extra',
+    '/change-password',
+    '/change-password/extra',
     '/admin',
     '/admin/roles',
     '/./admin',
