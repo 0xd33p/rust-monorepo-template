@@ -15,6 +15,7 @@ import {
   waitForSignedIn,
 } from '../../ui'
 import { resetPassword, type ResetContext } from './context'
+import { fillResetPasswordForm, waitForResetResponse } from './form'
 
 export async function runCompletionSteps({
   scenario,
@@ -25,14 +26,7 @@ export async function runCompletionSteps({
   await scenario.step(
     'resets with the same link and shows sign-in with a success notice',
     async () => {
-      const newInput = page.getByLabel(messages.resetNewPasswordLabel, {
-        exact: true,
-      })
-      const confirmInput = page.getByLabel(messages.resetConfirmLabel, {
-        exact: true,
-      })
-      await newInput.fill(resetPassword)
-      await confirmInput.fill(resetPassword)
+      await fillResetPasswordForm(page, resetPassword)
       let release: () => void = () => undefined
       const gate = new Promise<void>((resolve) => {
         release = resolve
@@ -47,11 +41,7 @@ export async function runCompletionSteps({
         await route.continue()
       })
       try {
-        const responsePromise = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'POST' &&
-            new URL(response.url()).pathname === '/api/auth/password/reset',
-        )
+        const responsePromise = waitForResetResponse(page)
         await page
           .getByRole('button', { name: messages.resetSubmit, exact: true })
           .click()

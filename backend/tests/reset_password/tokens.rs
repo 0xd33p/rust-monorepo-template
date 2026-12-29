@@ -74,6 +74,40 @@ async fn reset_rejects_malformed_unknown_expired_and_used_tokens(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn newer_reset_link_replaces_the_previous_token(pool: PgPool) {
+    let mailer = CaptureMailer::default();
+    let app = setup_with_mail(pool.clone(), &mailer).await;
+    let email = "reset-replaced@example.com";
+    let user_id = register_user(&app, email).await;
+    let first_token = request_reset_token(&app, &mailer, email, 50).await;
+    let new_password = "Replacement Reset Password 2026!";
+
+    sqlx::query(
+        "update password_reset_tokens set created_at = created_at - interval '2 minutes' where user_id = $1",
+    )
+    .bind(user_id)
+    .execute(&pool)
+    .await
+    .expect("backdate reset token");
+    let second_token = request_reset_token(&app, &mailer, email, 51).await;
+    assert_ne!(first_token, second_token);
+
+    let superseded = common::send(
+        &app,
+        common::reset_password_request_from(common::ip(52), &first_token, new_password),
+    )
+    .await;
+    assert_invalid_token_response(&superseded);
+
+    let current = common::send(
+        &app,
+        common::reset_password_request_from(common::ip(53), &second_token, new_password),
+    )
+    .await;
+    assert_eq!(current.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
 async fn concurrent_reset_consumes_the_token_once(pool: PgPool) {
     let mailer = CaptureMailer::default();
     let app = setup_with_mail(pool.clone(), &mailer).await;

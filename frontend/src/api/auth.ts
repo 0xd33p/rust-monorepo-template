@@ -102,11 +102,11 @@ export function login(input: LoginInput): Promise<User> {
   return submitCredentials('/api/auth/login', input)
 }
 
-export async function forgotPassword(input: ForgotPasswordInput): Promise<void> {
-  const response = await apiFetch('/api/auth/password/forgot', {
+async function postNoContent(path: string, body?: string): Promise<void> {
+  const response = await apiFetch(path, {
     method: 'POST',
     csrf: true,
-    body: JSON.stringify({ email: input.email }),
+    body,
   })
 
   if (response.status === 204) {
@@ -117,36 +117,23 @@ export async function forgotPassword(input: ForgotPasswordInput): Promise<void> 
   }
 }
 
-export async function resetPassword(
-  input: ResetPasswordInput,
-): Promise<void> {
-  const response = await apiFetch('/api/auth/password/reset', {
-    method: 'POST',
-    csrf: true,
-    body: JSON.stringify({
+export function forgotPassword(input: ForgotPasswordInput): Promise<void> {
+  return postNoContent(
+    '/api/auth/password/forgot',
+    JSON.stringify({ email: input.email }),
+  )
+}
+
+export function resetPassword(input: ResetPasswordInput): Promise<void> {
+  return postNoContent(
+    '/api/auth/password/reset',
+    JSON.stringify({
       token: input.token,
       new_password: input.new_password,
     }),
-  })
-
-  if (response.status === 204) {
-    return
-  }
-  if (!response.ok) {
-    throw await readApiError(response)
-  }
+  )
 }
 
-export async function logout(): Promise<void> {
-  const response = await apiFetch('/api/auth/logout', {
-    method: 'POST',
-    csrf: true,
-  })
-
-  if (response.status === 204) {
-    return
-  }
-  if (!response.ok) {
-    throw await readApiError(response)
-  }
+export function logout(): Promise<void> {
+  return postNoContent('/api/auth/logout')
 }
