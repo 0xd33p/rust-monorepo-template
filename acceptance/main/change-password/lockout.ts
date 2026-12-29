@@ -12,7 +12,7 @@ import {
   type ChangeContext,
 } from './context'
 import { fillChangePasswordForm, waitForChangeResponse } from './fill'
-import { openChangeScreenAgain } from './success'
+import { openChangeScreenAgain } from './screen'
 
 export async function runLockoutStep({
   scenario,

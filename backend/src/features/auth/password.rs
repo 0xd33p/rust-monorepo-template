@@ -52,6 +52,13 @@ pub(crate) fn verify(password: &str, hash: &str) -> bool {
     argon2().verify_password(password.as_bytes(), hash).is_ok()
 }
 
+pub(crate) async fn verify_off_thread(
+    password: String,
+    hash: String,
+) -> Result<bool, tokio::task::JoinError> {
+    tokio::task::spawn_blocking(move || verify(&password, &hash)).await
+}
+
 fn argon2() -> Argon2<'static> {
     Argon2::new(Algorithm::Argon2id, Version::V0x13, Params::DEFAULT)
 }

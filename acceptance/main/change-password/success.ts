@@ -8,7 +8,7 @@ import {
   assertText,
   waitVisible,
 } from '../../assertions'
-import { baseUrl, logsDir, messages } from '../../config'
+import { logsDir, messages } from '../../config'
 import { sleep } from '../../process'
 import { productConfig } from '../../product/config'
 import { assertLoadingButton } from '../../ui'
@@ -17,7 +17,12 @@ import {
   oldPassword,
   type ChangeContext,
 } from './context'
-import { fillChangePasswordForm, waitForChangeResponse } from './fill'
+import {
+  CHANGE_PASSWORD_PATH,
+  fillChangePasswordForm,
+  isChangePasswordRequest,
+  waitForChangeResponse,
+} from './fill'
 
 export async function runChangeSuccessStep({
   scenario,
@@ -33,12 +38,8 @@ export async function runChangeSuccessStep({
       const gate = new Promise<void>((resolve) => {
         release = resolve
       })
-      await page.route('**/api/auth/password/change', async (route) => {
-        if (
-          route.request().method() === 'POST' &&
-          new URL(route.request().url()).pathname ===
-            '/api/auth/password/change'
-        ) {
+      await page.route(`**${CHANGE_PASSWORD_PATH}`, async (route) => {
+        if (isChangePasswordRequest(route.request())) {
           await gate
         }
         await route.continue()
@@ -63,7 +64,7 @@ export async function runChangeSuccessStep({
         assertEqual(response.status(), 204, 'change password response status')
       } finally {
         release()
-        await page.unroute('**/api/auth/password/change')
+        await page.unroute(`**${CHANGE_PASSWORD_PATH}`)
       }
 
       await waitVisible(
@@ -163,13 +164,13 @@ export async function runChangeSuccessStep({
       const deadline = Date.now() + 3000
       while (Date.now() < deadline) {
         logs = await readFile(logPath, 'utf8')
-        if (logs.includes('/api/auth/password/change')) {
+        if (logs.includes(CHANGE_PASSWORD_PATH)) {
           break
         }
         await sleep(50)
       }
       assertEqual(
-        logs.includes('/api/auth/password/change'),
+        logs.includes(CHANGE_PASSWORD_PATH),
         true,
         'backend log records change password path',
       )
@@ -181,19 +182,5 @@ export async function runChangeSuccessStep({
         )
       }
     },
-  )
-}
-
-export async function openChangeScreenAgain(page: ChangeContext['page']) {
-  await page.goto(`${baseUrl}/change-password`, {
-    waitUntil: 'domcontentloaded',
-  })
-  await waitVisible(
-    page.getByRole('heading', { name: messages.changeHeading, exact: true }),
-    'change password heading after reload',
-  )
-  await waitVisible(
-    page.getByLabel(messages.changeCurrentLabel, { exact: true }),
-    'change current password input after reload',
   )
 }

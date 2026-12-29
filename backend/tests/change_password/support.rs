@@ -37,6 +37,15 @@ pub async fn insert_reset_token(pool: &PgPool, user_id: Uuid) {
     .expect("reset token row");
 }
 
+pub fn password_matches(password: &str, hash: &str) -> bool {
+    argon2::password_hash::PasswordVerifier::verify_password(
+        &argon2::Argon2::default(),
+        password.as_bytes(),
+        hash,
+    )
+    .is_ok()
+}
+
 pub fn throttle(max_failures: u32, lockout: Duration) -> ThrottleConfig {
     ThrottleConfig {
         auth_ip_max_requests: 100,

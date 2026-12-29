@@ -4,10 +4,9 @@ use axum::{
 };
 use axum_login::AuthSession;
 use serde::Deserialize;
-use sqlx::PgPool;
 use tower_sessions::Session;
 
-use super::{AuthBackend, User, hash_password, password, session, throttle};
+use super::{AuthBackend, User, hash_password, password, password_update, session, throttle};
 use crate::{
     error::AppError, extract::ApiJson, features::monitoring::TemplateDatabaseOperation,
     state::AppState,
@@ -63,7 +62,14 @@ pub(super) async fn change_password(
         return Err(AppError::rate_limited());
     }
 
-    if !verify_off_thread(payload.current_password, user.password_hash.clone()).await? {
+    let password_matches =
+        password::verify_off_thread(payload.current_password, user.password_hash.clone())
+            .await
+            .map_err(|error| {
+                tracing::error!(error = %error, "password verification task failed");
+                AppError::internal()
+            })?;
+    if !password_matches {
         state
             .monitoring
             .time_database_operation(
@@ -88,7 +94,7 @@ pub(super) async fn change_password(
         .monitoring
         .time_database_operation(
             TemplateDatabaseOperation::AuthPasswordChange,
-            update_password(&state.pool, user.id, &password_hash),
+            password_update::update_password(&state.pool, user.id, &password_hash),
         )
         .await
         .map_err(|error| {
@@ -97,42 +103,4 @@ pub(super) async fn change_password(
         })?;
     session::update_password_version(&session, password_version).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn verify_off_thread(password: String, hash: String) -> Result<bool, AppError> {
-    tokio::task::spawn_blocking(move || password::verify(&password, &hash))
-        .await
-        .map_err(|error| {
-            tracing::error!(error = %error, "password verification task failed");
-            AppError::internal()
-        })
-}
-
-async fn update_password(
-    pool: &PgPool,
-    user_id: uuid::Uuid,
-    password_hash: &str,
-) -> Result<i32, sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    let password_version = sqlx::query_scalar!(
-        r#"
-        update users
-        set password_hash = $2, password_version = password_version + 1
-        where id = $1
-        returning password_version
-        "#,
-        user_id,
-        password_hash
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    sqlx::query!(
-        "delete from password_reset_tokens where user_id = $1",
-        user_id
-    )
-    .execute(&mut *tx)
-    .await?;
-    throttle::clear_failures(&mut *tx, user_id).await?;
-    tx.commit().await?;
-    Ok(password_version)
 }

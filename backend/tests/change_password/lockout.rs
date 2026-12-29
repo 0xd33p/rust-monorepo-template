@@ -6,8 +6,8 @@ use sqlx::PgPool;
 use crate::{
     common,
     support::{
-        CURRENT_PASSWORD, NEW_PASSWORD, assert_invalid_current_password, register_cookie, throttle,
-        user_id,
+        CURRENT_PASSWORD, NEW_PASSWORD, assert_invalid_current_password, password_matches,
+        register_cookie, throttle, user_id,
     },
 };
 
@@ -58,13 +58,10 @@ async fn repeated_wrong_current_passwords_lock_the_user_and_block_change(pool: P
         .fetch_one(&pool)
         .await
         .expect("password hash");
-    let current_ok = argon2::password_hash::PasswordVerifier::verify_password(
-        &argon2::Argon2::default(),
-        CURRENT_PASSWORD.as_bytes(),
-        hash.as_str(),
-    )
-    .is_ok();
-    assert!(current_ok, "locked change must not alter the password");
+    assert!(
+        password_matches(CURRENT_PASSWORD, &hash),
+        "locked change must not alter the password"
+    );
 
     tokio::time::sleep(Duration::from_millis(600)).await;
 
