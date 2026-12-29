@@ -84,3 +84,27 @@ pub fn assert_validation_token_error(response: &common::TestResponse) {
     assert_eq!(body["error"]["code"], "validation_error");
     assert_eq!(body["error"]["field"], "token");
 }
+
+pub async fn backdate_verification_token(pool: &PgPool, user_id: Uuid, seconds_ago: i64) {
+    sqlx::query(
+        r#"
+        update email_verification_tokens
+        set created_at = now() - ($2::bigint::double precision * interval '1 second')
+        where user_id = $1
+        "#,
+    )
+    .bind(user_id)
+    .bind(seconds_ago)
+    .execute(pool)
+    .await
+    .expect("backdate verification token");
+}
+
+pub async fn assert_no_new_mail(mailer: &CaptureMailer, attempts: usize, messages: usize) {
+    let deadline = tokio::time::Instant::now() + Duration::from_millis(60);
+    while tokio::time::Instant::now() < deadline {
+        assert_eq!(mailer.attempts(), attempts, "unexpected mail attempt");
+        assert_eq!(mailer.messages().len(), messages, "unexpected mail message");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}

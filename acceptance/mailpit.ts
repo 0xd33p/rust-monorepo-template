@@ -101,6 +101,18 @@ export async function waitForLatestMessageForRecipient(
   return waitForMessageForRecipient(recipient, () => true, timeoutMs)
 }
 
+export async function waitForNewMessageForRecipient(
+  recipient: string,
+  previousMessageId: string,
+  timeoutMs = 15_000,
+): Promise<MailpitMessage> {
+  return waitForMessageForRecipient(
+    recipient,
+    (message) => message.ID !== previousMessageId,
+    timeoutMs,
+  )
+}
+
 export function resetLinkFromMessage(message: MailpitMessage): string {
   const match = message.Text.match(
     /https?:\/\/[^\s]+\/reset-password#token=[A-Za-z0-9_-]+/,
