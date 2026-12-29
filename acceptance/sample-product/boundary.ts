@@ -4,7 +4,7 @@ export interface ChangedFile {
   previousPath?: string
 }
 
-const productOwnedPrefixes = [
+export const productOwnedPrefixes = [
   'backend/src/product/',
   'backend/tests/product/',
   'frontend/src/product/',
@@ -12,7 +12,7 @@ const productOwnedPrefixes = [
   'acceptance/product/',
 ] as const
 
-const generatedPrefixes = ['backend/.sqlx/'] as const
+export const generatedPrefixes = ['backend/.sqlx/'] as const
 
 const migrationPath = /^backend\/migrations\/\d{14}_[a-z0-9_]+\.sql$/
 
@@ -42,6 +42,26 @@ function isNewMigration(change: ChangedFile, path: string): boolean {
   )
 }
 
+export function isProductOwnedPath(path: string): boolean {
+  return productOwnedPrefixes.some((prefix) => path.startsWith(prefix))
+}
+
+export function isGeneratedPath(path: string): boolean {
+  return generatedPrefixes.some((prefix) => path.startsWith(prefix))
+}
+
+export function conflictResolution(
+  path: string,
+): 'generated' | 'product' | 'template' {
+  if (isGeneratedPath(path)) {
+    return 'generated'
+  }
+  if (isProductOwnedPath(path)) {
+    return 'product'
+  }
+  return 'template'
+}
+
 export function assertProductOwnedChanges(changes: ChangedFile[]): void {
   const violations: string[] = []
   for (const change of changes) {
@@ -57,10 +77,10 @@ export function assertProductOwnedChanges(changes: ChangedFile[]): void {
         }
         continue
       }
-      if (generatedPrefixes.some((prefix) => path.startsWith(prefix))) {
+      if (isGeneratedPath(path)) {
         continue
       }
-      if (!productOwnedPrefixes.some((prefix) => path.startsWith(prefix))) {
+      if (!isProductOwnedPath(path)) {
         violations.push(`${change.status.trim()} ${path}`)
       }
     }

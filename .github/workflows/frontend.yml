@@ -8,6 +8,7 @@ on:
       - 'acceptance/**'
       - 'package.json'
       - 'bun.lock'
+      - 'commitlint.config.ts'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - 'acceptance/**'
       - 'package.json'
       - 'bun.lock'
+      - 'commitlint.config.ts'
       - '.github/workflows/frontend.yml'
 
 concurrency:

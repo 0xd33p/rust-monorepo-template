@@ -11,6 +11,12 @@ const gitVariables = [
   'GIT_COMMON_DIR',
 ]
 
+export interface CommandResult {
+  status: number
+  stdout: string
+  stderr: string
+}
+
 export function cleanGitEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
@@ -21,12 +27,12 @@ export function cleanGitEnv(
   return cleaned
 }
 
-export function run(
+export function runResult(
   command: string,
   args: string[],
   cwd: string,
   env: NodeJS.ProcessEnv = process.env,
-): string {
+): CommandResult {
   const result = spawnSync(command, args, {
     cwd,
     env,
@@ -34,6 +40,23 @@ export function run(
     maxBuffer,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+  if (result.error) {
+    throw result.error
+  }
+  return {
+    status: result.status ?? 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  }
+}
+
+export function run(
+  command: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const result = runResult(command, args, cwd, env)
   if (result.status !== 0) {
     throw new Error(
       `${command} ${args.join(' ')} failed with ${result.status} in ${cwd}\n${result.stderr || result.stdout}`,

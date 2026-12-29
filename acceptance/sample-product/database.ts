@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { run } from './command'
 
@@ -40,10 +41,92 @@ export function readDatabaseUrl(repoRoot: string): string {
   return 'postgres://starter:starter@127.0.0.1:5432/starter'
 }
 
-function sampleDatabaseUrl(baseUrl: string, suffix: string): string {
+export function sampleDatabaseUrl(baseUrl: string, suffix: string): string {
   const url = new URL(baseUrl)
   url.pathname = `/sample_product_${suffix}`
   return url.toString()
+}
+
+function databaseEnv(
+  env: NodeJS.ProcessEnv,
+  databaseUrl: string,
+): NodeJS.ProcessEnv {
+  return {
+    ...env,
+    DATABASE_URL: databaseUrl,
+    SQLX_OFFLINE: 'false',
+  }
+}
+
+export function createSampleDatabase(
+  backendDir: string,
+  env: NodeJS.ProcessEnv,
+  databaseUrl: string,
+): void {
+  run(
+    'cargo',
+    ['sqlx', 'database', 'create'],
+    backendDir,
+    databaseEnv(env, databaseUrl),
+  )
+}
+
+export function dropSampleDatabase(
+  backendDir: string,
+  env: NodeJS.ProcessEnv,
+  databaseUrl: string,
+): void {
+  run(
+    'cargo',
+    ['sqlx', 'database', 'drop', '-y', '-f'],
+    backendDir,
+    databaseEnv(env, databaseUrl),
+  )
+}
+
+export function migrateSampleDatabase(
+  backendDir: string,
+  env: NodeJS.ProcessEnv,
+  databaseUrl: string,
+): void {
+  run(
+    'cargo',
+    ['sqlx', 'migrate', 'run'],
+    backendDir,
+    databaseEnv(env, databaseUrl),
+  )
+}
+
+export function regenerateSampleCache(
+  backendDir: string,
+  env: NodeJS.ProcessEnv,
+  databaseUrl: string,
+): void {
+  const prepareEnv = databaseEnv(env, databaseUrl)
+  run(
+    'cargo',
+    ['sqlx', 'prepare', '--', '--all-features'],
+    backendDir,
+    prepareEnv,
+  )
+  run(
+    'cargo',
+    ['sqlx', 'prepare', '--check', '--', '--all-features'],
+    backendDir,
+    prepareEnv,
+  )
+}
+
+export async function assertSqlxCacheHasNoNotes(
+  root: string,
+): Promise<void> {
+  const cacheDir = join(root, 'backend', '.sqlx')
+  for (const file of await readdir(cacheDir)) {
+    const content = await readFile(join(cacheDir, file), 'utf8')
+    if (/\bnotes\b/i.test(content)) {
+      throw new Error(`sample product SQLx cache still contains ${file}`)
+    }
+  }
 }
 
 export function prepareSampleCache(
@@ -52,32 +135,12 @@ export function prepareSampleCache(
   databaseUrl: string,
   suffix: string,
 ): void {
-  const prepareEnv = {
-    ...env,
-    DATABASE_URL: sampleDatabaseUrl(databaseUrl, suffix),
-    SQLX_OFFLINE: 'false',
-  }
-  run('cargo', ['sqlx', 'database', 'create'], backendDir, prepareEnv)
+  const targetUrl = sampleDatabaseUrl(databaseUrl, suffix)
+  createSampleDatabase(backendDir, env, targetUrl)
   try {
-    run('cargo', ['sqlx', 'migrate', 'run'], backendDir, prepareEnv)
-    run(
-      'cargo',
-      ['sqlx', 'prepare', '--', '--all-features'],
-      backendDir,
-      prepareEnv,
-    )
-    run(
-      'cargo',
-      ['sqlx', 'prepare', '--check', '--', '--all-features'],
-      backendDir,
-      prepareEnv,
-    )
+    migrateSampleDatabase(backendDir, env, targetUrl)
+    regenerateSampleCache(backendDir, env, targetUrl)
   } finally {
-    run(
-      'cargo',
-      ['sqlx', 'database', 'drop', '-y', '-f'],
-      backendDir,
-      prepareEnv,
-    )
+    dropSampleDatabase(backendDir, env, targetUrl)
   }
 }
