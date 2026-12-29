@@ -59,18 +59,28 @@ export async function listMessagesForRecipient(
   return body.messages
 }
 
-export async function waitForLatestMessageForRecipient(
+function newestMessage(
+  messages: MailpitMessageSummary[],
+): MailpitMessageSummary | undefined {
+  return [...messages].sort(
+    (left, right) => Date.parse(right.Created) - Date.parse(left.Created),
+  )[0]
+}
+
+export async function waitForMessageForRecipient(
   recipient: string,
+  matches: (message: MailpitMessageSummary) => boolean,
   timeoutMs = 15_000,
 ): Promise<MailpitMessage> {
   const deadline = Date.now() + timeoutMs
-  let lastError = 'no message found'
+  let lastError = 'no matching message found'
   while (Date.now() < deadline) {
     try {
-      const messages = await listMessagesForRecipient(recipient)
-      if (messages.length > 0) {
+      const messages = (await listMessagesForRecipient(recipient)).filter(matches)
+      const message = newestMessage(messages)
+      if (message) {
         const response = await mailpitRequest(
-          `/api/v1/message/${encodeURIComponent(messages[0].ID)}`,
+          `/api/v1/message/${encodeURIComponent(message.ID)}`,
         )
         return (await response.json()) as MailpitMessage
       }
@@ -80,8 +90,15 @@ export async function waitForLatestMessageForRecipient(
     await sleep(150)
   }
   throw new Error(
-    `no Mailpit message for ${recipient} within ${timeoutMs}ms (${lastError})`,
+    `no matching Mailpit message for ${recipient} within ${timeoutMs}ms (${lastError})`,
   )
+}
+
+export async function waitForLatestMessageForRecipient(
+  recipient: string,
+  timeoutMs = 15_000,
+): Promise<MailpitMessage> {
+  return waitForMessageForRecipient(recipient, () => true, timeoutMs)
 }
 
 export function resetLinkFromMessage(message: MailpitMessage): string {

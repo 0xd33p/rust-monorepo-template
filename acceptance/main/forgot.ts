@@ -15,7 +15,7 @@ import {
   listMessagesForRecipient,
   resetLinkFromMessage,
   resetTokenFromMessage,
-  waitForLatestMessageForRecipient,
+  waitForMessageForRecipient,
 } from '../mailpit'
 import { assertLoadingButton, waitForAlert } from '../ui'
 
@@ -193,7 +193,10 @@ export async function runForgotJourneySteps(
         messages.forgotSent,
         'generic forgot confirmation',
       )
-      const message = await waitForLatestMessageForRecipient(email)
+      const message = await waitForMessageForRecipient(
+        email,
+        (summary) => summary.Subject === messages.passwordResetEmailSubject,
+      )
       assertEqual(
         message.Subject,
         messages.passwordResetEmailSubject,
