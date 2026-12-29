@@ -5,15 +5,13 @@ use uuid::Uuid;
 use crate::common;
 
 pub const USER_ROLES: &str = "select count(*) from user_roles where user_id = $1";
-pub const NOTES: &str = "select count(*) from notes where owner_id = $1";
 pub const LOGIN_THROTTLE: &str = "select count(*) from login_throttle where user_id = $1";
 pub const RESET_TOKENS: &str = "select count(*) from password_reset_tokens where user_id = $1";
 pub const VERIFICATION_TOKENS: &str =
     "select count(*) from email_verification_tokens where user_id = $1";
 
-pub const DEPENDENTS: [(&str, &str); 5] = [
+pub const DEPENDENTS: [(&str, &str); 4] = [
     ("user_roles", USER_ROLES),
-    ("notes", NOTES),
     ("login_throttle", LOGIN_THROTTLE),
     ("password_reset_tokens", RESET_TOKENS),
     ("email_verification_tokens", VERIFICATION_TOKENS),
