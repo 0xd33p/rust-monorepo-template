@@ -13,7 +13,7 @@ use tower_sessions::session_store::ExpiredDeletion;
 use tower_sessions_sqlx_store::PostgresStore;
 
 use crate::features::{
-    auth::password_reset,
+    auth::{email_verification, password_reset},
     monitoring::{Monitoring, TemplateDatabaseOperation},
 };
 
@@ -48,7 +48,6 @@ pub fn spawn_session_cleanup(
     monitoring: Monitoring,
     interval: Duration,
 ) {
-    let session_store = PostgresStore::new(pool.clone());
     let period = interval.max(Duration::from_millis(1));
     tasks.spawn(async move {
         let mut ticker = tokio::time::interval(period);
@@ -56,21 +55,31 @@ pub fn spawn_session_cleanup(
         ticker.tick().await;
         loop {
             ticker.tick().await;
-            run_session_cleanup_cycle(&monitoring, || async {
-                let sessions = session_store
-                    .delete_expired()
-                    .await
-                    .map_err(|error| error.to_string());
-                let tokens = password_reset::delete_expired_tokens(&pool)
-                    .await
-                    .map_err(|error| error.to_string());
-                sessions?;
-                tokens?;
-                Ok::<(), String>(())
-            })
-            .await;
+            run_cleanup_cycle(&pool, &monitoring).await;
         }
     });
+}
+
+pub async fn run_cleanup_cycle(pool: &PgPool, monitoring: &Monitoring) {
+    run_session_cleanup_cycle(monitoring, || async {
+        let session_store = PostgresStore::new(pool.clone());
+        let sessions = session_store
+            .delete_expired()
+            .await
+            .map_err(|error| error.to_string());
+        let tokens = password_reset::delete_expired_tokens(pool)
+            .await
+            .map_err(|error| error.to_string());
+        let unverified_users =
+            email_verification::delete_expired_unverified_users(pool, monitoring)
+                .await
+                .map_err(|error| error.to_string());
+        sessions?;
+        tokens?;
+        unverified_users?;
+        Ok::<(), String>(())
+    })
+    .await;
 }
 
 pub async fn run_session_cleanup_cycle<F, Fut, E>(monitoring: &Monitoring, cleanup: F)

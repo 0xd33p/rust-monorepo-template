@@ -32,10 +32,11 @@ pub enum TemplateDatabaseOperation {
     RbacUserRolesReplace,
     RbacUserDeleteCheck,
     SessionCleanup,
+    UnverifiedUsersCleanup,
 }
 
 impl TemplateDatabaseOperation {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::AuthUserLookup,
         Self::AuthSessionLookup,
         Self::AuthThrottleCheck,
@@ -60,6 +61,7 @@ impl TemplateDatabaseOperation {
         Self::RbacUserRolesReplace,
         Self::RbacUserDeleteCheck,
         Self::SessionCleanup,
+        Self::UnverifiedUsersCleanup,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -88,6 +90,7 @@ impl TemplateDatabaseOperation {
             Self::RbacUserRolesReplace => "rbac_user_roles_replace",
             Self::RbacUserDeleteCheck => "rbac_user_delete_check",
             Self::SessionCleanup => "session_cleanup",
+            Self::UnverifiedUsersCleanup => "unverified_users_cleanup",
         }
     }
 }
