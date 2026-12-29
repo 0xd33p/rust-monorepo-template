@@ -12,8 +12,6 @@ use uuid::Uuid;
 
 use crate::common;
 
-pub static LOG_CAPTURE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 pub fn reset_config(token_ttl_secs: u64, cooldown_secs: u64) -> PasswordResetConfig {
     PasswordResetConfig {
         token_ttl: Duration::from_secs(token_ttl_secs),

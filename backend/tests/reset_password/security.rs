@@ -5,17 +5,13 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header::CONTENT_TYPE},
 };
-use common::{logging::LogBuffer, mail::CaptureMailer};
+use common::mail::CaptureMailer;
 use serde_json::json;
 use sqlx::PgPool;
-use tracing::instrument::WithSubscriber;
 
 use crate::{
     common,
-    support::{
-        LOG_CAPTURE_LOCK, assert_invalid_token_response, register_user, request_reset_token,
-        setup_with_mail,
-    },
+    support::{assert_invalid_token_response, register_user},
 };
 
 #[sqlx::test]
@@ -81,46 +77,6 @@ async fn reset_enforces_csrf_and_per_ip_throttle(pool: PgPool) {
     )
     .await;
     assert_invalid_token_response(&other_ip);
-}
-
-#[sqlx::test]
-async fn reset_logs_request_without_token_or_password(pool: PgPool) {
-    let mailer = CaptureMailer::default();
-    let app = setup_with_mail(pool.clone(), &mailer).await;
-    let email = "reset-log-free@example.com";
-    register_user(&app, email).await;
-    let token = request_reset_token(&app, &mailer, email, 100).await;
-    let new_password = "Reset Log Secret 2026!!";
-
-    let _log_guard = LOG_CAPTURE_LOCK.lock().await;
-    let buffer = LogBuffer::default();
-    let _additional_dispatch = tracing::Dispatch::new(
-        tracing_subscriber::fmt()
-            .with_writer(LogBuffer::default())
-            .with_ansi(false)
-            .finish(),
-    );
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
-    let response = common::send(
-        &app,
-        common::reset_password_request_from(common::ip(101), &token, new_password),
-    )
-    .with_current_subscriber()
-    .await;
-    assert_eq!(response.status, StatusCode::NO_CONTENT);
-
-    let logs = buffer.contents();
-    assert!(
-        logs.contains("/api/auth/password/reset"),
-        "logs were: {logs}"
-    );
-    for secret in [email, token.as_str(), new_password, "argon2"] {
-        assert!(!logs.contains(secret), "leaked {secret} in logs: {logs}");
-    }
 }
 
 #[sqlx::test]

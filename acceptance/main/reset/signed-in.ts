@@ -1,9 +1,11 @@
 import { assertEqual, assertPath, assertText, waitVisible } from '../../assertions'
 import { registerUserViaApi, requestPasswordResetViaApi } from '../../api'
 import { messages } from '../../config'
+import { runSql } from '../../database'
 import { resetLinkFromMessage, waitForLatestMessageForRecipient } from '../../mailpit'
 import { waitForAlert } from '../../ui'
 import type { ResetContext } from './context'
+import { fillResetPasswordForm, waitForResetResponse } from './form'
 
 export async function runSignedInSteps({
   scenario,
@@ -32,17 +34,8 @@ export async function runSignedInSteps({
         'reset heading while signed in',
       )
       assertPath(page, '/reset-password', 'signed-in reset path')
-      await page
-        .getByLabel(messages.resetNewPasswordLabel, { exact: true })
-        .fill(secondPassword)
-      await page
-        .getByLabel(messages.resetConfirmLabel, { exact: true })
-        .fill(secondPassword)
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/auth/password/reset',
-      )
+      await fillResetPasswordForm(page, secondPassword)
+      const responsePromise = waitForResetResponse(page)
       await page
         .getByRole('button', { name: messages.resetSubmit, exact: true })
         .click()
@@ -97,17 +90,8 @@ export async function runSignedInSteps({
         page.getByRole('heading', { name: messages.resetHeading, exact: true }),
         'reset heading for used link',
       )
-      await page
-        .getByLabel(messages.resetNewPasswordLabel, { exact: true })
-        .fill('reused link password 2026')
-      await page
-        .getByLabel(messages.resetConfirmLabel, { exact: true })
-        .fill('reused link password 2026')
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/auth/password/reset',
-      )
+      await fillResetPasswordForm(page, 'reused link password 2026')
+      const responsePromise = waitForResetResponse(page)
       await page
         .getByRole('button', { name: messages.resetSubmit, exact: true })
         .click()
@@ -144,6 +128,59 @@ export async function runSignedInSteps({
       await scenario.screenshot(
         page,
         `auth-${viewport.label}-reset-invalid-token`,
+      )
+    },
+  )
+
+  await scenario.step(
+    'shows the invalid token state for an expired link',
+    async () => {
+      const expiredEmail = `reset-expired-${viewport.label}-${runId}@example.com`
+      await registerUserViaApi(expiredEmail)
+      await requestPasswordResetViaApi(expiredEmail)
+      const expiredMessage =
+        await waitForLatestMessageForRecipient(expiredEmail)
+      const expiredLink = resetLinkFromMessage(expiredMessage)
+      await runSql(
+        `update password_reset_tokens set created_at = now() - interval '2 minutes', expires_at = now() - interval '1 minute' where user_id = (select id from users where email = '${expiredEmail}')`,
+      )
+
+      await page.goto(expiredLink, { waitUntil: 'domcontentloaded' })
+      await waitVisible(
+        page.getByRole('heading', { name: messages.resetHeading, exact: true }),
+        'reset heading for expired link',
+      )
+      await fillResetPasswordForm(page, 'expired link password 2026')
+      const responsePromise = waitForResetResponse(page)
+      await page
+        .getByRole('button', { name: messages.resetSubmit, exact: true })
+        .click()
+      const response = await responsePromise
+      assertEqual(response.status(), 400, 'expired reset token status')
+      const body = (await response.json()) as {
+        error?: { code?: string; field?: string }
+      }
+      assertEqual(
+        body.error?.code,
+        'invalid_reset_token',
+        'expired reset token error code',
+      )
+      assertEqual(body.error?.field, 'token', 'expired reset token error field')
+      await waitForAlert(
+        page,
+        messages.resetInvalidToken,
+        'expired reset token error',
+      )
+      await waitVisible(
+        page.getByRole('link', {
+          name: messages.resetRequestNew,
+          exact: true,
+        }),
+        'expired reset token request new link',
+      )
+      await scenario.screenshot(
+        page,
+        `auth-${viewport.label}-reset-expired-token`,
       )
     },
   )
