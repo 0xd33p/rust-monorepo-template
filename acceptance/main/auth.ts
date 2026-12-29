@@ -23,6 +23,7 @@ import {
   waitForLatestMessageForRecipient,
 } from '../mailpit'
 import { productConfig } from '../product/config'
+import { runResetJourneySteps } from './reset'
 import {
   assertDesignRoot,
   assertLoadingButton,
@@ -41,6 +42,7 @@ export async function runAuthJourneySteps(
   email: string,
   runId: string,
 ): Promise<void> {
+  let resetLink = ''
   await scenario.step(
     'shows the Vietnamese session error and retries into login',
     async () => {
@@ -420,7 +422,7 @@ export async function runAuthJourneySteps(
         true,
         'reset email includes expiry lifetime',
       )
-      const resetLink = resetLinkFromMessage(message)
+      resetLink = resetLinkFromMessage(message)
       assertEqual(
         resetLink.startsWith(`${baseUrl}/reset-password#token=`),
         true,
@@ -544,5 +546,14 @@ export async function runAuthJourneySteps(
         await page.unroute('**/api/auth/password/forgot')
       }
     },
+  )
+
+  await runResetJourneySteps(
+    scenario,
+    page,
+    viewport,
+    email,
+    runId,
+    resetLink,
   )
 }

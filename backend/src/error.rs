@@ -106,6 +106,15 @@ impl AppError {
         )
     }
 
+    pub fn invalid_reset_token() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_reset_token",
+            "The reset token is invalid or has expired.",
+        )
+        .with_field("token")
+    }
+
     pub fn csrf_failed() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,
