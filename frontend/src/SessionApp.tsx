@@ -191,12 +191,6 @@ export default function SessionApp({ initialState }: SessionAppProps) {
   return (
     <Routes>
       <Route
-        path="change-password"
-        element={
-          <ChangePasswordScreen onSessionExpired={handleSessionExpired} />
-        }
-      />
-      <Route
         path="reset-password"
         element={
           <ResetPasswordScreen
@@ -247,6 +241,12 @@ export default function SessionApp({ initialState }: SessionAppProps) {
           />
         }
       >
+        <Route
+          path="change-password"
+          element={
+            <ChangePasswordScreen onSessionExpired={handleSessionExpired} />
+          }
+        />
         {product.routes.map((route) => {
           const Component = route.component
           return (

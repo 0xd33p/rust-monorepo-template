@@ -1,27 +1,22 @@
 use std::{sync::Arc, time::Duration};
 
-use app_backend::mail::MailSender;
-use axum::http::StatusCode;
+use app_backend::{config::ThrottleConfig, mail::MailSender};
+use axum::{
+    body::Body,
+    http::{Method, Request, StatusCode, header::CONTENT_TYPE},
+};
 use common::mail::CaptureMailer;
+use serde_json::json;
 use sqlx::PgPool;
 use tracing::instrument::WithSubscriber;
 
 use crate::{
     common,
     support::{
-        hash_token, link_from_message, register_with_mail, setup_with_mail, token_from_message,
+        backdate_verification_token, hash_token, link_from_message, register_with_mail,
+        setup_with_mail, token_from_message,
     },
 };
-
-async fn backdate_verification_token(pool: &PgPool, user_id: uuid::Uuid) {
-    sqlx::query(
-        "update email_verification_tokens set created_at = created_at - interval '2 minutes' where user_id = $1",
-    )
-    .bind(user_id)
-    .execute(pool)
-    .await
-    .expect("backdate verification token");
-}
 
 #[sqlx::test]
 async fn resend_records_fixed_database_operations_without_sensitive_data(pool: PgPool) {
@@ -33,7 +28,7 @@ async fn resend_records_fixed_database_operations_without_sensitive_data(pool: P
     .await;
     let email = "resend-metrics@example.com";
     let (_, user_id, _) = register_with_mail(&app, &mailer, email, 20).await;
-    backdate_verification_token(&pool, user_id).await;
+    backdate_verification_token(&pool, user_id, 120).await;
 
     let resent = common::send(
         &app,
@@ -75,7 +70,7 @@ async fn resend_logs_omit_email_token_link_and_hash(pool: PgPool) {
     let app = setup_with_mail(pool.clone(), &mailer).await;
     let email = "resend-logs@example.com";
     let (_, user_id, _) = register_with_mail(&app, &mailer, email, 22).await;
-    backdate_verification_token(&pool, user_id).await;
+    backdate_verification_token(&pool, user_id, 120).await;
 
     let (buffer, _guard) = common::logging::capture_logs();
     let resent = common::send(
@@ -125,7 +120,7 @@ async fn resend_delivery_failure_still_returns_204_and_logs_without_secrets(pool
     )
     .expect("valid UUID");
     mailer.wait_for_attempts(1).await;
-    backdate_verification_token(&pool, user_id).await;
+    backdate_verification_token(&pool, user_id, 120).await;
 
     let (buffer, _guard) = common::logging::capture_logs();
     let resent = common::send(
@@ -151,4 +146,56 @@ async fn resend_delivery_failure_still_returns_204_and_logs_without_secrets(pool
     for secret in [email, "verify-email#token="] {
         assert!(!logs.contains(secret), "leaked {secret} in logs: {logs}");
     }
+}
+
+#[sqlx::test]
+async fn resend_enforces_csrf_and_per_ip_throttle(pool: PgPool) {
+    let mailer = CaptureMailer::default();
+    let throttle = ThrottleConfig {
+        auth_ip_max_requests: 2,
+        auth_ip_window: Duration::from_secs(60),
+        ..ThrottleConfig::default()
+    };
+    let app = common::setup_with_throttle_and_mail(
+        pool.clone(),
+        throttle,
+        Some(Arc::new(mailer.clone()) as Arc<dyn MailSender>),
+    )
+    .await;
+
+    let missing_csrf = Request::builder()
+        .method(Method::POST)
+        .uri("/api/auth/resend-verification")
+        .header(CONTENT_TYPE, "application/json")
+        .header("origin", common::APP_ORIGIN)
+        .body(Body::from(
+            json!({ "email": "user@example.com" }).to_string(),
+        ))
+        .expect("valid request");
+    let rejected = common::send(&app, missing_csrf).await;
+    assert_eq!(rejected.status, StatusCode::FORBIDDEN);
+    assert_eq!(rejected.json()["error"]["code"], "csrf_failed");
+
+    for _ in 0..2 {
+        let allowed = common::send(
+            &app,
+            common::resend_verification_request_from(common::ip(5), "user@example.com"),
+        )
+        .await;
+        assert_eq!(allowed.status, StatusCode::NO_CONTENT);
+    }
+    let limited = common::send(
+        &app,
+        common::resend_verification_request_from(common::ip(5), "user@example.com"),
+    )
+    .await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(limited.json()["error"]["code"], "rate_limited");
+
+    let other_ip = common::send(
+        &app,
+        common::resend_verification_request_from(common::ip(6), "user@example.com"),
+    )
+    .await;
+    assert_eq!(other_ip.status, StatusCode::NO_CONTENT);
 }

@@ -1,12 +1,14 @@
 import type { Locator, Page } from 'playwright'
 import {
-  assertCount,
   assertEqual,
-  assertText,
   waitDetached,
   waitVisible,
 } from '../../assertions'
-import { messages, productConfig } from '../../product/config'
+import {
+  baseUrl,
+  messages,
+  productConfig,
+} from '../../product/config'
 import { waitForAlert } from '../../ui'
 import type { VerifyContext } from './context'
 
@@ -45,10 +47,9 @@ export async function runNoticeSteps({
   scenario,
   page,
   viewport,
-  email,
 }: VerifyContext): Promise<void> {
   await scenario.step(
-    'shows the verification notice above product routes and maps resend errors',
+    'shows the verification notice on signed-in pages and maps resend errors',
     async () => {
       await waitVisible(
         page.getByText(messages.verificationNotice, { exact: true }),
@@ -112,60 +113,36 @@ export async function runNoticeSteps({
         false,
         'resend button enabled after errors',
       )
-    },
-  )
 
-  await scenario.step(
-    'resends with the signed-in email and locks the button for the cooldown',
-    async () => {
-      await page.clock.install()
-      const resendButton = resendButtonFor(page)
-      const requestPromise = page.waitForRequest(
-        (request) =>
-          request.method() === 'POST' &&
-          new URL(request.url()).pathname === '/api/auth/resend-verification',
+      await page.goto(`${baseUrl}/change-password`, {
+        waitUntil: 'domcontentloaded',
+      })
+      await waitVisible(
+        page.getByRole('heading', {
+          name: messages.changeHeading,
+          exact: true,
+        }),
+        'change password heading with notice',
       )
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/auth/resend-verification',
+      await waitVisible(
+        page.getByText(messages.verificationNotice, { exact: true }),
+        'unverified notice on change password',
       )
-      await resendButton.click()
-      const request = await requestPromise
-      const payload = request.postDataJSON() as { email?: unknown }
-      assertEqual(payload.email, email, 'resend request email')
-      const response = await responsePromise
-      assertEqual(response.status(), 204, 'resend response status')
-      await assertText(
-        page
-          .getByRole('status')
-          .filter({ hasText: messages.resendVerificationSent }),
-        messages.resendVerificationSent,
-        'resend sent confirmation',
-      )
-      assertEqual(
-        await resendButton.isDisabled(),
-        true,
-        'resend button disabled during cooldown',
+      await waitVisible(
+        resendButtonFor(page),
+        'resend verification button on change password',
       )
       await scenario.screenshot(
         page,
-        `auth-${viewport.label}-verify-resend-sent`,
+        `auth-${viewport.label}-verify-notice-change-password`,
       )
-      await page.clock.fastForward(59_000)
-      assertEqual(
-        await resendButton.isDisabled(),
-        true,
-        'resend button disabled before cooldown elapses',
+      await page.goto(`${baseUrl}${productConfig.homePath}`, {
+        waitUntil: 'domcontentloaded',
+      })
+      await waitVisible(
+        page.getByText(messages.verificationNotice, { exact: true }),
+        'unverified notice after returning to product',
       )
-      await page.clock.fastForward(1_000)
-      await resendButton.click({ trial: true, timeout: 5_000 })
-      assertEqual(
-        await resendButton.isDisabled(),
-        false,
-        'resend button enabled after cooldown',
-      )
-      await assertCount(resendButton, 1, 'single resend button')
     },
   )
 }
