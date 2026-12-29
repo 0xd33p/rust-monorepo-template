@@ -96,6 +96,19 @@ pub async fn clear_admin_scope(session: &Session) -> Result<(), AppError> {
         })
 }
 
+pub async fn update_password_version(
+    session: &Session,
+    password_version: i32,
+) -> Result<(), AppError> {
+    session
+        .insert(PASSWORD_VERSION_KEY, password_version)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to update session password version");
+            AppError::internal()
+        })
+}
+
 pub async fn enforce_lifetime(
     State(state): State<AppState>,
     auth_session: AuthSession<AuthBackend>,

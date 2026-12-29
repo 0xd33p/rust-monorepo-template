@@ -16,6 +16,7 @@ pub enum TemplateDatabaseOperation {
     AuthRegister,
     AuthPasswordForgot,
     AuthPasswordReset,
+    AuthPasswordChange,
     SetupStatus,
     SetupComplete,
     RbacPermissionCheck,
@@ -32,7 +33,7 @@ pub enum TemplateDatabaseOperation {
 }
 
 impl TemplateDatabaseOperation {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::AuthUserLookup,
         Self::AuthSessionLookup,
         Self::AuthThrottleCheck,
@@ -41,6 +42,7 @@ impl TemplateDatabaseOperation {
         Self::AuthRegister,
         Self::AuthPasswordForgot,
         Self::AuthPasswordReset,
+        Self::AuthPasswordChange,
         Self::SetupStatus,
         Self::SetupComplete,
         Self::RbacPermissionCheck,
@@ -66,6 +68,7 @@ impl TemplateDatabaseOperation {
             Self::AuthRegister => "auth_register",
             Self::AuthPasswordForgot => "auth_password_forgot",
             Self::AuthPasswordReset => "auth_password_reset",
+            Self::AuthPasswordChange => "auth_password_change",
             Self::SetupStatus => "setup_status",
             Self::SetupComplete => "setup_complete",
             Self::RbacPermissionCheck => "rbac_permission_check",

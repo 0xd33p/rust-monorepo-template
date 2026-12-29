@@ -2,6 +2,7 @@ import type { Browser, Page } from 'playwright'
 import { AcceptanceRun, errorMessage, type Scenario } from './assertions'
 import { viewports, type Viewport } from './config'
 import { runAuthJourneySteps } from './main/auth'
+import { runChangePasswordJourney } from './main/change-password'
 import { closeRecordedPage, openRecordedPage } from './recording'
 
 export async function runMainJourneys(
@@ -40,6 +41,35 @@ async function runMainJourney(
       throw error
     } finally {
       await closeRecordedPage(recorded, scenario, scenarioName)
+    }
+  })
+
+  const changeScenarioName = `change-password-${viewport.label}`
+  await run.runScenario(changeScenarioName, async (scenario) => {
+    const recorded = await openRecordedPage(
+      browser,
+      viewport,
+      changeScenarioName,
+    )
+    try {
+      await runChangePasswordJourney(
+        scenario,
+        browser,
+        recorded.page,
+        viewport,
+        runId,
+      )
+    } catch (error) {
+      await scenario
+        .screenshot(recorded.page, `${changeScenarioName}-failure`)
+        .catch((screenshotError) => {
+          console.error(
+            `    WARN could not capture failure screenshot: ${errorMessage(screenshotError)}`,
+          )
+        })
+      throw error
+    } finally {
+      await closeRecordedPage(recorded, scenario, changeScenarioName)
     }
   })
 }

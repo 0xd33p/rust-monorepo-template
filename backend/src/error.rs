@@ -115,6 +115,15 @@ impl AppError {
         .with_field("token")
     }
 
+    pub fn invalid_current_password() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_current_password",
+            "The current password is incorrect.",
+        )
+        .with_field("current_password")
+    }
+
     pub fn csrf_failed() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,

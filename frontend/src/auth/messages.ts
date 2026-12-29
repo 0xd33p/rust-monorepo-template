@@ -1,7 +1,12 @@
 import { ApiError } from '../api/client'
 import { genericApiErrorMessage } from '../api/messages'
 
-export type ErrorField = 'email' | 'password' | 'token' | 'new_password'
+export type ErrorField =
+  | 'email'
+  | 'password'
+  | 'token'
+  | 'current_password'
+  | 'new_password'
 
 export interface UiError {
   message: string
@@ -14,6 +19,12 @@ export const INVALID_RESET_TOKEN_MESSAGE =
 export const RESET_PASSWORD_SUCCESS_MESSAGE =
   'Mật khẩu đã được đặt lại. Vui lòng đăng nhập bằng mật khẩu mới.'
 
+export const INVALID_CURRENT_PASSWORD_MESSAGE =
+  'Mật khẩu hiện tại không đúng. Vui lòng thử lại.'
+
+export const CHANGE_PASSWORD_SUCCESS_MESSAGE =
+  'Mật khẩu đã được đổi. Các phiên đăng nhập khác đã được đăng xuất. Vui lòng sử dụng mật khẩu mới trên các thiết bị khác.'
+
 const INVALID_PASSWORD_MESSAGE =
   'Mật khẩu cần từ 15 đến 128 ký tự và không nằm trong danh sách mật khẩu phổ biến.'
 
@@ -22,8 +33,29 @@ function isErrorField(value: string | undefined): value is ErrorField {
     value === 'email' ||
     value === 'password' ||
     value === 'token' ||
+    value === 'current_password' ||
     value === 'new_password'
   )
+}
+
+export function changePasswordErrorMessage(error: unknown): UiError {
+  if (
+    error instanceof ApiError &&
+    error.code === 'invalid_current_password'
+  ) {
+    return {
+      field: 'current_password',
+      message: INVALID_CURRENT_PASSWORD_MESSAGE,
+    }
+  }
+  if (
+    error instanceof ApiError &&
+    error.code === 'validation_error' &&
+    error.field === 'new_password'
+  ) {
+    return { field: 'new_password', message: INVALID_PASSWORD_MESSAGE }
+  }
+  return authErrorMessage(error)
 }
 
 export function resetPasswordErrorMessage(error: unknown): UiError {
@@ -62,6 +94,11 @@ export function authErrorMessage(error: unknown): UiError {
       return { field: 'email', message: 'Email này đã được sử dụng.' }
     case 'invalid_credentials':
       return { message: 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.' }
+    case 'invalid_current_password':
+      return {
+        field: 'current_password',
+        message: INVALID_CURRENT_PASSWORD_MESSAGE,
+      }
     case 'rate_limited':
       return {
         message:
@@ -78,6 +115,12 @@ export function authErrorMessage(error: unknown): UiError {
         return {
           field,
           message: INVALID_PASSWORD_MESSAGE,
+        }
+      }
+      if (field === 'current_password') {
+        return {
+          field: 'current_password',
+          message: INVALID_CURRENT_PASSWORD_MESSAGE,
         }
       }
       return { message: 'Thông tin nhập vào chưa hợp lệ. Vui lòng kiểm tra lại.' }

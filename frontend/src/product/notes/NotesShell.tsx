@@ -1,5 +1,6 @@
 import { Button } from '@0xd33p/ui'
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { logout, type User } from '../../api/auth'
 import { isUnauthorized } from '../../api/client'
 import { authErrorMessage } from '../../auth/messages'
@@ -54,6 +55,9 @@ export default function NotesShell({
           <span className="user-email" aria-label="Email đang đăng nhập">
             {user.email}
           </span>
+          <Link className="header-link" to="/change-password">
+            Đổi mật khẩu
+          </Link>
           <Button
             type="button"
             variant="secondary"
