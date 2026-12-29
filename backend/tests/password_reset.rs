@@ -16,7 +16,7 @@ use axum::{
     http::{Method, Request, StatusCode, header::CONTENT_TYPE},
 };
 use chrono::{DateTime, Utc};
-use common::{logging::LogBuffer, mail::CaptureMailer};
+use common::{logging::capture_logs, mail::CaptureMailer};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -315,12 +315,7 @@ async fn delivery_failure_still_returns_204_and_logs_without_secrets(pool: PgPoo
     register_user(&app, email).await;
 
     let _log_guard = LOG_CAPTURE_LOCK.lock().await;
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = common::send(&app, common::forgot_password_request(email))
         .with_current_subscriber()
@@ -357,12 +352,7 @@ async fn successful_delivery_does_not_log_email_token_or_link(pool: PgPool) {
     register_user(&app, email).await;
 
     let _log_guard = LOG_CAPTURE_LOCK.lock().await;
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = common::send(&app, common::forgot_password_request(email))
         .with_current_subscriber()

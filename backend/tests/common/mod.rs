@@ -110,6 +110,7 @@ fn state_with_settings(
     session_absolute_timeout: Duration,
     throttle: ThrottleConfig,
 ) -> AppState {
+    logging::ensure_default_subscriber();
     let monitoring = Monitoring::with_pool(pool.clone());
     AppState {
         pool,

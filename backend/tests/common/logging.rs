@@ -1,9 +1,21 @@
 use std::{
     io::{self, Write},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Once},
 };
 
 use tracing_subscriber::fmt::MakeWriter;
+
+static GLOBAL_SUBSCRIBER: Once = Once::new();
+
+pub fn ensure_default_subscriber() {
+    GLOBAL_SUBSCRIBER.call_once(|| {
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(LogBuffer::default())
+            .with_ansi(false)
+            .finish();
+        let _ = tracing::subscriber::set_global_default(subscriber);
+    });
+}
 
 #[derive(Clone, Default)]
 pub struct LogBuffer {
@@ -46,6 +58,7 @@ impl LogBuffer {
 }
 
 pub fn capture_logs() -> (LogBuffer, tracing::subscriber::DefaultGuard) {
+    ensure_default_subscriber();
     let buffer = LogBuffer::default();
     let subscriber = tracing_subscriber::fmt()
         .with_writer(buffer.clone())

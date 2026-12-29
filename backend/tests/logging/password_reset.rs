@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use crate::common::{self, logging::LogBuffer, mail::CaptureMailer};
+use crate::common::{self, logging::capture_logs, mail::CaptureMailer};
 use app_backend::{
     config::PasswordResetConfig,
     mail::{MailMessage, MailSender},
@@ -60,12 +60,7 @@ async fn password_reset_logs_omit_token_password_and_email(pool: PgPool) {
     assert_eq!(stored_hash.len(), 64);
     let new_password = "Reset Log Secret 2026!!";
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = common::send(
         &app,
