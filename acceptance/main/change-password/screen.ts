@@ -45,6 +45,20 @@ export async function assertSignedOutRedirect(
   )
 }
 
+export async function openChangeScreenAgain(page: Page): Promise<void> {
+  await page.goto(`${baseUrl}/change-password`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await waitVisible(
+    page.getByRole('heading', { name: messages.changeHeading, exact: true }),
+    'change password heading after reload',
+  )
+  await waitVisible(
+    page.getByLabel(messages.changeCurrentLabel, { exact: true }),
+    'change current password input after reload',
+  )
+}
+
 export async function openChangeScreenFromNotes(
   scenario: Scenario,
   page: Page,

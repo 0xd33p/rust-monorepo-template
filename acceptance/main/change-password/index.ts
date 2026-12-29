@@ -2,22 +2,21 @@ import type { Browser, Page } from 'playwright'
 import type { Scenario } from '../../assertions'
 import { baseUrl, type Viewport } from '../../config'
 import type { ChangeContext } from './context'
+import { isChangePasswordRequest } from './fill'
 import { runLockoutStep } from './lockout'
+import { runMismatchStep } from './mismatch'
 import {
   signInOtherContext,
   verifyOldPasswordRejectedAndNewWorks,
   verifyOtherContextSignedOut,
 } from './other-context'
+import { runPolicyValidationStep } from './policy'
 import {
   assertSignedOutRedirect,
   openChangeScreenFromNotes,
 } from './screen'
 import { runChangeSuccessStep } from './success'
-import {
-  runMismatchStep,
-  runPolicyValidationStep,
-  runWrongCurrentStep,
-} from './validation'
+import { runWrongCurrentStep } from './wrong-current'
 
 export async function runChangePasswordJourney(
   scenario: Scenario,
@@ -28,10 +27,7 @@ export async function runChangePasswordJourney(
 ): Promise<void> {
   const requests: string[] = []
   page.on('request', (request) => {
-    if (
-      request.method() === 'POST' &&
-      new URL(request.url()).pathname === '/api/auth/password/change'
-    ) {
+    if (isChangePasswordRequest(request)) {
       requests.push(request.url())
     }
   })

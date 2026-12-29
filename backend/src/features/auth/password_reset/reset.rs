@@ -7,7 +7,7 @@ use crate::{
     error::AppError,
     extract::ApiJson,
     features::{
-        auth::{hash_password, password, throttle},
+        auth::{hash_password, password, password_update},
         monitoring::TemplateDatabaseOperation,
     },
     state::AppState,
@@ -64,28 +64,13 @@ async fn consume_reset_token(
         tx.rollback().await?;
         return Ok(false);
     };
-    let updated = sqlx::query!(
-        r#"
-        update users
-        set password_hash = $2, password_version = password_version + 1
-        where id = $1
-        "#,
-        user_id,
-        password_hash
-    )
-    .execute(&mut *tx)
-    .await?;
-    if updated.rows_affected() != 1 {
+    if password_update::update_password_in_transaction(&mut tx, user_id, password_hash)
+        .await?
+        .is_none()
+    {
         tx.rollback().await?;
         return Ok(false);
     }
-    sqlx::query!(
-        "delete from password_reset_tokens where user_id = $1",
-        user_id
-    )
-    .execute(&mut *tx)
-    .await?;
-    throttle::clear_failures(&mut *tx, user_id).await?;
     tx.commit().await?;
     Ok(true)
 }

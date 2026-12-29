@@ -23,6 +23,7 @@ mod backend;
 pub mod password;
 mod password_change;
 pub mod password_reset;
+mod password_update;
 pub mod session;
 pub mod throttle;
 mod user;

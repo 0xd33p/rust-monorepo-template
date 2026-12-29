@@ -119,8 +119,7 @@ impl AuthnBackend for AuthBackend {
 }
 
 async fn verify_off_thread(password: String, hash: &str) -> Result<bool, BackendError> {
-    let hash = hash.to_owned();
-    tokio::task::spawn_blocking(move || password::verify(&password, &hash))
+    password::verify_off_thread(password, hash.to_owned())
         .await
         .map_err(|error| BackendError::Task(error.to_string()))
 }

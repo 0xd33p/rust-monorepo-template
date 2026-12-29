@@ -1,6 +1,18 @@
 import type { Page, Response } from 'playwright'
 import { messages } from '../../config'
 
+export const CHANGE_PASSWORD_PATH = '/api/auth/password/change'
+
+export function isChangePasswordRequest(request: {
+  method(): string
+  url(): string
+}): boolean {
+  return (
+    request.method() === 'POST' &&
+    new URL(request.url()).pathname === CHANGE_PASSWORD_PATH
+  )
+}
+
 export async function fillChangePasswordForm(
   page: Page,
   currentPassword: string,
@@ -19,9 +31,7 @@ export async function fillChangePasswordForm(
 }
 
 export function waitForChangeResponse(page: Page): Promise<Response> {
-  return page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname === '/api/auth/password/change',
+  return page.waitForResponse((response) =>
+    isChangePasswordRequest(response.request()),
   )
 }

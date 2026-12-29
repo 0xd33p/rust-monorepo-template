@@ -5,18 +5,9 @@ use crate::{
     common,
     support::{
         CURRENT_PASSWORD, NEW_PASSWORD, assert_session_cleared, assert_unauthorized,
-        insert_reset_token, register_cookie, user_id,
+        insert_reset_token, password_matches, register_cookie, user_id,
     },
 };
-
-fn hash_matches(password: &str, hash: &str) -> bool {
-    argon2::password_hash::PasswordVerifier::verify_password(
-        &argon2::Argon2::default(),
-        password.as_bytes(),
-        hash,
-    )
-    .is_ok()
-}
 
 #[sqlx::test]
 async fn change_updates_hash_version_clears_tokens_and_swaps_sign_in_password(pool: PgPool) {
@@ -47,7 +38,7 @@ async fn change_updates_hash_version_clears_tokens_and_swaps_sign_in_password(po
     assert_ne!(new_hash, old_hash);
     assert_ne!(new_hash, NEW_PASSWORD);
     assert!(new_hash.starts_with("$argon2id$"));
-    assert!(hash_matches(NEW_PASSWORD, &new_hash));
+    assert!(password_matches(NEW_PASSWORD, &new_hash));
     let version: i32 = sqlx::query_scalar("select password_version from users where id = $1")
         .bind(id)
         .fetch_one(&pool)

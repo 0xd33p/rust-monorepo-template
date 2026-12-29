@@ -38,26 +38,6 @@ function isErrorField(value: string | undefined): value is ErrorField {
   )
 }
 
-export function changePasswordErrorMessage(error: unknown): UiError {
-  if (
-    error instanceof ApiError &&
-    error.code === 'invalid_current_password'
-  ) {
-    return {
-      field: 'current_password',
-      message: INVALID_CURRENT_PASSWORD_MESSAGE,
-    }
-  }
-  if (
-    error instanceof ApiError &&
-    error.code === 'validation_error' &&
-    error.field === 'new_password'
-  ) {
-    return { field: 'new_password', message: INVALID_PASSWORD_MESSAGE }
-  }
-  return authErrorMessage(error)
-}
-
 export function resetPasswordErrorMessage(error: unknown): UiError {
   if (error instanceof ApiError && error.code === 'invalid_reset_token') {
     return { field: 'token', message: INVALID_RESET_TOKEN_MESSAGE }
@@ -128,3 +108,5 @@ export function authErrorMessage(error: unknown): UiError {
       return { message: genericApiErrorMessage(error) }
   }
 }
+
+export const changePasswordErrorMessage = authErrorMessage
