@@ -151,7 +151,12 @@ export default function SessionApp({ initialState }: SessionAppProps) {
         <Route path="forgot-password" element={<ForgotPasswordScreen />} />
         <Route
           path="reset-password"
-          element={<ResetPasswordScreen onResetSuccess={handleResetSuccess} />}
+          element={
+            <ResetPasswordScreen
+              key={location.hash}
+              onResetSuccess={handleResetSuccess}
+            />
+          }
         />
         {product.routes.map((route) => (
           <Route
@@ -169,7 +174,12 @@ export default function SessionApp({ initialState }: SessionAppProps) {
     <Routes>
       <Route
         path="reset-password"
-        element={<ResetPasswordScreen onResetSuccess={handleResetSuccess} />}
+        element={
+          <ResetPasswordScreen
+            key={location.hash}
+            onResetSuccess={handleResetSuccess}
+          />
+        }
       />
       {forceSignIn && (
         <>

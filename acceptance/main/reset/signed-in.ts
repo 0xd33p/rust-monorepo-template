@@ -1,6 +1,6 @@
 import { assertEqual, assertPath, assertText, waitVisible } from '../../assertions'
 import { registerUserViaApi, requestPasswordResetViaApi } from '../../api'
-import { messages } from '../../config'
+import { baseUrl, messages } from '../../config'
 import { runSql } from '../../database'
 import { resetLinkFromMessage, waitForLatestMessageForRecipient } from '../../mailpit'
 import { waitForAlert } from '../../ui'
@@ -144,6 +144,7 @@ export async function runSignedInSteps({
       await runSql(
         `update password_reset_tokens set created_at = now() - interval '2 minutes', expires_at = now() - interval '1 minute' where user_id = (select id from users where email = '${expiredEmail}')`,
       )
+      await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' })
 
       await page.goto(expiredLink, { waitUntil: 'domcontentloaded' })
       await waitVisible(
