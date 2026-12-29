@@ -18,11 +18,12 @@ use crate::{
 };
 
 #[sqlx::test]
-async fn cleanup_deletes_only_unverified_users_older_than_24_hours(pool: PgPool) {
+async fn cleanup_deletes_unverified_users_at_or_past_24_hours_only(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
-    let (old_id, _) = register(&app, "old-unverified@example.com", 2).await;
-    let (young_id, _) = register(&app, "young-unverified@example.com", 3).await;
-    let (verified_id, _) = register(&app, "old-verified@example.com", 4).await;
+    let (past_id, _) = register(&app, "past-24h@example.com", 2).await;
+    let (boundary_id, _) = register(&app, "boundary-24h@example.com", 3).await;
+    let (young_id, _) = register(&app, "young-23h59m@example.com", 4).await;
+    let (verified_id, _) = register(&app, "old-verified@example.com", 5).await;
 
     sqlx::query(
         "update users set email_verified_at = now(), created_at = now() - interval '72 hours' where id = $1",
@@ -31,18 +32,24 @@ async fn cleanup_deletes_only_unverified_users_older_than_24_hours(pool: PgPool)
     .execute(&pool)
     .await
     .expect("verify old user");
-    backdate_user_created_at(&pool, old_id, "25 hours").await;
+    backdate_user_created_at(&pool, past_id, "24 hours 1 minute").await;
+    backdate_user_created_at(&pool, boundary_id, "24 hours").await;
+    backdate_user_created_at(&pool, young_id, "23 hours 59 minutes").await;
 
     let monitoring = Monitoring::with_pool(pool.clone());
     run_cleanup_cycle(&pool, &monitoring).await;
 
     assert!(
-        !user_exists(&pool, old_id).await,
-        "old unverified User must be deleted"
+        !user_exists(&pool, past_id).await,
+        "unverified User 24 hours 1 minute old must be deleted"
+    );
+    assert!(
+        !user_exists(&pool, boundary_id).await,
+        "unverified User exactly 24 hours old must be deleted at the inclusive boundary"
     );
     assert!(
         user_exists(&pool, young_id).await,
-        "unverified User younger than 24 hours must survive"
+        "unverified User 23 hours 59 minutes old must survive"
     );
     assert!(
         user_exists(&pool, verified_id).await,
