@@ -1,6 +1,7 @@
 use app_backend::{background::run_cleanup_cycle, features::monitoring::Monitoring};
 use axum::http::StatusCode;
 use sqlx::PgPool;
+use tracing::instrument::WithSubscriber;
 
 use super::{assert_operation_entry, metric_value, operation};
 use crate::{
@@ -111,7 +112,25 @@ async fn unverified_users_cleanup_records_database_operation_success_and_failure
         .await
         .expect("backdate failure target");
 
-    run_cleanup_cycle(&pool, &monitoring).await;
+    {
+        let (buffer, _guard) = common::logging::capture_logs();
+        run_cleanup_cycle(&pool, &monitoring)
+            .with_current_subscriber()
+            .await;
+        let logs = buffer.contents();
+        assert!(
+            logs.contains("session cleanup cycle failed"),
+            "logs were: {logs}"
+        );
+        for secret in [
+            "db-ops-unverified-admin@example.com",
+            "db-ops-unverified-fail@example.com",
+            admin_cookie.as_str(),
+            common::VALID_PASSWORD,
+        ] {
+            assert!(!logs.contains(secret), "leaked {secret} in logs: {logs}");
+        }
+    }
 
     let failed_overview = common::send(
         &app,
