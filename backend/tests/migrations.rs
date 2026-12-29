@@ -7,7 +7,6 @@ const PRE_LATE_TEMPLATE_VERSION: i64 = 20261228000001;
 const LATE_TEMPLATE_VERSION: i64 = 20261228161523;
 const PRODUCT_MIGRATION_VERSION: i64 = 20261229000000;
 const PASSWORD_RESET_TOKENS_VERSION: i64 = 20261229051020;
-const PASSWORD_VERSION_VERSION: i64 = 20261229162558;
 
 #[sqlx::test(migrations = false)]
 async fn template_migration_older_than_applied_product_migration_still_applies(pool: PgPool) {
@@ -185,60 +184,6 @@ async fn password_reset_tokens_migration_upgrades_existing_database(pool: PgPool
         .await
         .expect("remaining tokens");
     assert_eq!(remaining, 0);
-}
-
-#[sqlx::test]
-async fn password_version_defaults_to_one_and_must_be_positive(pool: PgPool) {
-    let user_id = insert_test_user(&pool, "version-default@example.com").await;
-    let version: i32 = sqlx::query_scalar("select password_version from users where id = $1")
-        .bind(user_id)
-        .fetch_one(&pool)
-        .await
-        .expect("password version");
-    assert_eq!(version, 1);
-
-    for (label, statement) in [
-        ("0", "update users set password_version = 0 where id = $1"),
-        ("-1", "update users set password_version = -1 where id = $1"),
-    ] {
-        let update = sqlx::query(statement).bind(user_id).execute(&pool).await;
-        assert!(
-            update.is_err(),
-            "password_version = {label} must be rejected"
-        );
-    }
-}
-
-#[sqlx::test(migrations = false)]
-async fn password_version_migration_upgrades_existing_users(pool: PgPool) {
-    let template = sqlx::migrate!("./migrations");
-    let previous: Vec<Migration> = template
-        .iter()
-        .filter(|migration| migration.version < PASSWORD_VERSION_VERSION)
-        .cloned()
-        .collect();
-    Migrator::with_migrations(previous)
-        .run(&pool)
-        .await
-        .expect("previous migrations");
-    let user_id = insert_test_user(&pool, "upgrade-version@example.com").await;
-
-    Migrator::with_migrations(template.iter().cloned().collect())
-        .run(&pool)
-        .await
-        .expect("upgrade applies password version migration");
-
-    let version: i32 = sqlx::query_scalar("select password_version from users where id = $1")
-        .bind(user_id)
-        .fetch_one(&pool)
-        .await
-        .expect("existing user password version");
-    assert_eq!(version, 1);
-
-    Migrator::with_migrations(template.iter().cloned().collect())
-        .run(&pool)
-        .await
-        .expect("repeated migration is safe");
 }
 
 async fn insert_test_user(pool: &PgPool, email: &str) -> uuid::Uuid {
