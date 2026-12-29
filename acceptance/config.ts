@@ -79,6 +79,16 @@ export const messages = {
   verifyBack: 'Quay lại đăng nhập',
   verifyEmailSubject: 'Xác minh địa chỉ email của bạn',
   verifyEmailLifetime: '24 giờ',
+  verificationNotice:
+    'Email của bạn chưa được xác minh. Vui lòng kiểm tra hộp thư và xác minh email.',
+  resendVerification: 'Gửi lại email xác minh',
+  resendVerificationSending: 'Đang gửi…',
+  resendVerificationSent:
+    'Đã gửi lại email xác minh. Vui lòng kiểm tra hộp thư của bạn.',
+  resendVerificationUnavailable:
+    'Chức năng gửi email xác minh chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
+  resendVerificationError:
+    'Không thể gửi lại email xác minh. Vui lòng thử lại.',
   changeLink: 'Đổi mật khẩu',
   changeHeading: 'Đổi mật khẩu',
   changeDescription:

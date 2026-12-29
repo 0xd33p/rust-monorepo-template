@@ -11,9 +11,23 @@ use super::{
 };
 use crate::{
     features::{auth::User, monitoring::TemplateDatabaseOperation},
-    mail::duration_secs,
+    mail::{MailSender, duration_secs},
     state::AppState,
 };
+
+pub(super) enum IssueError {
+    Generate,
+    Store(sqlx::Error),
+}
+
+pub(super) fn log_issue_failure(error: &IssueError) {
+    match error {
+        IssueError::Generate => tracing::error!("failed to generate email verification token"),
+        IssueError::Store(error) => {
+            tracing::error!(error = %error, "failed to store email verification token");
+        }
+    }
+}
 
 pub(super) async fn store_token(
     pool: &PgPool,
@@ -49,21 +63,14 @@ pub(super) async fn store_token(
     Ok(expires_at)
 }
 
-pub async fn issue_after_registration(state: &AppState, user: &User) {
-    let Some(mail) = state.mail.clone() else {
-        tracing::warn!("email verification email skipped: SMTP is not configured");
-        return;
-    };
-
-    let token = match generate_token() {
-        Ok(token) => token,
-        Err(_) => {
-            tracing::error!("failed to generate email verification token");
-            return;
-        }
-    };
+pub(super) async fn issue_and_send(
+    state: &AppState,
+    user: &User,
+    mail: Arc<dyn MailSender>,
+) -> Result<(), IssueError> {
+    let token = generate_token().map_err(|_| IssueError::Generate)?;
     let token_hash = hash_token(&token);
-    let expires_at = match state
+    let expires_at = state
         .monitoring
         .time_database_operation(
             TemplateDatabaseOperation::AuthEmailVerificationIssue,
@@ -76,13 +83,9 @@ pub async fn issue_after_registration(state: &AppState, user: &User) {
             ),
         )
         .await
-    {
-        Ok(Some(expires_at)) => expires_at,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::error!(error = %error, "failed to store email verification token");
-            return;
-        }
+        .map_err(IssueError::Store)?;
+    let Some(expires_at) = expires_at else {
+        return Ok(());
     };
 
     let link = verification_link(&state.app_origin, &token);
@@ -92,13 +95,23 @@ pub async fn issue_after_registration(state: &AppState, user: &User) {
         expires_at,
         state.email_verification.token_ttl,
     );
-    let mailer = Arc::clone(&mail);
     tokio::spawn(
         async move {
-            if mailer.send(message).await.is_err() {
+            if mail.send(message).await.is_err() {
                 tracing::error!("email verification email delivery failed");
             }
         }
         .with_current_subscriber(),
     );
+    Ok(())
+}
+
+pub async fn issue_after_registration(state: &AppState, user: &User) {
+    let Some(mail) = state.mail.clone() else {
+        tracing::warn!("email verification email skipped: SMTP is not configured");
+        return;
+    };
+    if let Err(error) = issue_and_send(state, user, mail).await {
+        log_issue_failure(&error);
+    }
 }

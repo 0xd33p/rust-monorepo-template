@@ -1,5 +1,6 @@
 mod issue;
 mod mail;
+mod resend;
 mod token;
 mod verify;
 
@@ -10,5 +11,10 @@ use crate::state::AppState;
 pub(crate) use issue::issue_after_registration;
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/auth/verify-email", post(verify::verify_email))
+    Router::new()
+        .route("/auth/verify-email", post(verify::verify_email))
+        .route(
+            "/auth/resend-verification",
+            post(resend::resend_verification),
+        )
 }

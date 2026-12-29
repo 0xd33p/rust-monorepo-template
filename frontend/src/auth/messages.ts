@@ -24,6 +24,24 @@ export const INVALID_VERIFICATION_LINK_MESSAGE =
 
 export const VERIFICATION_SUCCESS_MESSAGE = 'Email của bạn đã được xác minh.'
 
+export const VERIFICATION_NOTICE_LABEL = 'Xác minh email'
+
+export const VERIFICATION_NOTICE_MESSAGE =
+  'Email của bạn chưa được xác minh. Vui lòng kiểm tra hộp thư và xác minh email.'
+
+export const RESEND_VERIFICATION_LABEL = 'Gửi lại email xác minh'
+
+export const RESEND_VERIFICATION_SENDING_LABEL = 'Đang gửi…'
+
+export const RESEND_VERIFICATION_SENT_MESSAGE =
+  'Đã gửi lại email xác minh. Vui lòng kiểm tra hộp thư của bạn.'
+
+export const RESEND_VERIFICATION_UNAVAILABLE_MESSAGE =
+  'Chức năng gửi email xác minh chưa được cấu hình. Vui lòng liên hệ quản trị viên.'
+
+export const RESEND_VERIFICATION_ERROR_MESSAGE =
+  'Không thể gửi lại email xác minh. Vui lòng thử lại.'
+
 export const INVALID_CURRENT_PASSWORD_MESSAGE =
   'Mật khẩu hiện tại không đúng. Vui lòng thử lại.'
 
@@ -69,6 +87,13 @@ export function verifyEmailErrorMessage(error: unknown): UiError {
     return { field: 'token', message: INVALID_VERIFICATION_LINK_MESSAGE }
   }
   return authErrorMessage(error)
+}
+
+export function resendVerificationErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'service_unavailable') {
+    return RESEND_VERIFICATION_UNAVAILABLE_MESSAGE
+  }
+  return RESEND_VERIFICATION_ERROR_MESSAGE
 }
 
 export function forgotPasswordErrorMessage(error: unknown): UiError {

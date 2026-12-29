@@ -1,13 +1,31 @@
+import type { Page } from 'playwright'
 import {
+  assertCount,
   assertEqual,
   assertPath,
   assertText,
+  waitDetached,
   waitVisible,
 } from '../../assertions'
 import { messages } from '../../config'
 import { productConfig } from '../../product/config'
 import { waitForAlert, waitForSignedIn } from '../../ui'
 import type { VerifyContext } from './context'
+
+async function assertNoticeGone(page: Page, label: string): Promise<void> {
+  await waitDetached(
+    page.getByText(messages.verificationNotice, { exact: true }),
+    `verification notice ${label}`,
+  )
+  await assertCount(
+    page.getByRole('button', {
+      name: messages.resendVerification,
+      exact: true,
+    }),
+    0,
+    `resend button ${label}`,
+  )
+}
 
 export async function runSignedInSteps({
   scenario,
@@ -74,10 +92,12 @@ export async function runSignedInSteps({
         (url) => url.pathname === productConfig.homePath,
       )
       assertPath(page, productConfig.homePath, 'continue link product path')
+      await assertNoticeGone(page, 'after verification')
 
       await page.reload({ waitUntil: 'domcontentloaded' })
       await waitForSignedIn(page, email)
       assertPath(page, productConfig.homePath, 'product path after refresh')
+      await assertNoticeGone(page, 'after verified reload')
       const afterRefresh = await page.evaluate(async () => {
         const me = await fetch('/api/auth/me', {
           credentials: 'same-origin',
