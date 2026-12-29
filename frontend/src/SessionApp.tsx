@@ -10,6 +10,8 @@ import type { User } from './api/auth'
 import { SESSION_EXPIRED_MESSAGE } from './api/messages'
 import AuthScreen, { type AuthMode } from './auth/AuthScreen'
 import ForgotPasswordScreen from './auth/ForgotPasswordScreen'
+import ResetPasswordScreen from './auth/ResetPasswordScreen'
+import { RESET_PASSWORD_SUCCESS_MESSAGE } from './auth/messages'
 import { loginPathFor, safeSignedInRedirect } from './auth/next'
 import SessionErrorScreen from './auth/SessionErrorScreen'
 import { loadInitialState, type AppState } from './bootstrap'
@@ -49,25 +51,37 @@ function AuthRoute({ mode, notice, onAuthenticated }: AuthRouteProps) {
 export default function SessionApp({ initialState }: SessionAppProps) {
   const [state, setState] = useState<AppState>(initialState)
   const [notice, setNotice] = useState<string | undefined>(undefined)
+  const [forceSignIn, setForceSignIn] = useState(false)
   const product = useProduct()
   const location = useLocation()
   const navigate = useNavigate()
 
   async function handleAuthenticated(user: User) {
     setNotice(undefined)
+    setForceSignIn(false)
     setState({ status: 'signed_in', user })
   }
 
   function handleSignedOut() {
     setNotice(undefined)
+    setForceSignIn(false)
     setState({ status: 'signed_out' })
     navigate('/login', { replace: true })
   }
 
   function handleSessionExpired() {
+    setForceSignIn(false)
     setNotice(SESSION_EXPIRED_MESSAGE)
     setState({ status: 'signed_out' })
     navigate(loginPathFor(location), { replace: true })
+  }
+
+  function handleResetSuccess() {
+    setNotice(RESET_PASSWORD_SUCCESS_MESSAGE)
+    if (state.status === 'signed_in') {
+      setForceSignIn(true)
+    }
+    navigate('/login', { replace: true })
   }
 
   async function handleSetupCompleted() {
@@ -135,6 +149,10 @@ export default function SessionApp({ initialState }: SessionAppProps) {
           }
         />
         <Route path="forgot-password" element={<ForgotPasswordScreen />} />
+        <Route
+          path="reset-password"
+          element={<ResetPasswordScreen onResetSuccess={handleResetSuccess} />}
+        />
         {product.routes.map((route) => (
           <Route
             key={route.path}
@@ -149,6 +167,34 @@ export default function SessionApp({ initialState }: SessionAppProps) {
 
   return (
     <Routes>
+      <Route
+        path="reset-password"
+        element={<ResetPasswordScreen onResetSuccess={handleResetSuccess} />}
+      />
+      {forceSignIn && (
+        <>
+          <Route
+            path="login"
+            element={
+              <AuthRoute
+                mode="login"
+                notice={notice}
+                onAuthenticated={handleAuthenticated}
+              />
+            }
+          />
+          <Route
+            path="register"
+            element={
+              <AuthRoute
+                mode="register"
+                notice={notice}
+                onAuthenticated={handleAuthenticated}
+              />
+            }
+          />
+        </>
+      )}
       {product.routes.map((route) => {
         const Component = route.component
         return (

@@ -1,32 +1,30 @@
 use std::{sync::Arc, time::Duration};
 
-use axum::{Router, extract::State, http::StatusCode, routing::post};
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use axum::{extract::State, http::StatusCode};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use tracing::instrument::WithSubscriber;
 use uuid::Uuid;
 
-use super::{user, validation};
+use super::{generate_token, hash_token, reset_link};
 use crate::{
-    error::AppError, extract::ApiJson, features::monitoring::TemplateDatabaseOperation,
-    mail::MailMessage, state::AppState,
+    error::AppError,
+    extract::ApiJson,
+    features::{
+        auth::{user, validation},
+        monitoring::TemplateDatabaseOperation,
+    },
+    mail::MailMessage,
+    state::AppState,
 };
 
-const TOKEN_BYTES: usize = 32;
-
 #[derive(Deserialize)]
-struct ForgotPasswordRequest {
+pub(super) struct ForgotPasswordRequest {
     email: String,
 }
 
-pub fn routes() -> Router<AppState> {
-    Router::new().route("/auth/password/forgot", post(request_reset))
-}
-
-async fn request_reset(
+pub(super) async fn request_reset(
     State(state): State<AppState>,
     ApiJson(payload): ApiJson<ForgotPasswordRequest>,
 ) -> Result<StatusCode, AppError> {
@@ -96,20 +94,6 @@ async fn request_reset(
     }
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-pub fn generate_token() -> Result<String, getrandom::Error> {
-    let mut bytes = [0u8; TOKEN_BYTES];
-    getrandom::fill(&mut bytes)?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
-}
-
-pub fn hash_token(token: &str) -> String {
-    hex::encode(Sha256::digest(token.as_bytes()))
-}
-
-pub fn reset_link(app_origin: &str, token: &str) -> String {
-    format!("{app_origin}/reset-password#token={token}")
 }
 
 pub fn build_email(

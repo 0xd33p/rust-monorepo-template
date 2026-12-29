@@ -337,6 +337,27 @@ pub fn forgot_password_request_from(ip: IpAddr, email: &str) -> Request<Body> {
     .expect("valid request")
 }
 
+pub fn reset_password_request(token: &str, new_password: &str) -> Request<Body> {
+    reset_password_request_from(default_ip(), token, new_password)
+}
+
+pub fn reset_password_request_from(ip: IpAddr, token: &str, new_password: &str) -> Request<Body> {
+    with_ip(
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/password/reset")
+            .header(CONTENT_TYPE, "application/json")
+            .header(ORIGIN, APP_ORIGIN)
+            .header("x-csrf", "1")
+            .header("sec-fetch-site", "same-origin"),
+        ip,
+    )
+    .body(Body::from(
+        json!({ "token": token, "new_password": new_password }).to_string(),
+    ))
+    .expect("valid request")
+}
+
 pub fn logout_request(cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::builder()
         .method(Method::POST)

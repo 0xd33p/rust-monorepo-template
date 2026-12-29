@@ -60,6 +60,18 @@ export const messages = {
   forgotUnavailable:
     'Chức năng gửi email đặt lại mật khẩu chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
   passwordResetEmailSubject: 'Đặt lại mật khẩu tài khoản của bạn',
+  resetHeading: 'Đặt lại mật khẩu',
+  resetNewPasswordLabel: 'Mật khẩu mới',
+  resetConfirmLabel: 'Xác nhận mật khẩu mới',
+  resetSubmit: 'Đặt lại mật khẩu',
+  resetLoading: 'Đang đặt lại…',
+  resetSuccess:
+    'Mật khẩu đã được đặt lại. Vui lòng đăng nhập bằng mật khẩu mới.',
+  resetInvalidToken:
+    'Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu email mới.',
+  resetRequestNew: 'Yêu cầu email đặt lại mật khẩu mới',
+  resetBack: 'Quay lại đăng nhập',
+  resetRequirement: 'Từ 15 đến 128 ký tự.',
   serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
   signOut: 'Đăng xuất',
   signOutLoading: 'Đang đăng xuất…',

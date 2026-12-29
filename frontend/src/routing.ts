@@ -32,6 +32,7 @@ const reservedPrefixes = [
   '/login',
   '/register',
   '/forgot-password',
+  '/reset-password',
 ] as const
 const productPathPattern = /^\/[A-Za-z0-9_~-]+(?:\/[A-Za-z0-9_~-]+)*$/
 

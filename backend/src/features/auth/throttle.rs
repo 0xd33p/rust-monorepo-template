@@ -101,9 +101,12 @@ pub async fn is_locked(pool: &PgPool, user_id: Uuid) -> Result<bool, sqlx::Error
     .await
 }
 
-pub async fn clear_failures(pool: &PgPool, user_id: Uuid) -> Result<(), sqlx::Error> {
+pub async fn clear_failures<'e, E>(executor: E, user_id: Uuid) -> Result<(), sqlx::Error>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Postgres>,
+{
     sqlx::query!("delete from login_throttle where user_id = $1", user_id)
-        .execute(pool)
+        .execute(executor)
         .await?;
     Ok(())
 }

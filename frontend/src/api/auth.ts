@@ -18,6 +18,11 @@ export interface ForgotPasswordInput {
   email: string
 }
 
+export interface ResetPasswordInput {
+  token: string
+  new_password: string
+}
+
 export function parseUserSummary(body: unknown, status: number): User {
   if (
     isRecord(body) &&
@@ -102,6 +107,26 @@ export async function forgotPassword(input: ForgotPasswordInput): Promise<void> 
     method: 'POST',
     csrf: true,
     body: JSON.stringify({ email: input.email }),
+  })
+
+  if (response.status === 204) {
+    return
+  }
+  if (!response.ok) {
+    throw await readApiError(response)
+  }
+}
+
+export async function resetPassword(
+  input: ResetPasswordInput,
+): Promise<void> {
+  const response = await apiFetch('/api/auth/password/reset', {
+    method: 'POST',
+    csrf: true,
+    body: JSON.stringify({
+      token: input.token,
+      new_password: input.new_password,
+    }),
   })
 
   if (response.status === 204) {

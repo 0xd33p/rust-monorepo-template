@@ -1,15 +1,43 @@
 import { ApiError } from '../api/client'
 import { genericApiErrorMessage } from '../api/messages'
 
-export type ErrorField = 'email' | 'password'
+export type ErrorField = 'email' | 'password' | 'token' | 'new_password'
 
 export interface UiError {
   message: string
   field?: ErrorField
 }
 
+export const INVALID_RESET_TOKEN_MESSAGE =
+  'Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu email mới.'
+
+export const RESET_PASSWORD_SUCCESS_MESSAGE =
+  'Mật khẩu đã được đặt lại. Vui lòng đăng nhập bằng mật khẩu mới.'
+
+const INVALID_PASSWORD_MESSAGE =
+  'Mật khẩu cần từ 15 đến 128 ký tự và không nằm trong danh sách mật khẩu phổ biến.'
+
 function isErrorField(value: string | undefined): value is ErrorField {
-  return value === 'email' || value === 'password'
+  return (
+    value === 'email' ||
+    value === 'password' ||
+    value === 'token' ||
+    value === 'new_password'
+  )
+}
+
+export function resetPasswordErrorMessage(error: unknown): UiError {
+  if (error instanceof ApiError && error.code === 'invalid_reset_token') {
+    return { field: 'token', message: INVALID_RESET_TOKEN_MESSAGE }
+  }
+  if (
+    error instanceof ApiError &&
+    error.code === 'validation_error' &&
+    error.field === 'new_password'
+  ) {
+    return { field: 'new_password', message: INVALID_PASSWORD_MESSAGE }
+  }
+  return authErrorMessage(error)
 }
 
 export function forgotPasswordErrorMessage(error: unknown): UiError {
@@ -46,11 +74,10 @@ export function authErrorMessage(error: unknown): UiError {
           message: 'Vui lòng nhập một địa chỉ email hợp lệ.',
         }
       }
-      if (field === 'password') {
+      if (field === 'password' || field === 'new_password') {
         return {
-          field: 'password',
-          message:
-            'Mật khẩu cần từ 15 đến 128 ký tự và không nằm trong danh sách mật khẩu phổ biến.',
+          field,
+          message: INVALID_PASSWORD_MESSAGE,
         }
       }
       return { message: 'Thông tin nhập vào chưa hợp lệ. Vui lòng kiểm tra lại.' }

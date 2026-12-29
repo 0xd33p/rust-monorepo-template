@@ -20,7 +20,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Area | What you get |
 | --- | --- |
 | 🔐 Auth & sessions | Register, sign in and sign out with email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; 7-day idle and 30-day absolute expiry; background cleanup |
-| 📧 Password reset request | "Quên mật khẩu?" on `/login` opens the Vietnamese `/forgot-password` screen; `POST /api/auth/password/forgot` always confirms generically, stores a single SHA-256 token hash per User with a cooldown, and sends a Vietnamese fragment link by optional SMTP; Mailpit is provided locally |
+| 📧 Password reset | "Quên mật khẩu?" on `/login` opens the Vietnamese `/forgot-password` screen; `POST /api/auth/password/forgot` always confirms generically, stores a single SHA-256 token hash per User with a cooldown, and sends a Vietnamese fragment link by optional SMTP; the emailed link opens `/reset-password` whether signed out or signed in, validates the new password and confirmation, consumes the token once, updates the Argon2id hash, clears lockout and reset tokens, and signs in with the new password; Mailpit is provided locally |
 | 🛡️ Abuse protection | Per-IP throttling on `/api/auth/*`, persisted per-user lockout after repeated failed sign-ins, and generic sign-in errors that do not reveal registered emails |
 | 👑 First-run onboarding | Durable setup state, first admin creation through the UI, protected owner, and no default credentials |
 | 🔐 Admin portal | Separate `/admin` area with fresh admin sign-in and server-enforced admin session scope; Notes has no admin entry |
