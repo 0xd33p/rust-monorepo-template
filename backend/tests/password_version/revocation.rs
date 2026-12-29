@@ -44,21 +44,19 @@ async fn password_reset_invalidates_existing_sessions_and_new_password_signs_in(
         .expect("password version after reset");
     assert_eq!(version, 2);
 
+    let stale_logout = common::send(&app, common::logout_request(Some(&first_cookie))).await;
+    assert_unauthorized(&stale_logout, "first stale session on logout");
+    assert_session_cleared(&stale_logout, "first stale session on logout");
+    let stale_first_me = common::send(&app, common::me_request(Some(&first_cookie))).await;
+    assert_unauthorized(&stale_first_me, "repeated first stale session on me");
+
     let stale_admin = common::send(
         &app,
-        common::management_api::roles_request(Some(&first_cookie)),
+        common::management_api::roles_request(Some(&second_cookie)),
     )
     .await;
-    assert_unauthorized(&stale_admin, "stale first session on admin endpoint");
-    assert_session_cleared(&stale_admin, "stale first session on admin endpoint");
-    let stale_me = common::send(&app, common::me_request(Some(&first_cookie))).await;
-    assert_unauthorized(&stale_me, "stale first session on me");
-    let stale_logout = common::send(&app, common::logout_request(Some(&first_cookie))).await;
-    assert_unauthorized(&stale_logout, "stale first session on logout");
-
-    let stale_second = common::send(&app, common::me_request(Some(&second_cookie))).await;
-    assert_unauthorized(&stale_second, "stale second session on me");
-    assert_session_cleared(&stale_second, "stale second session on me");
+    assert_unauthorized(&stale_admin, "stale second session on admin endpoint");
+    assert_session_cleared(&stale_admin, "stale second session on admin endpoint");
     let repeated_second = common::send(&app, common::me_request(Some(&second_cookie))).await;
     assert_unauthorized(&repeated_second, "repeated stale second session");
 
