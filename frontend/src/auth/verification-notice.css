@@ -1,0 +1,35 @@
+@layer template {
+  .verification-notice.auth-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 12px clamp(16px, 5vw, 56px);
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+
+  .verification-notice-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .verification-notice-copy {
+    font-weight: 600;
+  }
+
+  .verification-notice-error {
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  @media (max-width: 640px) {
+    .verification-notice.auth-notice {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+}

@@ -19,6 +19,7 @@ import SessionErrorScreen from './auth/SessionErrorScreen'
 import { loadInitialState, type AppState } from './bootstrap'
 import { useProduct } from './productContext'
 import SetupScreen from './setup/SetupScreen'
+import SignedInLayout from './SignedInLayout'
 
 interface SessionAppProps {
   initialState: AppState
@@ -238,22 +239,31 @@ export default function SessionApp({ initialState }: SessionAppProps) {
           />
         </>
       )}
-      {product.routes.map((route) => {
-        const Component = route.component
-        return (
-          <Route
-            key={route.path}
-            path={route.path.slice(1)}
-            element={
-              <Component
-                user={state.user}
-                onSignedOut={handleSignedOut}
-                onSessionExpired={handleSessionExpired}
-              />
-            }
+      <Route
+        element={
+          <SignedInLayout
+            user={state.user}
+            onSessionExpired={handleSessionExpired}
           />
-        )
-      })}
+        }
+      >
+        {product.routes.map((route) => {
+          const Component = route.component
+          return (
+            <Route
+              key={route.path}
+              path={route.path.slice(1)}
+              element={
+                <Component
+                  user={state.user}
+                  onSignedOut={handleSignedOut}
+                  onSessionExpired={handleSessionExpired}
+                />
+              }
+            />
+          )
+        })}
+      </Route>
       <Route
         path="*"
         element={

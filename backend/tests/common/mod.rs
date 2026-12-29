@@ -411,6 +411,33 @@ pub fn verify_email_body_request_from(ip: IpAddr, body: impl Into<String>) -> Re
     .expect("valid request")
 }
 
+pub fn resend_verification_request(email: &str) -> Request<Body> {
+    resend_verification_request_from(default_ip(), email)
+}
+
+pub fn resend_verification_request_from(ip: IpAddr, email: &str) -> Request<Body> {
+    resend_verification_body_request_from(ip, json!({ "email": email }).to_string())
+}
+
+pub fn resend_verification_body_request(body: impl Into<String>) -> Request<Body> {
+    resend_verification_body_request_from(default_ip(), body)
+}
+
+pub fn resend_verification_body_request_from(ip: IpAddr, body: impl Into<String>) -> Request<Body> {
+    with_ip(
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/resend-verification")
+            .header(CONTENT_TYPE, "application/json")
+            .header(ORIGIN, APP_ORIGIN)
+            .header("x-csrf", "1")
+            .header("sec-fetch-site", "same-origin"),
+        ip,
+    )
+    .body(Body::from(body.into()))
+    .expect("valid request")
+}
+
 pub fn verify_email_request_with_cookie(token: &str, cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::builder()
         .method(Method::POST)

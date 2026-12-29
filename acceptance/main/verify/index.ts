@@ -4,6 +4,7 @@ import type { Viewport } from '../../config'
 import type { VerifyContext } from './context'
 import { runEmailSteps } from './email'
 import { runErrorSteps } from './errors'
+import { runNoticeSteps } from './notice'
 import { runSignedInSteps } from './signed-in'
 import { runSignedOutSteps } from './signed-out'
 
@@ -36,6 +37,7 @@ export async function runVerifyJourney(
   }
   await runErrorSteps(context)
   await runEmailSteps(context)
+  await runNoticeSteps(context)
   await runSignedInSteps(context)
   await runSignedOutSteps(context)
 }

@@ -28,6 +28,10 @@ export interface VerifyEmailInput {
   token: string
 }
 
+export interface ResendVerificationInput {
+  email: string
+}
+
 export interface ChangePasswordInput {
   current_password: string
   new_password: string
@@ -150,6 +154,15 @@ export function verifyEmail(input: VerifyEmailInput): Promise<void> {
   return postNoContent(
     '/api/auth/verify-email',
     JSON.stringify({ token: input.token }),
+  )
+}
+
+export function resendVerification(
+  input: ResendVerificationInput,
+): Promise<void> {
+  return postNoContent(
+    '/api/auth/resend-verification',
+    JSON.stringify({ email: input.email }),
   )
 }
 
