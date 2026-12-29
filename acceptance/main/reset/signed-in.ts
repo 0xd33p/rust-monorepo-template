@@ -2,7 +2,7 @@ import { assertEqual, assertPath, assertText, waitVisible } from '../../assertio
 import { registerUserViaApi, requestPasswordResetViaApi } from '../../api'
 import { baseUrl, messages } from '../../config'
 import { runSql } from '../../database'
-import { resetLinkFromMessage, waitForLatestMessageForRecipient } from '../../mailpit'
+import { resetLinkFromMessage, waitForMessageForRecipient } from '../../mailpit'
 import { waitForAlert } from '../../ui'
 import type { ResetContext } from './context'
 import { fillResetPasswordForm, waitForResetResponse } from './form'
@@ -21,7 +21,10 @@ export async function runSignedInSteps({
       const secondEmail = `reset-signed-in-${viewport.label}-${runId}@example.com`
       await registerUserViaApi(secondEmail)
       await requestPasswordResetViaApi(secondEmail)
-      const secondMessage = await waitForLatestMessageForRecipient(secondEmail)
+      const secondMessage = await waitForMessageForRecipient(
+        secondEmail,
+        (summary) => summary.Subject === messages.passwordResetEmailSubject,
+      )
       const secondLink = resetLinkFromMessage(secondMessage)
       const secondPassword = 'signed in reset password 2026'
 
@@ -138,8 +141,10 @@ export async function runSignedInSteps({
       const expiredEmail = `reset-expired-${viewport.label}-${runId}@example.com`
       await registerUserViaApi(expiredEmail)
       await requestPasswordResetViaApi(expiredEmail)
-      const expiredMessage =
-        await waitForLatestMessageForRecipient(expiredEmail)
+      const expiredMessage = await waitForMessageForRecipient(
+        expiredEmail,
+        (summary) => summary.Subject === messages.passwordResetEmailSubject,
+      )
       const expiredLink = resetLinkFromMessage(expiredMessage)
       await runSql(
         `update password_reset_tokens set created_at = now() - interval '2 minutes', expires_at = now() - interval '1 minute' where user_id = (select id from users where email = '${expiredEmail}')`,
