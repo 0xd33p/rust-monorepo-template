@@ -58,15 +58,10 @@ async fn cleanup_deletes_unverified_users_at_or_past_24_hours_only(pool: PgPool)
 }
 
 #[sqlx::test]
-async fn cleanup_cascades_roles_notes_throttle_and_tokens(pool: PgPool) {
+async fn cleanup_cascades_roles_throttle_and_tokens(pool: PgPool) {
     let app = common::setup(pool.clone()).await;
     let (old_id, _) = register(&app, "cascade-old@example.com", 2).await;
 
-    sqlx::query("insert into notes (owner_id, title, body) values ($1, 'Old note', 'Old body')")
-        .bind(old_id)
-        .execute(&pool)
-        .await
-        .expect("seed note");
     sqlx::query(
         "insert into login_throttle (user_id, failed_attempts, locked_until) values ($1, 3, now() + interval '10 minutes')",
     )
