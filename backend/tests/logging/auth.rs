@@ -1,4 +1,4 @@
-use crate::common::{self, logging::LogBuffer};
+use crate::common::{self, logging::capture_logs};
 
 fn state(pool: PgPool) -> AppState {
     common::state(pool)
@@ -18,12 +18,7 @@ async fn request_logs_omit_query_and_sensitive_headers() {
         .expect("valid database URL");
     pool.close().await;
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = router(state(pool))
         .oneshot(
@@ -56,12 +51,7 @@ async fn request_logs_omit_query_and_sensitive_headers() {
 async fn registration_logs_omit_password_and_session_cookie(pool: PgPool) {
     let app = common::setup(pool).await;
     let password = "UniquePass 123!";
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = common::send(&app, common::register_request("logs@example.com", password)).await;
 
@@ -87,12 +77,7 @@ async fn setup_logs_omit_password_and_session_cookie(pool: PgPool) {
     let app = common::setup(pool).await;
     let password = "UniquePass 123!";
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = common::send(
         &app,
@@ -129,12 +114,7 @@ async fn sign_in_logs_omit_password_and_session_cookie(pool: PgPool) {
     let registered_cookie = registered.session_cookie_pair();
     let _logout = common::send(&app, common::logout_request(Some(&registered_cookie))).await;
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let response = common::send(&app, common::login_request(email, password)).await;
 

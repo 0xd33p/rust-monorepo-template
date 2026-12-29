@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::common::{self, logging::LogBuffer};
+use crate::common::{self, logging::capture_logs};
 
 #[sqlx::test]
 async fn user_role_assignment_logs_record_grants_and_revocations_without_secrets(pool: PgPool) {
@@ -43,12 +43,7 @@ async fn user_role_assignment_logs_record_grants_and_revocations_without_secrets
         .await
         .expect("member role");
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let assigned = common::send(
         &app,

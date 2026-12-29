@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::common::{self, logging::LogBuffer};
+use crate::common::{self, logging::capture_logs};
 
 #[sqlx::test]
 async fn role_management_logs_record_role_and_permission_changes_without_secrets(pool: PgPool) {
@@ -28,12 +28,7 @@ async fn role_management_logs_record_role_and_permission_changes_without_secrets
     let cookie =
         common::admin_login_cookie_with_password(&app, "role-logs@example.com", password).await;
 
-    let buffer = LogBuffer::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .with_ansi(false)
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (buffer, _guard) = capture_logs();
 
     let created = common::send(
         &app,
