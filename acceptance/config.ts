@@ -72,6 +72,7 @@ export const messages = {
   resetRequestNew: 'Yêu cầu email đặt lại mật khẩu mới',
   resetBack: 'Quay lại đăng nhập',
   resetRequirement: 'Từ 15 đến 128 ký tự.',
+  sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
   signOut: 'Đăng xuất',
   signOutLoading: 'Đang đăng xuất…',

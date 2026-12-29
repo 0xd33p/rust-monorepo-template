@@ -11,6 +11,7 @@ pub struct User {
     pub id: Uuid,
     pub email: String,
     pub password_hash: String,
+    pub password_version: i32,
     pub created_at: DateTime<Utc>,
 }
 
@@ -33,7 +34,7 @@ impl AuthUser for User {
     }
 
     fn session_auth_hash(&self) -> &[u8] {
-        self.password_hash.as_bytes()
+        self.id.as_bytes()
     }
 }
 
@@ -77,7 +78,7 @@ pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<User>, sqlx::E
     sqlx::query_as!(
         User,
         r#"
-        select id, email, password_hash, created_at as "created_at: DateTime<Utc>"
+        select id, email, password_hash, password_version, created_at as "created_at: DateTime<Utc>"
         from users
         where id = $1
         "#,
@@ -91,7 +92,7 @@ pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<User>, s
     sqlx::query_as!(
         User,
         r#"
-        select id, email, password_hash, created_at as "created_at: DateTime<Utc>"
+        select id, email, password_hash, password_version, created_at as "created_at: DateTime<Utc>"
         from users
         where email = $1
         "#,
@@ -114,7 +115,7 @@ where
         r#"
         insert into users (email, password_hash)
         values ($1, $2)
-        returning id, email, password_hash, created_at as "created_at: DateTime<Utc>"
+        returning id, email, password_hash, password_version, created_at as "created_at: DateTime<Utc>"
         "#,
         email,
         password_hash

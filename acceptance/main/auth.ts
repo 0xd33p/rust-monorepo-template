@@ -1,4 +1,4 @@
-import type { Page } from 'playwright'
+import type { Browser, Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
@@ -37,6 +37,7 @@ import {
 
 export async function runAuthJourneySteps(
   scenario: Scenario,
+  browser: Browser,
   page: Page,
   viewport: Viewport,
   email: string,
@@ -550,6 +551,7 @@ export async function runAuthJourneySteps(
 
   await runResetJourneySteps(
     scenario,
+    browser,
     page,
     viewport,
     email,

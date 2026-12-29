@@ -28,7 +28,7 @@ async function runMainJourney(
   await run.runScenario(scenarioName, async (scenario) => {
     const recorded = await openRecordedPage(browser, viewport, scenarioName)
     try {
-      await journey(scenario, recorded.page, viewport, runId)
+      await journey(scenario, browser, recorded.page, viewport, runId)
     } catch (error) {
       await scenario
         .screenshot(recorded.page, `${scenarioName}-failure`)
@@ -46,11 +46,12 @@ async function runMainJourney(
 
 async function journey(
   scenario: Scenario,
+  browser: Browser,
   page: Page,
   viewport: Viewport,
   runId: string,
 ): Promise<void> {
   const email = `auth-${viewport.label}-${runId}@example.com`
 
-  await runAuthJourneySteps(scenario, page, viewport, email, runId)
+  await runAuthJourneySteps(scenario, browser, page, viewport, email, runId)
 }

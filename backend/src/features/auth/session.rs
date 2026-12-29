@@ -17,6 +17,7 @@ use crate::{error::AppError, state::AppState};
 
 const ABSOLUTE_EXPIRY_KEY: &str = "auth.absolute_expiry_ms";
 const ADMIN_SCOPE_KEY: &str = "auth.admin_scope";
+const PASSWORD_VERSION_KEY: &str = "auth.password_version";
 
 pub async fn establish(
     auth_session: &AuthSession<AuthBackend>,
@@ -43,6 +44,13 @@ pub async fn establish(
         .await
         .map_err(|error| {
             tracing::error!(error = %error, "failed to store session expiry");
+            AppError::internal()
+        })?;
+    session
+        .insert(PASSWORD_VERSION_KEY, user.password_version)
+        .await
+        .map_err(|error| {
+            tracing::error!(error = %error, "failed to store session password version");
             AppError::internal()
         })?;
     apply_expiry(session, idle_timeout, absolute_deadline_ms);
@@ -95,7 +103,7 @@ pub async fn enforce_lifetime(
     request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    if auth_session.user().await.is_some() {
+    if let Some(auth_user) = auth_session.user().await {
         let deadline = session
             .get::<i64>(ABSOLUTE_EXPIRY_KEY)
             .await
@@ -103,14 +111,22 @@ pub async fn enforce_lifetime(
                 tracing::error!(error = %error, "failed to read session expiry");
                 AppError::internal()
             })?;
+        let stored_version = session
+            .get::<i32>(PASSWORD_VERSION_KEY)
+            .await
+            .map_err(|error| {
+                tracing::error!(error = %error, "failed to read session password version");
+                AppError::internal()
+            })?;
+        let version_current = stored_version == Some(auth_user.password_version);
 
         match deadline {
-            Some(deadline) if Utc::now().timestamp_millis() < deadline => {
+            Some(deadline) if Utc::now().timestamp_millis() < deadline && version_current => {
                 apply_expiry(&session, state.session_idle_timeout, deadline);
             }
             _ => {
                 auth_session.logout().await.map_err(|error| {
-                    tracing::error!(error = %error, "failed to clear expired session");
+                    tracing::error!(error = %error, "failed to clear invalid session");
                     AppError::internal()
                 })?;
             }
