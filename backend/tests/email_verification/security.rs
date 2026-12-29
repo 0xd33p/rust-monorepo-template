@@ -72,7 +72,7 @@ async fn verification_records_fixed_database_operations_without_sensitive_data(p
     )
     .await;
     let email = "verify-metrics@example.com";
-    let (_, user_id, token) = register_with_mail(&app, &mailer, email, 20).await;
+    let (_, _, token) = register_with_mail(&app, &mailer, email, 20).await;
     let message = mailer.messages().pop().expect("verification message");
     let link = link_from_message(&message);
 
@@ -83,7 +83,6 @@ async fn verification_records_fixed_database_operations_without_sensitive_data(p
     .await;
     assert_eq!(verified.status, StatusCode::NO_CONTENT);
     let hash = hex::encode(sha2::Sha256::digest(token.as_bytes()));
-    let _ = user_id;
 
     let metrics =
         String::from_utf8(monitoring.render().expect("render metrics")).expect("utf8 metrics");

@@ -1,4 +1,4 @@
-use std::{future::Future, pin::Pin};
+use std::{future::Future, pin::Pin, time::Duration};
 
 use lettre::{
     AsyncSmtpTransport, AsyncTransport, Tokio1Executor,
@@ -18,6 +18,21 @@ pub struct MailMessage {
 #[derive(Debug, thiserror::Error)]
 #[error("mail delivery failed")]
 pub struct MailError;
+
+pub(crate) fn duration_secs(duration: Duration) -> i64 {
+    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
+}
+
+pub(crate) fn format_duration_vi(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    if seconds >= 3600 && seconds.is_multiple_of(3600) {
+        format!("{} giờ", seconds / 3600)
+    } else if seconds >= 60 && seconds.is_multiple_of(60) {
+        format!("{} phút", seconds / 60)
+    } else {
+        format!("{seconds} giây")
+    }
+}
 
 pub trait MailSender: Send + Sync {
     fn send<'a>(

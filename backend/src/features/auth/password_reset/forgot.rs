@@ -15,7 +15,7 @@ use crate::{
         auth::{user, validation},
         monitoring::TemplateDatabaseOperation,
     },
-    mail::MailMessage,
+    mail::{MailMessage, duration_secs, format_duration_vi},
     state::AppState,
 };
 
@@ -153,19 +153,4 @@ pub async fn delete_expired_tokens(pool: &PgPool) -> Result<u64, sqlx::Error> {
         .execute(pool)
         .await?;
     Ok(result.rows_affected())
-}
-
-fn duration_secs(duration: Duration) -> i64 {
-    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
-}
-
-fn format_duration_vi(duration: Duration) -> String {
-    let seconds = duration.as_secs();
-    if seconds >= 3600 && seconds.is_multiple_of(3600) {
-        format!("{} giờ", seconds / 3600)
-    } else if seconds >= 60 && seconds.is_multiple_of(60) {
-        format!("{} phút", seconds / 60)
-    } else {
-        format!("{seconds} giây")
-    }
 }

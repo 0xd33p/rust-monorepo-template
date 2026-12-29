@@ -1,9 +1,8 @@
 use std::{collections::HashMap, env::VarError, time::Duration};
 
 use app_backend::config::{
-    Config, ConfigError, DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS,
-    DEFAULT_EMAIL_VERIFICATION_TTL_SECS, DEFAULT_PASSWORD_RESET_COOLDOWN_SECS,
-    DEFAULT_PASSWORD_RESET_TTL_SECS, SmtpTls,
+    Config, ConfigError, DEFAULT_PASSWORD_RESET_COOLDOWN_SECS, DEFAULT_PASSWORD_RESET_TTL_SECS,
+    SmtpTls,
 };
 
 fn config_with(pairs: &[(&str, &str)]) -> Result<Config, ConfigError> {
@@ -33,14 +32,6 @@ fn absent_smtp_disables_mail_and_applies_password_reset_defaults() {
     );
     assert_eq!(config.password_reset.token_ttl, Duration::from_secs(1800));
     assert_eq!(config.password_reset.cooldown, Duration::from_secs(60));
-    assert_eq!(
-        config.email_verification.token_ttl,
-        Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_TTL_SECS)
-    );
-    assert_eq!(
-        config.email_verification.cooldown,
-        Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_COOLDOWN_SECS)
-    );
     assert_eq!(
         config.email_verification.token_ttl,
         Duration::from_secs(86400)

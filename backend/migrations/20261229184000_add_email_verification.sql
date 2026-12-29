@@ -6,7 +6,7 @@ set email_verified_at = created_at;
 
 create table email_verification_tokens (
     user_id uuid primary key references users(id) on delete cascade,
-    token_hash text not null unique check (char_length(token_hash) = 64),
+    token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
     created_at timestamptz not null default now(),
     expires_at timestamptz not null,
     constraint email_verification_tokens_expiry_after_creation check (expires_at > created_at)
