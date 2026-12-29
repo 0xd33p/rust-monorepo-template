@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 
-use crate::mail::MailMessage;
+use crate::mail::{MailMessage, format_duration_vi};
 
 pub(super) fn build_email(
     to: &str,
@@ -19,16 +19,5 @@ pub(super) fn build_email(
         to: to.to_owned(),
         subject: "Xác minh địa chỉ email của bạn".to_owned(),
         body,
-    }
-}
-
-fn format_duration_vi(duration: Duration) -> String {
-    let seconds = duration.as_secs();
-    if seconds >= 3600 && seconds.is_multiple_of(3600) {
-        format!("{} giờ", seconds / 3600)
-    } else if seconds >= 60 && seconds.is_multiple_of(60) {
-        format!("{} phút", seconds / 60)
-    } else {
-        format!("{seconds} giây")
     }
 }

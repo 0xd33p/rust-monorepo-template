@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     features::{auth::User, monitoring::TemplateDatabaseOperation},
+    mail::duration_secs,
     state::AppState,
 };
 
@@ -100,8 +101,4 @@ pub async fn issue_after_registration(state: &AppState, user: &User) {
         }
         .with_current_subscriber(),
     );
-}
-
-fn duration_secs(duration: Duration) -> i64 {
-    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
 }

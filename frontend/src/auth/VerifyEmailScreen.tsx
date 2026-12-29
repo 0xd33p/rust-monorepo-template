@@ -5,53 +5,16 @@ import { useProduct } from '../productContext'
 import {
   INVALID_VERIFICATION_LINK_MESSAGE,
   VERIFICATION_SUCCESS_MESSAGE,
-  verifyEmailErrorMessage,
 } from './messages'
+import { verifyAndRefreshUser, type VerificationOutcome } from './verify-email'
 import { verifyTokenFromHash } from './verify-token'
 import './auth.css'
-
-type VerificationOutcome =
-  | { status: 'verified_signed_in' }
-  | { status: 'verified_signed_out' }
-  | { status: 'invalid' }
-  | { status: 'error'; message: string }
 
 const inFlightVerifications = new Map<string, Promise<VerificationOutcome>>()
 
 interface VerifyEmailScreenProps {
   signedIn: boolean
   onVerified: (user: User) => void
-}
-
-async function verifyAndRefresh(
-  token: string,
-  signedIn: boolean,
-  onVerified: (user: User) => void,
-): Promise<VerificationOutcome> {
-  try {
-    await verifyEmail({ token })
-  } catch (error) {
-    const mapped = verifyEmailErrorMessage(error)
-    if (mapped.field === 'token') {
-      return { status: 'invalid' }
-    }
-    return { status: 'error', message: mapped.message }
-  }
-
-  if (!signedIn) {
-    return { status: 'verified_signed_out' }
-  }
-
-  try {
-    const user = await fetchCurrentUser()
-    if (user === null) {
-      return { status: 'verified_signed_out' }
-    }
-    onVerified(user)
-    return { status: 'verified_signed_in' }
-  } catch {
-    return { status: 'verified_signed_in' }
-  }
 }
 
 function startVerification(
@@ -63,7 +26,11 @@ function startVerification(
   if (pending) {
     return pending
   }
-  const request = verifyAndRefresh(token, signedIn, onVerified).finally(() => {
+  const request = verifyAndRefreshUser(token, signedIn, {
+    verify: verifyEmail,
+    refreshUser: fetchCurrentUser,
+    onVerified,
+  }).finally(() => {
     inFlightVerifications.delete(token)
   })
   inFlightVerifications.set(token, request)

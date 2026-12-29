@@ -227,6 +227,18 @@ async fn email_verification_tokens_table_enforces_constraints_and_cascades(pool:
     .await;
     assert!(invalid_hash.is_err(), "token hash must be 64 characters");
 
+    let non_hex_hash = sqlx::query(
+        "insert into email_verification_tokens (user_id, token_hash, expires_at) values ($1, $2, now() + interval '24 hours')",
+    )
+    .bind(user_b)
+    .bind("g".repeat(64))
+    .execute(&pool)
+    .await;
+    assert!(
+        non_hex_hash.is_err(),
+        "token hash must be lowercase hexadecimal"
+    );
+
     let invalid_expiry = sqlx::query(
         "insert into email_verification_tokens (user_id, token_hash, created_at, expires_at) values ($1, $2, now(), now() - interval '1 minute')",
     )
