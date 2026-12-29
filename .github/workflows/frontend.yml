@@ -3,21 +3,7 @@ name: Frontend CI
 on:
   push:
     branches: [main]
-    paths:
-      - 'frontend/**'
-      - 'acceptance/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'commitlint.config.ts'
-      - '.github/workflows/frontend.yml'
   pull_request:
-    paths:
-      - 'frontend/**'
-      - 'acceptance/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'commitlint.config.ts'
-      - '.github/workflows/frontend.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

@@ -3,29 +3,7 @@ name: Sample Product CI
 on:
   push:
     branches: [main]
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'acceptance/**'
-      - 'docs/ARCHITECTURE.md'
-      - 'package.json'
-      - 'bun.lock'
-      - 'commitlint.config.ts'
-      - 'rust-toolchain.toml'
-      - 'rustfmt.toml'
-      - '.github/workflows/sample-product.yml'
   pull_request:
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'acceptance/**'
-      - 'docs/ARCHITECTURE.md'
-      - 'package.json'
-      - 'bun.lock'
-      - 'commitlint.config.ts'
-      - 'rust-toolchain.toml'
-      - 'rustfmt.toml'
-      - '.github/workflows/sample-product.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
