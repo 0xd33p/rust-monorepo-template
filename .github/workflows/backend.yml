@@ -43,7 +43,7 @@ jobs:
       DATABASE_URL: postgres://starter:starter@127.0.0.1:5432/starter
       SQLX_OFFLINE: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
