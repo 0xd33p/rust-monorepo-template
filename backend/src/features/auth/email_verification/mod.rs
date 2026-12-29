@@ -9,7 +9,7 @@ use axum::{Router, routing::post};
 
 use crate::state::AppState;
 
-pub use cleanup::delete_expired_unverified_users;
+pub(crate) use cleanup::delete_expired_unverified_users;
 pub(crate) use issue::issue_after_registration;
 
 pub fn routes() -> Router<AppState> {

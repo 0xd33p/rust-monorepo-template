@@ -1,6 +1,7 @@
 mod catalogue;
 mod failures;
 mod operations;
+mod unverified_cleanup;
 
 use serde_json::Value;
 
