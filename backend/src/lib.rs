@@ -7,6 +7,7 @@ pub mod db;
 pub mod error;
 pub mod extract;
 pub mod features;
+pub mod mail;
 pub mod product;
 pub mod shutdown;
 pub mod state;

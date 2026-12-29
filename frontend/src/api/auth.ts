@@ -14,6 +14,10 @@ export interface RegisterInput {
 
 export type LoginInput = RegisterInput
 
+export interface ForgotPasswordInput {
+  email: string
+}
+
 export function parseUserSummary(body: unknown, status: number): User {
   if (
     isRecord(body) &&
@@ -91,6 +95,21 @@ export function register(input: RegisterInput): Promise<User> {
 
 export function login(input: LoginInput): Promise<User> {
   return submitCredentials('/api/auth/login', input)
+}
+
+export async function forgotPassword(input: ForgotPasswordInput): Promise<void> {
+  const response = await apiFetch('/api/auth/password/forgot', {
+    method: 'POST',
+    csrf: true,
+    body: JSON.stringify({ email: input.email }),
+  })
+
+  if (response.status === 204) {
+    return
+  }
+  if (!response.ok) {
+    throw await readApiError(response)
+  }
 }
 
 export async function logout(): Promise<void> {

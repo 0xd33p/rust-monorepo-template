@@ -20,6 +20,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Area | What you get |
 | --- | --- |
 | 🔐 Auth & sessions | Register, sign in and sign out with email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; 7-day idle and 30-day absolute expiry; background cleanup |
+| 📧 Password reset request | "Quên mật khẩu?" on `/login` opens the Vietnamese `/forgot-password` screen; `POST /api/auth/password/forgot` always confirms generically, stores a single SHA-256 token hash per User with a cooldown, and sends a Vietnamese fragment link by optional SMTP; Mailpit is provided locally |
 | 🛡️ Abuse protection | Per-IP throttling on `/api/auth/*`, persisted per-user lockout after repeated failed sign-ins, and generic sign-in errors that do not reveal registered emails |
 | 👑 First-run onboarding | Durable setup state, first admin creation through the UI, protected owner, and no default credentials |
 | 🔐 Admin portal | Separate `/admin` area with fresh admin sign-in and server-enforced admin session scope; Notes has no admin entry |
@@ -39,7 +40,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 
 | Layer | Stack |
 | --- | --- |
-| Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, tracing |
+| Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, lettre SMTP, tracing |
 | Frontend | React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.3.0, Oxlint, plain CSS, Vietnamese UI |
 | Database | PostgreSQL 19 via Docker Compose |
 | Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
@@ -65,12 +66,14 @@ bun install
 
 Frontend dependencies install from public npm, including `@0xd33p/ui`; no package-registry token is required.
 
-### 2. Start PostgreSQL and create the backend env file
+### 2. Start PostgreSQL and Mailpit, and create the backend env file
 
 ```sh
 docker compose up -d
 cp backend/.env.example backend/.env
 ```
+
+Mailpit captures development email on <http://127.0.0.1:8025>; `backend/.env.example` points the backend at its SMTP listener on `127.0.0.1:1025`.
 
 ### 3. Run the backend
 
@@ -92,7 +95,7 @@ bun run dev
 
 Open <http://localhost:5173>. Vite proxies `/api` to the backend on `127.0.0.1:3000`.
 
-Stop PostgreSQL with `docker compose down`, or remove its data volume with `docker compose down -v`.
+Stop the services with `docker compose down`, or remove the PostgreSQL data volume with `docker compose down -v`.
 
 ## 🧬 Downstream products
 
@@ -131,9 +134,17 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `AUTH_IP_WINDOW_SECS` | Per-IP throttling window | `60` |
 | `LOGIN_MAX_FAILURES` | Failed sign-ins before per-user lockout | `5` |
 | `LOGIN_LOCKOUT_SECS` | Per-user lockout duration | `900` (15 minutes) |
+| `PASSWORD_RESET_TTL_SECS` | Password reset token lifetime | `1800` (30 minutes) |
+| `PASSWORD_RESET_COOLDOWN_SECS` | Per-user resend cooldown for reset emails | `60` |
+| `SMTP_HOST` | SMTP server hostname; all SMTP variables unset disables password reset email delivery | unset |
+| `SMTP_PORT` | SMTP server port | `587` when SMTP is configured |
+| `SMTP_TLS` | SMTP TLS mode: `none`, `starttls`, or `tls` | `starttls` when SMTP is configured |
+| `SMTP_USERNAME` | Optional SMTP username; must be set together with `SMTP_PASSWORD` | unset |
+| `SMTP_PASSWORD` | Optional SMTP password; must be set together with `SMTP_USERNAME` | unset |
+| `SMTP_FROM` | Sender mailbox for password reset emails | required when SMTP is configured |
 | `SQLX_OFFLINE` | Build from committed SQLx query metadata | `true` |
 
-For production, terminate TLS, set `COOKIE_SECURE=true`, and point `APP_ORIGIN` at the public HTTPS origin.
+`backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, and configure SMTP for password reset email delivery. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` returns `503 service_unavailable`; partial or invalid SMTP configuration fails startup.
 
 ### Monitoring overview
 
@@ -175,7 +186,7 @@ bun run acceptance
 bun run sample-product
 ```
 
-`bun run acceptance` starts the real PostgreSQL, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
+`bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 

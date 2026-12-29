@@ -12,6 +12,16 @@ function isErrorField(value: string | undefined): value is ErrorField {
   return value === 'email' || value === 'password'
 }
 
+export function forgotPasswordErrorMessage(error: unknown): UiError {
+  if (error instanceof ApiError && error.code === 'service_unavailable') {
+    return {
+      message:
+        'Chức năng gửi email đặt lại mật khẩu chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
+    }
+  }
+  return authErrorMessage(error)
+}
+
 export function authErrorMessage(error: unknown): UiError {
   const code = error instanceof ApiError ? error.code : 'unknown_error'
   const field =

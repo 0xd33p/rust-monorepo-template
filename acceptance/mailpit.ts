@@ -1,0 +1,104 @@
+import { mailpitUrl } from './config'
+import { sleep } from './process'
+
+export interface MailpitAddress {
+  Name: string
+  Address: string
+}
+
+export interface MailpitMessageSummary {
+  ID: string
+  To: MailpitAddress[]
+  Subject: string
+  Created: string
+}
+
+export interface MailpitMessage extends MailpitMessageSummary {
+  Text: string
+  HTML: string
+}
+
+interface MailpitSearchResponse {
+  total: number
+  messages: MailpitMessageSummary[]
+}
+
+async function mailpitRequest(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(`${mailpitUrl}${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(2_000),
+    })
+  } catch (error) {
+    throw new Error(
+      `Mailpit request ${path} failed: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  if (!response.ok) {
+    throw new Error(`Mailpit request ${path} returned HTTP ${response.status}`)
+  }
+  return response
+}
+
+export async function clearMailpit(): Promise<void> {
+  await mailpitRequest('/api/v1/messages', { method: 'DELETE' })
+}
+
+export async function listMessagesForRecipient(
+  recipient: string,
+): Promise<MailpitMessageSummary[]> {
+  const query = `to:"${recipient}"`
+  const response = await mailpitRequest(
+    `/api/v1/search?${new URLSearchParams({ query }).toString()}`,
+  )
+  const body = (await response.json()) as MailpitSearchResponse
+  return body.messages
+}
+
+export async function waitForLatestMessageForRecipient(
+  recipient: string,
+  timeoutMs = 15_000,
+): Promise<MailpitMessage> {
+  const deadline = Date.now() + timeoutMs
+  let lastError = 'no message found'
+  while (Date.now() < deadline) {
+    try {
+      const messages = await listMessagesForRecipient(recipient)
+      if (messages.length > 0) {
+        const response = await mailpitRequest(
+          `/api/v1/message/${encodeURIComponent(messages[0].ID)}`,
+        )
+        return (await response.json()) as MailpitMessage
+      }
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+    }
+    await sleep(150)
+  }
+  throw new Error(
+    `no Mailpit message for ${recipient} within ${timeoutMs}ms (${lastError})`,
+  )
+}
+
+export function resetLinkFromMessage(message: MailpitMessage): string {
+  const match = message.Text.match(
+    /https?:\/\/[^\s]+\/reset-password#token=[A-Za-z0-9_-]+/,
+  )
+  if (!match) {
+    throw new Error(`reset link missing from email body: ${message.Text}`)
+  }
+  return match[0]
+}
+
+export function resetTokenFromMessage(message: MailpitMessage): string {
+  const link = resetLinkFromMessage(message)
+  const token = link.split('#token=')[1]
+  if (!token) {
+    throw new Error(`reset token missing from link: ${link}`)
+  }
+  return token
+}

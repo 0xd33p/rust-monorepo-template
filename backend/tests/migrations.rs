@@ -6,6 +6,7 @@ use sqlx::{
 const PRE_LATE_TEMPLATE_VERSION: i64 = 20261228000001;
 const LATE_TEMPLATE_VERSION: i64 = 20261228161523;
 const PRODUCT_MIGRATION_VERSION: i64 = 20261229000000;
+const PASSWORD_RESET_TOKENS_VERSION: i64 = 20261229051020;
 
 #[sqlx::test(migrations = false)]
 async fn template_migration_older_than_applied_product_migration_still_applies(pool: PgPool) {
@@ -81,4 +82,116 @@ async fn template_migration_older_than_applied_product_migration_still_applies(p
     .execute(&pool)
     .await
     .expect("late template migration allows ordinary member permission");
+}
+
+#[sqlx::test]
+async fn password_reset_tokens_table_enforces_constraints_and_cascades(pool: PgPool) {
+    let user_a = insert_test_user(&pool, "reset-a@example.com").await;
+    let user_b = insert_test_user(&pool, "reset-b@example.com").await;
+    let hash = "a".repeat(64);
+
+    sqlx::query(
+        "insert into password_reset_tokens (user_id, token_hash, expires_at) values ($1, $2, now() + interval '30 minutes')",
+    )
+    .bind(user_a)
+    .bind(&hash)
+    .execute(&pool)
+    .await
+    .expect("reset token row");
+
+    let duplicate_hash = sqlx::query(
+        "insert into password_reset_tokens (user_id, token_hash, expires_at) values ($1, $2, now() + interval '30 minutes')",
+    )
+    .bind(user_b)
+    .bind(&hash)
+    .execute(&pool)
+    .await;
+    assert!(duplicate_hash.is_err(), "token hash must be unique");
+
+    let invalid_hash = sqlx::query(
+        "insert into password_reset_tokens (user_id, token_hash, expires_at) values ($1, 'short', now() + interval '30 minutes')",
+    )
+    .bind(user_b)
+    .execute(&pool)
+    .await;
+    assert!(invalid_hash.is_err(), "token hash must be 64 characters");
+
+    let invalid_expiry = sqlx::query(
+        "insert into password_reset_tokens (user_id, token_hash, created_at, expires_at) values ($1, $2, now(), now() - interval '1 minute')",
+    )
+    .bind(user_b)
+    .bind("b".repeat(64))
+    .execute(&pool)
+    .await;
+    assert!(invalid_expiry.is_err(), "expiry must be after creation");
+
+    sqlx::query("delete from users where id = $1")
+        .bind(user_a)
+        .execute(&pool)
+        .await
+        .expect("delete user");
+    let remaining: i64 =
+        sqlx::query_scalar("select count(*) from password_reset_tokens where user_id = $1")
+            .bind(user_a)
+            .fetch_one(&pool)
+            .await
+            .expect("remaining tokens");
+    assert_eq!(remaining, 0, "deleting a User cascades reset tokens");
+}
+
+#[sqlx::test(migrations = false)]
+async fn password_reset_tokens_migration_upgrades_existing_database(pool: PgPool) {
+    let template = sqlx::migrate!("./migrations");
+    let previous: Vec<Migration> = template
+        .iter()
+        .filter(|migration| migration.version < PASSWORD_RESET_TOKENS_VERSION)
+        .cloned()
+        .collect();
+    Migrator::with_migrations(previous)
+        .run(&pool)
+        .await
+        .expect("previous migrations");
+    let user_id = insert_test_user(&pool, "upgrade-reset@example.com").await;
+
+    Migrator::with_migrations(template.iter().cloned().collect())
+        .run(&pool)
+        .await
+        .expect("upgrade applies password reset migration");
+
+    let email: String = sqlx::query_scalar("select email from users where id = $1")
+        .bind(user_id)
+        .fetch_one(&pool)
+        .await
+        .expect("existing user preserved");
+    assert_eq!(email, "upgrade-reset@example.com");
+
+    sqlx::query(
+        "insert into password_reset_tokens (user_id, token_hash, expires_at) values ($1, $2, now() + interval '30 minutes')",
+    )
+    .bind(user_id)
+    .bind("c".repeat(64))
+    .execute(&pool)
+    .await
+    .expect("token for existing user");
+
+    sqlx::query("delete from users where id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .expect("delete upgraded user");
+    let remaining: i64 = sqlx::query_scalar("select count(*) from password_reset_tokens")
+        .fetch_one(&pool)
+        .await
+        .expect("remaining tokens");
+    assert_eq!(remaining, 0);
+}
+
+async fn insert_test_user(pool: &PgPool, email: &str) -> uuid::Uuid {
+    sqlx::query_scalar(
+        "insert into users (email, password_hash) values ($1, '$argon2id$v=19$m=19456,t=2,p=1$test$test') returning id",
+    )
+    .bind(email)
+    .fetch_one(pool)
+    .await
+    .expect("insert user")
 }

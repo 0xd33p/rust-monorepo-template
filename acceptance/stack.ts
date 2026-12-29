@@ -7,8 +7,10 @@ import {
   baseUrl,
   databaseUrl,
   logsDir,
+  mailpitUrl,
   repoRoot,
 } from './config'
+import { clearMailpit } from './mailpit'
 import {
   errorMessage,
   logTail,
@@ -32,12 +34,17 @@ export function createStack(): RunningStack {
   let stopping: Promise<void> | undefined
   let postgresWasRunning = true
   let postgresTouched = false
+  let mailpitWasRunning = true
+  let mailpitTouched = false
 
   const stop = () => {
     stopping ??= (async () => {
       await stopProcesses(processes)
       if (postgresTouched && !postgresWasRunning) {
-        await stopPostgres()
+        await stopService('postgres')
+      }
+      if (mailpitTouched && !mailpitWasRunning) {
+        await stopService('mailpit')
       }
     })()
     return stopping
@@ -48,15 +55,19 @@ export function createStack(): RunningStack {
     assertNotAborted(signal)
     await assertPortsFree()
     assertNotAborted(signal)
-    postgresWasRunning = await isPostgresRunning(signal)
+    postgresWasRunning = await isServiceRunning('postgres', signal)
+    mailpitWasRunning = await isServiceRunning('mailpit', signal)
     assertNotAborted(signal)
     postgresTouched = true
+    mailpitTouched = true
     await runChecked(
       'docker',
-      ['compose', 'up', '-d', '--wait', 'postgres'],
+      ['compose', 'up', '-d', '--wait', 'postgres', 'mailpit'],
       signal,
     )
     assertNotStopping(signal, stopping)
+    await waitForMailpit(signal)
+    await clearMailpit()
     await runChecked(
       'docker',
       [
@@ -98,6 +109,12 @@ export function createStack(): RunningStack {
         AUTH_IP_WINDOW_SECS: '60',
         LOGIN_MAX_FAILURES: '5',
         LOGIN_LOCKOUT_SECS: '900',
+        PASSWORD_RESET_TTL_SECS: '1800',
+        PASSWORD_RESET_COOLDOWN_SECS: '60',
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: '1025',
+        SMTP_TLS: 'none',
+        SMTP_FROM: 'no-reply@example.com',
         SQLX_OFFLINE: 'true',
       },
     )
@@ -184,21 +201,48 @@ async function isReachable(url: string): Promise<boolean> {
   }
 }
 
-async function isPostgresRunning(signal: AbortSignal): Promise<boolean> {
+async function isServiceRunning(
+  service: string,
+  signal: AbortSignal,
+): Promise<boolean> {
   const output = await runChecked(
     'docker',
-    ['compose', 'ps', 'postgres', '--status', 'running', '-q'],
+    ['compose', 'ps', service, '--status', 'running', '-q'],
     signal,
   )
   return output.trim().length > 0
 }
 
-async function stopPostgres(): Promise<void> {
+async function stopService(service: string): Promise<void> {
   try {
-    await runChecked('docker', ['compose', 'stop', 'postgres'])
+    await runChecked('docker', ['compose', 'stop', service])
   } catch (error) {
-    console.error(`WARN could not stop PostgreSQL: ${errorMessage(error)}`)
+    console.error(`WARN could not stop ${service}: ${errorMessage(error)}`)
   }
+}
+
+async function waitForMailpit(signal: AbortSignal): Promise<void> {
+  const deadline = Date.now() + 30_000
+  let lastError = 'not attempted'
+  while (Date.now() < deadline) {
+    assertNotAborted(signal)
+    try {
+      const response = await fetch(`${mailpitUrl}/api/v1/messages`, {
+        signal: AbortSignal.timeout(1_000),
+      })
+      await response.body?.cancel().catch(() => undefined)
+      if (response.ok) {
+        return
+      }
+      lastError = `HTTP ${response.status}`
+    } catch (error) {
+      lastError = errorMessage(error)
+    }
+    await sleep(250)
+  }
+  throw new Error(
+    `Mailpit did not become ready at ${mailpitUrl} within 30000ms (${lastError})`,
+  )
 }
 
 async function waitForHttp(

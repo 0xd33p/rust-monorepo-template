@@ -31,6 +31,7 @@ This section maps the repository by architectural layer and major functional are
 │   ├── src/
 │   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
 │   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
+│   │   ├── mail.rs           # Mail sending abstraction and SMTP implementation
 │   │   ├── cli/              # Operator CLI (`admin grant <email>`)
 │   │   ├── features/         # Template features: auth, health, monitoring, rbac, setup
 │   │   └── product/          # Product-owned module: routes, permissions, Notes sample
@@ -56,7 +57,7 @@ This section maps the repository by architectural layer and major functional are
 ├── acceptance/               # Playwright browser journeys and sample-product check
 │   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts, commitlint.test.ts
 │   ├── sample-product/      # Sample product generator, boundary check, previous-release merge/upgrade check, and runner
-│   ├── recording.ts, assertions.ts, api.ts, config.ts, database.ts
+│   ├── recording.ts, assertions.ts, api.ts, config.ts, database.ts, mailpit.ts
 │   ├── onboarding.ts, onboarding/
 │   ├── admin.ts, admin/
 │   ├── monitoring.ts, monitoring/
@@ -67,7 +68,7 @@ This section maps the repository by architectural layer and major functional are
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, and domain workflow docs
-├── compose.yaml              # PostgreSQL 19 development service
+├── compose.yaml              # PostgreSQL 19 and Mailpit development services
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
 ├── package.json, bun.lock    # Root commit tooling and acceptance driver
 ├── lefthook.yml, commitlint.config.ts
@@ -103,7 +104,7 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 ### 3.1 Frontend
 
 - **Name:** Notes Starter web app
-- **Description:** Vietnamese SPA for auth, first-run onboarding, the product-owned Notes sample, and the `/admin` area. The product module under `frontend/src/product/` registers product routes, the home path, product name, page title, logo, auth copy, and Vietnamese product permission labels through `defineProductModule`; template code mounts those routes inside shared setup, auth, and session handling, while session bootstrap returns only the User and permissions and each product page loads its own data. Template permission labels stay template-owned and unlabeled permissions fall back to their description. `/` is a redirect gate with no UI; `/login` and `/register` are separate auth routes; `/notes` is the sample protected Notes workspace and never links to admin. A signed-out visit to a product route redirects to `/login?next=...`; after sign-in only a validated registered product path is restored, otherwise the configured home path. Signed-in visits to `/login`, `/register`, or `/setup` redirect to the configured home path. Setup, login, registration, root, and `/admin` paths are reserved and rejected by product route registration. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections; the admin home link and leave redirect use the configured home path for every admin regardless of product permissions, and leaving the admin area clears the admin scope before returning home. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
+- **Description:** Vietnamese SPA for auth, first-run onboarding, the product-owned Notes sample, and the `/admin` area. The product module under `frontend/src/product/` registers product routes, the home path, product name, page title, logo, auth copy, and Vietnamese product permission labels through `defineProductModule`; template code mounts those routes inside shared setup, auth, and session handling, while session bootstrap returns only the User and permissions and each product page loads its own data. Template permission labels stay template-owned and unlabeled permissions fall back to their description. `/` is a redirect gate with no UI; `/login` and `/register` are separate auth routes; `/notes` is the sample protected Notes workspace and never links to admin. A signed-out visit to a product route redirects to `/login?next=...`; after sign-in only a validated registered product path is restored, otherwise the configured home path. Signed-in visits to `/login`, `/register`, or `/setup` redirect to the configured home path. Setup, login, registration, forgot-password, root, and `/admin` paths are reserved and rejected by product route registration. `/login` links to the Vietnamese `/forgot-password` screen, which validates email, disables submission while pending, shows a generic confirmation for known and unknown emails, and maps `503 service_unavailable` to an unavailable message. `/admin` is a separate login gate: it accepts a fresh admin sign-in even when the browser is already signed in to Notes, then routes to `/admin/roles`, `/admin/users`, or `/admin/monitoring` by the admin-scoped session permissions (`roles:manage` for roles and users, `monitoring:read` for monitoring, independently). Admin layout navigation only shows permitted sections; the admin home link and leave redirect use the configured home path for every admin regardless of product permissions, and leaving the admin area clears the admin scope before returning home. The monitoring screen loads lazily inside the admin area with a green/warning/critical alert panel, 5m/15m/1h window selector, lightweight SVG charts, database operations table, auth and background-task panels, and a 5-second poller. Users without `notes:read` see a no-access Notes panel and must enter `/admin` separately if they hold an admin permission.
 - **Routes:**
 
 | Route | Behavior |
@@ -111,23 +112,25 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 | `/` | Redirect gate: pending setup → `/setup`; signed out → `/login`; signed in → configured product home path (`/notes` sample) |
 | `/setup` | First-run onboarding only while setup is pending; completed setup → `/login` or configured home path |
 | `/login`, `/register` | Auth screens; signed-in visitors → configured home path; mode switch preserves the query string |
+| `/forgot-password` | Reserved Vietnamese forgot-password screen reachable from `/login` while signed out; generic confirmation, loading state, email validation, and unavailable message |
 | `/notes` | Sample product route: protected Notes workspace; signed out → `/login?next=/notes...`; restores its own data with loading, error, no-access, and expired-session states |
 | `/admin`, `/admin/*` | Separate admin login gate and admin-scoped screens |
 
 - **Technologies:** React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.3.0, Oxlint, plain CSS
-- **Design system:** `@0xd33p/ui` 0.3.0 is installed from public npm, and its stylesheet is imported once in `frontend/src/main.tsx`. Template stylesheets are plain CSS inside `@layer template`, declared before `tdb.reset`, `tdb.base`, and `tdb.components` in `frontend/src/index.css`; the root element uses `.tdb-root` for token font, text color, and background. Design-system controls are adopted across auth, setup, admin, Notes, and monitoring screens while keeping Vietnamese copy, field and form errors, ARIA alerts, loading/disabled states, and existing behavior; native panels, cards, tables, badges, charts, and meters stay template CSS. Current screen coverage and acceptance criteria live in [FEATURES.md](FEATURES.md).
-- **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/setup`, `/login`, `/register`, `/notes`, `/admin`, and `/admin/*`
+- **Design system:** `@0xd33p/ui` 0.3.0 is installed from public npm, and its stylesheet is imported once in `frontend/src/main.tsx`. Template stylesheets are plain CSS inside `@layer template`, declared before `tdb.reset`, `tdb.base`, and `tdb.components` in `frontend/src/index.css`; the root element uses `.tdb-root` for token font, text color, and background. Design-system controls are adopted across auth, forgot-password, setup, admin, Notes, and monitoring screens while keeping Vietnamese copy, field and form errors, ARIA alerts, loading/disabled states, and existing behavior; native panels, cards, tables, badges, charts, and meters stay template CSS. Current screen coverage and acceptance criteria live in [FEATURES.md](FEATURES.md).
+- **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/setup`, `/login`, `/register`, `/forgot-password`, `/notes`, `/admin`, and `/admin/*`
 
 ### 3.2 Backend API
 
 - **Name:** `app-backend`
 - **Description:** Axum JSON API under `/api`. Hands requests through CSRF, session/auth, rate limiting, and permission extraction before feature handlers. Unknown routes return the shared error envelope; unsupported methods return `405 method_not_allowed`.
-- **Technologies:** Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, `axum-login`, `tower-sessions`, Argon2id, tracing
-- **Deployment:** single backend process with PostgreSQL; TLS terminated at the reverse proxy
+- **Technologies:** Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, `axum-login`, `tower-sessions`, Argon2id, `lettre` SMTP, SHA-256 reset token hashing, tracing
+- **Deployment:** single backend process with PostgreSQL and optional SMTP; TLS terminated at the reverse proxy
 
 | Module | Responsibility |
 | --- | --- |
-| `features/auth` | Registration, sign-in, admin portal session re-authentication, password policy, sessions, throttling, `me`, logout |
+| `features/auth` | Registration, sign-in, admin portal session re-authentication, password policy, password reset email requests, sessions, throttling, `me`, logout |
+| `mail` | Template-owned mail abstraction with SMTP implementation and injectable test sender |
 | `features/setup` | Setup status, token validation, admin onboarding |
 | `product` | Product-owned module registering product routes, permissions, and database operation names; mounts the sample Notes feature inside the shared session, CSRF, error, and telemetry layers |
 | `features/rbac` | Template permission definitions, combined closed catalogue, extractor, effective permissions, role and user-role management |
@@ -145,7 +148,7 @@ All endpoints live under `/api`. The browser calls the API same-origin with the 
 - **Authentication:** opaque server-side session cookie. `GET /api/auth/me` returns the signed-in User and effective permissions.
 - **Authorization:** permission checks run before body or path validation. Permissions gate the verb only; every Note query remains owner-scoped.
 - **CSRF:** unsafe methods (`POST`, `PUT`, `DELETE`, …) require a same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`. Failure returns `403 csrf_failed`.
-- **Rate limiting:** all `/api/auth/*` and `/api/setup/*` routes are throttled per client IP and may return `429 rate_limited`. Consecutive failed sign-ins also trigger a persisted per-User lockout.
+- **Rate limiting:** all `/api/auth/*` and `/api/setup/*` routes, including forgot-password, are throttled per client IP and may return `429 rate_limited`. Consecutive failed sign-ins also trigger a persisted per-User lockout.
 - **Content type:** requests and responses are JSON. Malformed or unreadable JSON returns `400 bad_request`.
 - **Routing metadata:** unknown API routes return `404 not_found`; unsupported methods on known routes return `405 method_not_allowed`.
 
@@ -195,6 +198,7 @@ Validation precedence is fixed: CSRF (`csrf_failed`) → session (`unauthorized`
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Public, rate-limited | `{"email","password"}` → `201 User` | Starts a session and assigns the built-in `member` role in one transaction. `409 email_taken` (`field: "email"`), `422 validation_error` (`field: "email"` or `"password"`), `429 rate_limited` |
 | `POST` | `/api/auth/login` | Public, rate-limited | `{"email","password"}` → `200 User` | Starts a new session with a rotated id. Unknown email and wrong password both return `401 invalid_credentials`; throttling or lockout returns `429 rate_limited` |
+| `POST` | `/api/auth/password/forgot` | Public, rate-limited | `{"email"}` → `204` | Normalizes email; invalid syntax returns `422 validation_error` (`field: "email"`). Returns the same empty `204` for existing and unknown emails, cooldown suppression, and async delivery failure; `503 service_unavailable` when SMTP is not configured; `429 rate_limited` |
 | `GET` | `/api/auth/me` | Signed-in | — → `200 {"id","email","created_at","permissions":[...]}` | `permissions` is sorted effective permission codes; `401 unauthorized` |
 | `POST` | `/api/auth/logout` | Signed-in | — → `204` | Revokes only the current server-side session and clears the cookie; `401 unauthorized` |
 | `POST` | `/api/admin/session` | Public, rate-limited | `{"email","password"}` → `200 {"id","email","created_at","permissions":[...]}` | Fresh admin sign-in: authenticates credentials, requires `roles:manage` or `monitoring:read` (`403 forbidden` otherwise without replacing an existing Notes session), replaces the session, rotates its id, and marks it admin-scoped. `401 invalid_credentials`, `429 rate_limited` |
@@ -256,16 +260,16 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 | 409 | `role_in_use` | The role is still assigned to a user. | — | Deleting a role still assigned to a User |
 | 409 | `role_name_taken` | A role with this name already exists. | `name` | Custom role name conflicts case-insensitively |
 | 409 | `setup_completed` | Setup has already been completed. | — | Replayed setup request or concurrent setup already won |
-| 422 | `validation_error` | The request contains invalid fields. | input field | Invalid registration/setup email or password, Note title/body, role name/permissions, User search query, role ids, or monitoring window |
+| 422 | `validation_error` | The request contains invalid fields. | input field | Invalid registration/setup/forgot-password email or password, Note title/body, role name/permissions, User search query, role ids, or monitoring window |
 | 429 | `rate_limited` | Too many attempts. Please try again later. | — | Per-IP throttle or per-User sign-in lockout |
-| 500 | `internal_error` | An unexpected error occurred. | — | Unexpected database, hashing, session or other server failure |
-| 503 | `service_unavailable` | The service is temporarily unavailable. | — | `GET /api/ready` database check fails |
+| 500 | `internal_error` | An unexpected error occurred. | — | Unexpected database, hashing, token, session or other server failure |
+| 503 | `service_unavailable` | The service is temporarily unavailable. | — | `GET /api/ready` database check fails, or `POST /api/auth/password/forgot` when SMTP email delivery is not configured |
 
 #### Validation fields
 
 | `field` | Endpoints | Meaning |
 | --- | --- | --- |
-| `email` | `POST /api/auth/register`, `POST /api/setup/admin`, `GET /api/users`, `409 email_taken` | Invalid email or blank/overlong User search query |
+| `email` | `POST /api/auth/register`, `POST /api/setup/admin`, `POST /api/auth/password/forgot`, `GET /api/users`, `409 email_taken` | Invalid email or blank/overlong User search query |
 | `password` | `POST /api/auth/register`, `POST /api/setup/admin` | Password fails the 15–128 character policy or common-password check |
 | `title` | `POST /api/notes` | Title is empty after trim or longer than 120 characters |
 | `body` | `POST /api/notes` | Body is longer than 10,000 characters |
@@ -280,10 +284,10 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 
 - **Name:** Primary application database
 - **Type:** PostgreSQL 19, run locally through Docker Compose
-- **Purpose:** Domain data, authentication, RBAC, setup state, sessions, and sign-in throttling
-- **Key schemas/collections:** `users`, `instance_setup`, `roles`, `permissions`, `role_permissions`, `user_roles`, `notes`, `login_throttle`, `tower_sessions.session`
+- **Purpose:** Domain data, authentication, RBAC, setup state, sessions, sign-in throttling, and password reset tokens
+- **Key schemas/collections:** `users`, `instance_setup`, `roles`, `permissions`, `role_permissions`, `user_roles`, `notes`, `login_throttle`, `password_reset_tokens`, `tower_sessions.session`
 - **Migrations:** SQLx migrations applied on backend startup; published migrations are append-only (see [Downstream products](#downstream-products))
-- **Schema facts:** built-in roles are protected by database triggers; custom role names are unique case-insensitively; `instance_setup.owner_user_id` uses `ON DELETE RESTRICT`
+- **Schema facts:** built-in roles are protected by database triggers; custom role names are unique case-insensitively; `instance_setup.owner_user_id` uses `ON DELETE RESTRICT`; `password_reset_tokens` stores one row per User keyed by `user_id`, only a unique 64-character SHA-256 token hash with creation and expiry timestamps, and cascades when the User is deleted
 
 SQLx queries in feature code are compile-time checked. The committed offline cache lives in `backend/.sqlx/`; `SQLX_OFFLINE=true` lets clean builds run without a live database.
 
@@ -291,11 +295,11 @@ SQLx queries in feature code are compile-time checked. The committed offline cac
 
 | Field | Value |
 | --- | --- |
-| Service Name | None |
-| Purpose | No third-party services or external APIs are integrated |
-| Integration Method | — |
+| Service Name | Optional SMTP server (Mailpit in local development) |
+| Purpose | Password reset email delivery only; unset SMTP disables it without preventing startup |
+| Integration Method | Async SMTP via `lettre` configured with `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM` |
 
-The starter uses local email/password auth, owns its frontend and API on one origin, disables cross-origin CORS, and has no external services (no email verification, OIDC, social login, payments, or analytics).
+The starter uses local email/password auth, owns its frontend and API on one origin, disables cross-origin CORS, and has no other external services (no email verification, OIDC, social login, payments, or analytics).
 
 ## 6. Deployment & Infrastructure
 
@@ -308,7 +312,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 
 ### Configuration
 
-Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. The full table lives in [README.md](../README.md#-configuration).
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning and forgot-password returns `503`); partial or invalid SMTP configuration fails startup; username and password must be set together. The full table lives in [README.md](../README.md#-configuration).
 
 ### Dependencies
 
@@ -321,10 +325,10 @@ Backend configuration comes from environment variables (`backend/.env` in develo
 - **Internal Prometheus listener:** `METRICS_BIND_ADDR` is disabled when unset or empty. When set, the backend validates and binds it before serving, serves only `GET /metrics` with Prometheus text exposition and no session authentication, shuts it down with the main server, and fails startup on invalid configuration or bind failure. Keep it on loopback or an internal network and never proxy `/metrics` from the public origin.
 - **Instance and label safety:** each application instance owns its registry rather than using process-global state. HTTP telemetry uses matched route templates and fixed labels, excludes health, readiness, metrics, and monitoring traffic, and never places raw path parameters, query strings, PII, or Note content in labels. Feature-level expectations live in [FEATURES.md](FEATURES.md).
 - **Process and database pool telemetry:** Prometheus and the overview expose `process_cpu_usage_ratio`, `process_resident_memory_bytes`, `process_threads`, `process_open_fds`, and `database_pool_connections{state="size|idle|active|max"}`. Process telemetry is collected on Linux; when a field or platform is unsupported, its Prometheus series is omitted and its overview field is `null` instead of failing startup or requests. Pool values are read from the live SQLx pool on each scrape or overview request.
-- **Database operation telemetry:** a shared timing helper wraps feature-boundary database calls for template operations in auth, setup, RBAC, and session cleanup plus product operations registered by the product module, including Notes list/create/delete. `TemplateDatabaseOperation` and `ProductDatabaseOperation` combine into one compile-time `DatabaseOperation` catalogue whose unique labels are known at startup; it records `database_operation_duration_seconds{operation}` histograms and `database_operation_errors_total{operation}` counters. Labels never include user identifiers, emails, SQL text, query strings, Note content, or free-form error messages. The same telemetry appears under `database.operations` in the overview response shape; screen behaviour lives in [FEATURES.md](FEATURES.md).
+- **Database operation telemetry:** a shared timing helper wraps feature-boundary database calls for template operations in auth, password reset requests, setup, RBAC, and session cleanup plus product operations registered by the product module, including Notes list/create/delete. `TemplateDatabaseOperation` and `ProductDatabaseOperation` combine into one compile-time `DatabaseOperation` catalogue whose unique labels are known at startup; it records `database_operation_duration_seconds{operation}` histograms and `database_operation_errors_total{operation}` counters. Labels never include user identifiers, emails, tokens, reset links, SQL text, query strings, Note content, or free-form error messages. The same telemetry appears under `database.operations` in the overview response shape; screen behaviour lives in [FEATURES.md](FEATURES.md).
 - **Bounded history and windows:** a background sampler records one point every 5 seconds into a bounded ring buffer of 720 points (one hour), starts with the server, and stops with graceful shutdown; sampling interval, capacity, and clock are injectable for deterministic tests. `GET /api/monitoring/overview` accepts `window=5m|15m|1h` (default `5m`; invalid values return `422 validation_error` with `field: "window"`) and returns matching `series` and `window_kpis` without unbounded memory growth.
 - **Auth event telemetry:** `auth_events_total{event="..."}` counts fixed events `sign_in_success`, `sign_in_failure`, `sign_in_lockout`, `rate_limited`, `registration`, `setup_completed`, and `csrf_rejected` at the auth, setup, and CSRF boundaries. Labels never include emails, user identifiers, passwords, tokens, cookies, session identifiers, or request content; the same fixed counters appear in the overview response under `auth`.
-- **Background task telemetry:** the session cleanup loop records one complete cycle at a time, continues after failures, and updates `background_task_last_success_timestamp_seconds`, `background_task_duration_seconds`, `background_task_consecutive_failures`, and `background_task_status{status="pending|healthy|error"}` for `task="session_cleanup"`. Before the first cycle the overview reports `pending` with null last-success and duration; a successful cycle updates the timestamp and duration and resets consecutive failures, while failures set `error` and increment consecutive failures without advancing last success.
+- **Background task telemetry:** the session cleanup loop removes expired sessions and expired password reset tokens, records one complete cycle at a time, continues after failures, and updates `background_task_last_success_timestamp_seconds`, `background_task_duration_seconds`, `background_task_consecutive_failures`, and `background_task_status{status="pending|healthy|error"}` for `task="session_cleanup"`. Before the first cycle the overview reports `pending` with null last-success and duration; a successful cycle updates the timestamp and duration and resets consecutive failures, while failures set `error` and increment consecutive failures without advancing last success.
 - **Computed alerts:** `GET /api/monitoring/overview` evaluates alerts at collection time from the live snapshot, live pool and process samples, database readiness, and background task status, returning them ordered critical before warning as `alerts: [{code, severity, task}]` (`task` is the fixed task name for background alerts and `null` otherwise). Critical alerts: `database_unavailable` when the readiness query fails; `background_task_failed` when a background task status is `error`; `background_task_stale` when a healthy task's last success is older than 2 hours. Warning alerts: `high_5xx_rate` when the live 5xx rate exceeds 5% (`> 0.05`); `high_latency_p95` when the live p95 exceeds 1 second; `high_database_pool_utilization` when active/max pool connections reach 80% (`>= 0.8`); `high_process_cpu` when process CPU reaches 80% (`>= 0.8`). Thresholds are monitoring-module constants, not deployment configuration. HTTP warnings use the live since-startup snapshot, so a transient spike clears after subsequent traffic dilutes the ratio or percentile (or after a restart), while windowed KPIs and charts show the selected trail period. Alerts contain fixed codes, severities, and task names only—no PII, user identifiers, free-form errors, or Note content.
 - **Authenticated overview and screen:** `GET /api/monitoring/overview` requires `monitoring:read` in an admin-scoped session, independently of `roles:manage`, and returns the `Overview` contract with `Cache-Control: no-store`; computed alerts and refresh behavior are described above. The SPA exposes "Giám sát" only at `/admin/monitoring` for `monitoring:read` Users inside `/admin`, loads the screen lazily, renders a green/warning/critical alert panel, lightweight SVG charts for traffic, latency percentiles, CPU, memory, and pool usage, a database operations table, auth outcome cards, and background task status cards, and provides a 5m/15m/1h selector; screen states and polling behavior live in [FEATURES.md](FEATURES.md).
 
@@ -425,12 +429,13 @@ commit;
 | --- | --- |
 | Authentication | Local email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; `HttpOnly` cookie; session rotation on registration and sign-in; 7-day idle and 30-day absolute expiry |
 | Authorization | Flat Core RBAC with built-in `admin`/`member` roles and custom roles; `notes:*` permissions gate Note verbs; `roles:manage` gates admin endpoints; `monitoring:read` gates the monitoring overview and computed alerts independently of `roles:manage`; owner-scoped Note queries; protected-owner and last-admin guards |
-| Data Encryption | TLS in transit, terminated at the reverse proxy in production; Argon2id password hashing at rest; no application-level database encryption is configured |
-| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling and per-User lockout; generic sign-in errors; database triggers and row-lock guards; secret-free structured logs; monitoring alerts expose only fixed codes, severity, and task labels with no PII, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
+| Data Encryption | TLS in transit, terminated at the reverse proxy in production; Argon2id password hashing and SHA-256 reset token hashing at rest; no application-level database encryption is configured |
+| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling and per-User lockout; generic sign-in and forgot-password responses; reset tokens stored only as SHA-256 hashes and delivered in URL fragments; database triggers and row-lock guards; secret-free structured logs; monitoring alerts and database-operation labels expose only fixed codes, severity, task labels, and operation names with no PII, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
 
 ### Authentication scope
 
-- Local email/password only. Email verification, password recovery, MFA, passkeys, OIDC, and social login are out of MVP scope.
+- Local email/password only. Email verification, MFA, passkeys, OIDC, and social login are out of MVP scope.
+- Password reset email requests are available through optional SMTP with a Vietnamese `/forgot-password` screen, hashed single-use token storage, resend cooldown, expiry cleanup, and generic responses. Resetting the password from the emailed link and signed-in password change are not built yet.
 - Available: first-run onboarding, operator `admin grant` recovery CLI, and a separate `/admin` portal with fresh admin sign-in, role management, User role assignment, and monitoring through the API and Vietnamese admin screens, with protected-owner and last-admin guards enforced on the server.
 
 ### Sessions
@@ -443,7 +448,7 @@ commit;
 | Idle timeout | 7 days, extended by activity |
 | Absolute timeout | 30 days |
 | Rotation | Registration and sign-in rotate the session identifier |
-| Cleanup | Background task deletes expired sessions while the server runs |
+| Cleanup | Background task deletes expired sessions and expired password reset tokens while the server runs |
 | Cookie contents | No User data; the browser never receives an API token |
 
 ### Request security
@@ -457,6 +462,7 @@ commit;
 - Argon2id password hashing.
 - Passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules.
 - Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails), returning `401 invalid_credentials` for unknown email or wrong password.
+- Forgot-password generates at least 32 cryptographically secure random bytes encoded URL-safe, stores only its SHA-256 hash with one row per User, and returns the same `204` confirmation whether or not a User exists. The reset link puts the token in the URL fragment (`/reset-password#token=...`); the default token lifetime is 1800 seconds and resend cooldown is 60 seconds. Email content is Vietnamese plain text with the link and expiry; delivery runs asynchronously after storing and failure logs omit the email address, token, link, and SMTP credentials. A locked-out User can still request a reset email.
 
 ### Throttling and lockout
 
@@ -529,12 +535,12 @@ bun run acceptance
 
 **What the command does:**
 
-- Starts PostgreSQL through Docker Compose when it is not already running.
-- Recreates the dedicated `starter_acceptance` database for a clean run.
-- Starts the Axum backend and the Vite frontend.
-- Drives headless Chromium against the real same-origin `/api` path at 390px and 1440px with no API, database, or frontend mocks.
-- Stops the processes it started and exits non-zero on any failure.
-- Requires ports `3000` and `5173` to be free.
+- Starts PostgreSQL and Mailpit through Docker Compose when they are not already running.
+- Recreates the dedicated `starter_acceptance` database and clears Mailpit for a clean run.
+- Starts the Axum backend configured with Mailpit SMTP settings and the Vite frontend.
+- Drives headless Chromium against the real same-origin `/api` path at 390px and 1440px with no API, database, frontend, or SMTP mocks; the forgot-password journey reads reset emails through the Mailpit HTTP API.
+- Stops the processes and services it started and exits non-zero on any failure.
+- Requires ports `3000`, `5173`, `1025`, and `8025` to be free.
 - Raises `AUTH_IP_MAX_REQUESTS` to `1000` because isolated browser contexts share the loopback address; all other defaults and the real throttle implementation remain active.
 
 **Coverage:**
@@ -545,7 +551,7 @@ bun run acceptance
 | Design system | `.tdb-root` token font, color, and background; computed typography for buttons, fields, checkboxes, descriptions, and errors; field error `role="alert"` and `aria-describedby` wiring; loading/`aria-busy` states across auth, setup, admin, product, and monitoring at 390px/1440px |
 | Admin | Normal product session cannot call admin APIs; `/admin` requires a fresh admin sign-in; permission catalogue, built-in roles, role-name validation, create/edit/delete custom role using template permissions, URL navigation between roles and users, User search, role assignment, protected-owner/last-admin rejection, member admin-login `403 forbidden`, server `403 forbidden` |
 | Monitoring | "Giám sát" inside `/admin/monitoring` with permission matrix at 390px/1440px, overview contract and `no-store`, Vietnamese status/KPI labels, green/warning/critical alert states with Vietnamese copy, history charts and 5m/15m/1h window switching, process/database pool telemetry panel, database operations table with live update after a role create and empty state, auth outcome panel with live counter update, background task panel with pending/healthy/error states, endpoint table, 5-second polling with pause/resume, inactive-view polling stop while another admin section or the product page is active, loading/empty/error/stale states, re-login after leaving admin, no sensitive data |
-| Auth | `/` redirect gate to `/setup`, `/login`, or the configured product home; `/login` and `/register` routes with mode switch; guarded product home redirect with validated internal `next` and ignored external `next`; registration with automatic sign-in and Vietnamese validation, generic session/auth error handling |
+| Auth | `/` redirect gate to `/setup`, `/login`, or the configured product home; `/login` and `/register` routes with mode switch; guarded product home redirect with validated internal `next` and ignored external `next`; registration with automatic sign-in and Vietnamese validation, generic session/auth error handling; forgot-password link, `/forgot-password` screen validation, loading state, generic confirmation for known and unknown emails, Mailpit reset email capture with fragment link and expiry, unavailable message, and reserved route rejection |
 | Product sample (product-owned) | Notes sample journeys under `acceptance/product/notes/` cover no admin entry, no-access panel without `notes:read`, session bootstrap isolation, loading/error/expiry, create/list/delete, sign-out/sign-in, and two-user isolation at 390px/1440px |
 | Isolation | Two isolated browser contexts: each User sees only their own product data and cannot delete the other User's Note |
 
@@ -741,7 +747,8 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 
 - `notes:update` is seeded in the permission catalogue but has no route yet; Note editing is not built.
 - The monitoring screen shows the live HTTP snapshot, computed critical/warning alerts, bounded history charts and window selector, process and database pool telemetry, database operation telemetry, auth outcome counters, session cleanup status, and endpoint breakdown; alert thresholds remain code constants until a follow-up makes them configurable.
-- Out of MVP auth scope: email verification, password recovery, MFA, passkeys, OIDC, and social login.
+- Password reset email requests are built; resetting the password from the emailed link and signed-in password change remain planned.
+- Out of MVP auth scope: email verification, MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
 - Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.
 - Setup has no API reset; recovery uses the operator CLI, SQL, or database access.

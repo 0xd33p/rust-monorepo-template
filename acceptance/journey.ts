@@ -52,5 +52,5 @@ async function journey(
 ): Promise<void> {
   const email = `auth-${viewport.label}-${runId}@example.com`
 
-  await runAuthJourneySteps(scenario, page, viewport, email)
+  await runAuthJourneySteps(scenario, page, viewport, email, runId)
 }

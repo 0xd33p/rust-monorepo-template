@@ -2,6 +2,7 @@
 
 pub mod database;
 pub mod logging;
+pub mod mail;
 pub mod management_api;
 pub mod monitoring;
 pub mod setup_api;
@@ -15,10 +16,12 @@ use std::{
 use app_backend::{
     app,
     config::{
-        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS, ThrottleConfig,
+        DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS, DEFAULT_SESSION_IDLE_TIMEOUT_SECS,
+        PasswordResetConfig, ThrottleConfig,
     },
     db,
     features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
+    mail::MailSender,
     state::AppState,
 };
 use axum::{
@@ -115,9 +118,50 @@ fn state_with_settings(
         session_idle_timeout,
         session_absolute_timeout,
         throttle,
+        password_reset: PasswordResetConfig::default(),
+        mail: None,
         auth_ip_limiter: Arc::new(AuthIpLimiter::default()),
         monitoring,
     }
+}
+
+pub fn state_with_password_reset(
+    pool: PgPool,
+    password_reset: PasswordResetConfig,
+    mail: Option<Arc<dyn MailSender>>,
+) -> AppState {
+    let mut state = state(pool);
+    state.password_reset = password_reset;
+    state.mail = mail;
+    state
+}
+
+pub async fn setup_with_password_reset(
+    pool: PgPool,
+    password_reset: PasswordResetConfig,
+    mail: Option<Arc<dyn MailSender>>,
+) -> Router {
+    setup_router(state_with_password_reset(pool, password_reset, mail)).await
+}
+
+pub async fn setup_with_monitoring_and_mail(
+    pool: PgPool,
+    mail: Option<Arc<dyn MailSender>>,
+) -> (Router, Monitoring) {
+    let mut state = state(pool);
+    state.mail = mail;
+    let monitoring = state.monitoring.clone();
+    (setup_router(state).await, monitoring)
+}
+
+pub async fn setup_with_throttle_and_mail(
+    pool: PgPool,
+    throttle: ThrottleConfig,
+    mail: Option<Arc<dyn MailSender>>,
+) -> Router {
+    let mut state = state_with_throttle(pool, throttle);
+    state.mail = mail;
+    setup_router(state).await
 }
 
 pub struct TestResponse {
@@ -272,6 +316,25 @@ pub fn me_request_from(ip: IpAddr, cookie: Option<&str>) -> Request<Body> {
     with_ip(builder, ip)
         .body(Body::empty())
         .expect("valid request")
+}
+
+pub fn forgot_password_request(email: &str) -> Request<Body> {
+    forgot_password_request_from(default_ip(), email)
+}
+
+pub fn forgot_password_request_from(ip: IpAddr, email: &str) -> Request<Body> {
+    with_ip(
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/password/forgot")
+            .header(CONTENT_TYPE, "application/json")
+            .header(ORIGIN, APP_ORIGIN)
+            .header("x-csrf", "1")
+            .header("sec-fetch-site", "same-origin"),
+        ip,
+    )
+    .body(Body::from(json!({ "email": email }).to_string()))
+    .expect("valid request")
 }
 
 pub fn logout_request(cookie: Option<&str>) -> Request<Body> {
