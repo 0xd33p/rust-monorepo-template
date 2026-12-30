@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'bun:test'
 import { cleanGitEnv, run } from './command'
+import { writeFrontendProduct } from './frontend'
 import { commitMerge, prepareCandidateMerge } from './git-merge'
 import { runStep } from './steps'
 import { applyCandidateMigrationsToExistingDatabase } from './upgrade'
@@ -71,6 +72,38 @@ test('product migration versions stay ahead of reserved candidate migrations', (
   expect(versions.templateVersion).toBe('20260101000000')
   expect(versions.removalVersion > '20260102000000').toBe(true)
   expect(versions.featureVersion > versions.removalVersion).toBe(true)
+})
+
+test('candidate sample product frontend applies the shadcn and route-label contract', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sample-product-frontend-'))
+  try {
+    await write(
+      dir,
+      'frontend/src/product/ProjectsPage.tsx',
+      "import { Button } from '@0xd33p/ui'\n",
+    )
+    await write(
+      dir,
+      'frontend/src/product/index.ts',
+      "routes: [{ path: '/projects', component: ProjectsPage }],\n",
+    )
+    await writeFrontendProduct(dir)
+    const page = await readFile(
+      join(dir, 'frontend/src/product/ProjectsPage.tsx'),
+      'utf8',
+    )
+    expect(page).toContain("from '@/components/ui/button'")
+    expect(page).not.toContain('@0xd33p/ui')
+    const index = await readFile(
+      join(dir, 'frontend/src/product/index.ts'),
+      'utf8',
+    )
+    expect(index).toContain(
+      "routes: [{ path: '/projects', label: 'Dự án', component: ProjectsPage }]",
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('failing candidate migration reports the failing upgrade step', async () => {

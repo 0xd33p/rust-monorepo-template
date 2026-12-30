@@ -9,7 +9,7 @@ interface ServiceStatusProps {
 export default function ServiceStatus({ overview }: ServiceStatusProps) {
   const { service } = overview
   return (
-    <Card aria-labelledby="monitoring-status-title">
+    <Card role="region" aria-labelledby="monitoring-status-title">
       <CardContent className="flex flex-wrap items-start justify-between gap-5">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

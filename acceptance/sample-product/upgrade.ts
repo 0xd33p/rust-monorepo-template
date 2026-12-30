@@ -17,6 +17,7 @@ import {
 } from './existing-data'
 import { commitMerge, prepareCandidateMerge } from './git-merge'
 import { registerCleanup } from './interrupts'
+import { writeFrontendProduct } from './frontend'
 import { createProductFromRelease } from './released-product'
 import { runStep } from './steps'
 import type { ReleaseTag } from './versions'
@@ -80,6 +81,10 @@ export async function runUpgradeSampleProduct({
     await runStep('merge candidate release', () => {
       prepareCandidateMerge(productRoot, 'candidate')
     })
+
+    await runStep('apply candidate sample product frontend', () =>
+      writeFrontendProduct(productRoot),
+    )
 
     await applyCandidateMigrationsToExistingDatabase(
       productBackend,

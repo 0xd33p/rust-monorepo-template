@@ -85,6 +85,7 @@ export default function AlertsPanel({ overview }: AlertsPanelProps) {
   return (
     <Card
       data-alert-state={state}
+      role="region"
       aria-labelledby="monitoring-alerts-title"
       className={`border ${STATE_STYLES[state]}`}
     >
