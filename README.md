@@ -131,7 +131,15 @@ Authentication, RBAC with built-in and custom roles, the `/admin` portal, monito
 
 ## 🧬 Downstream products
 
-Create a product from the latest Template release with shared Git history and a fetch-only `template` remote, then merge tagged Template releases in dedicated pull requests. See [Downstream products](docs/ARCHITECTURE.md#downstream-products) for the ownership boundary, extension surface, migration rules, and update procedure.
+Create an empty product repository, clone the Template, and adopt the clone in one command with shared Git history and a fetch-only `template` remote:
+
+```sh
+git clone https://github.com/0xd33p/rust-monorepo-template.git my-product
+cd my-product
+bun run adopt <product-repository-url>
+```
+
+`bun run adopt` refuses a dirty worktree, a missing or non-Template `origin`, an existing `template` remote, a missing or Template-identical product URL, and a Template origin with no release tag before changing any Git state; on success it renames the Template remote to fetch-only `template` (push URL `DISABLED`), adds the product repository as `origin`, creates `main` at the latest release tag, pushes it, and prints the next steps. Then merge tagged Template releases in dedicated pull requests; see [Downstream products](docs/ARCHITECTURE.md#downstream-products) for the ownership boundary, extension surface, migration rules, and update procedure.
 
 After the product repository is created and `bun run setup` has prepared PostgreSQL, `backend/.env`, and dependencies, initialize the clean starter product from its root:
 

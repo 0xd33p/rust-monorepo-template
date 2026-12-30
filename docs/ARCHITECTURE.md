@@ -707,12 +707,22 @@ Template code depends on product-owned modules only through the extension surfac
 
 #### Create a product
 
-Create an empty repository on GitHub, then clone the Template and start from the latest release tag so Git shares history:
+Create an empty repository on GitHub, clone the Template, and adopt the clone in one command from the repository root so Git shares history:
 
 ```sh
 git clone https://github.com/0xd33p/rust-monorepo-template.git my-product
 cd my-product
-git checkout -B main v0.1.0
+bun run adopt <product-repository-url>
+```
+
+`bun run adopt <product-repository-url>` requires one non-empty product repository URL that differs from the Template origin, a clean worktree (no staged, unstaged, or untracked changes), an `origin` remote pointing to the Template (compared after normalizing http/https/ssh and `.git` suffixes; set `ADOPT_TEMPLATE_URL` to override the expected Template origin for a mirror), no existing `template` remote (not already adopted), and at least one reachable release tag on the Template origin (`vX.Y.Z` tags are read with `git ls-remote --tags origin`; the latest semantic version wins and non-release tags are ignored). It refuses every unsafe state before changing any Git state and names the problem. On success it renames `origin` to `template`, sets the `template` push URL to `DISABLED`, adds the product repository as `origin`, creates `main` at the latest release tag, pushes `main` to `origin`, and prints the next steps (`bun run setup`, `bun run init`, `bun run dev`); if a Git step fails, it exits non-zero and names the failing step.
+
+The same shared-history setup manually, using the latest `vX.Y.Z` release tag in place of `<release-tag>`:
+
+```sh
+git clone https://github.com/0xd33p/rust-monorepo-template.git my-product
+cd my-product
+git checkout -B main <release-tag>
 git remote rename origin template
 git remote set-url --push template DISABLED
 git remote add origin <product-repository-url>
