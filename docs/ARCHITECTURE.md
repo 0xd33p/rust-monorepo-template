@@ -30,7 +30,7 @@ This section maps the repository by architectural layer and major functional are
 ├── backend/                  # Rust/Axum API package (app-backend)
 │   ├── src/
 │   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
-│   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
+│   │   ├── error.rs, extract.rs, csrf.rs, security.rs, shutdown.rs, background.rs
 │   │   ├── proxy.rs          # Trusted-proxy client IP resolution
 │   │   ├── mail.rs           # Mail sending abstraction and SMTP implementation
 │   │   ├── cli/              # Operator CLI (`admin grant <email>`)
@@ -454,7 +454,7 @@ commit;
 | Authentication | Local email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; `HttpOnly` cookie; session rotation on registration and sign-in; 7-day idle and 30-day absolute expiry |
 | Authorization | Flat Core RBAC with built-in `admin`/`member` roles and custom roles; `notes:*` permissions gate Note verbs; `roles:manage` gates admin endpoints; `monitoring:read` gates the monitoring overview and computed alerts independently of `roles:manage`; owner-scoped Note queries; protected-owner and last-admin guards |
 | Data Encryption | TLS in transit, terminated at the reverse proxy in production; Argon2id password hashing and SHA-256 reset and verification token hashing at rest; no application-level database encryption is configured |
-| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling keyed on the TCP peer address or a client IP resolved only through configured trusted proxies, and per-User lockout; generic sign-in, forgot-password, resend-verification, and invalid verification-link responses; signed-in change requires the current password and counts failures toward the persisted lockout; reset and verification tokens stored only as SHA-256 hashes and delivered in URL fragments; database triggers and row-lock guards; secret-free structured logs; monitoring alerts and database-operation labels expose only fixed codes, severity, task labels, and operation names with no PII, passwords, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
+| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; baseline security response headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`) on every backend response, with HSTS left to the TLS-terminating reverse proxy; per-IP throttling keyed on the TCP peer address or a client IP resolved only through configured trusted proxies, and per-User lockout; generic sign-in, forgot-password, resend-verification, and invalid verification-link responses; signed-in change requires the current password and counts failures toward the persisted lockout; reset and verification tokens stored only as SHA-256 hashes and delivered in URL fragments; database triggers and row-lock guards; secret-free structured logs; monitoring alerts and database-operation labels expose only fixed codes, severity, task labels, and operation names with no PII, passwords, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
 
 ### Authentication scope
 

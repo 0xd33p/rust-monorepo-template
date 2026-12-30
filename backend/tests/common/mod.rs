@@ -5,6 +5,7 @@ pub mod logging;
 pub mod mail;
 pub mod management_api;
 pub mod monitoring;
+pub mod security;
 pub mod setup_api;
 
 use std::{
