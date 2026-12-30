@@ -4,6 +4,7 @@ import {
   assertEqual,
   assertPath,
   waitVisible,
+  type Scenario,
 } from '../../assertions'
 import {
   acceptancePassword,
@@ -29,13 +30,12 @@ import { signOutNotesWithLoading } from './shell'
 export async function runProductEntryStep(
   scenario: Scenario,
   page: Page,
-  viewport: Viewport,
   email: string,
 ): Promise<void> {
   await scenario.step(
     'shows the shared signed-in layout without admin navigation',
     async () => {
-      await assertSharedSignedInLayout(page, viewport, {
+      await assertSharedSignedInLayout(page, {
         email,
         navLabels: productNavLabels(),
       })
@@ -103,7 +103,7 @@ export async function runNoAccessJourney(
         0,
         'composer heading for no-access User',
       )
-      await assertSharedSignedInLayout(page, viewport, {
+      await assertSharedSignedInLayout(page, {
         email,
         navLabels: productNavLabels(),
       })

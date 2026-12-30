@@ -117,7 +117,7 @@ export async function openChangeScreenFromNotes(
         messages.changeDescription,
         'change password description',
       )
-      await assertSharedSignedInLayout(page, viewport, {
+      await assertSharedSignedInLayout(page, {
         email,
         navLabels: productNavLabels(),
       })

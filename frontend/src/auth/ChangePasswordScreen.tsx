@@ -94,7 +94,10 @@ export default function ChangePasswordScreen({
   }
 
   return (
-    <div className="mx-auto w-full max-w-md">
+    <section
+      aria-labelledby="change-password-title"
+      className="mx-auto w-full max-w-md"
+    >
       <Card>
         <CardHeader>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -229,6 +232,6 @@ export default function ChangePasswordScreen({
           </FieldDescription>
         </CardContent>
       </Card>
-    </div>
+    </section>
   )
 }

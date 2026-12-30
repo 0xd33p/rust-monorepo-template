@@ -18,22 +18,24 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-
-const USER_MENU_LABEL = 'Mở menu tài khoản'
-const CHANGE_PASSWORD_LABEL = 'Đổi mật khẩu'
-const SIGN_OUT_LABEL = 'Đăng xuất'
-const SIGN_OUT_LOADING_LABEL = 'Đang đăng xuất…'
+import {
+  CHANGE_PASSWORD_LABEL,
+  CHANGE_PASSWORD_PATH,
+  SIGN_OUT_LABEL,
+  SIGN_OUT_LOADING_LABEL,
+  USER_MENU_LABEL,
+} from './navigation'
+import type { SignOutState } from './useSignOut'
 
 interface NavUserProps {
   email: string
-  signingOut: boolean
-  error: string | null
-  onSignOut: () => void
+  signOutState: SignOutState
 }
 
-export function NavUser({ email, signingOut, error, onSignOut }: NavUserProps) {
+export function NavUser({ email, signOutState }: NavUserProps) {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useState(false)
+  const { signingOut, error, signOut } = signOutState
   const initial = email.slice(0, 1).toUpperCase() || '?'
 
   function handleOpenChange(nextOpen: boolean) {
@@ -87,7 +89,7 @@ export function NavUser({ email, signingOut, error, onSignOut }: NavUserProps) {
               <DropdownMenuItem
                 render={
                   <Link
-                    to="/change-password"
+                    to={CHANGE_PASSWORD_PATH}
                     onClick={() => setOpen(false)}
                   />
                 }
@@ -103,7 +105,7 @@ export function NavUser({ email, signingOut, error, onSignOut }: NavUserProps) {
                 nativeButton
                 disabled={signingOut}
                 aria-busy={signingOut ? true : undefined}
-                onClick={onSignOut}
+                onClick={signOut}
                 render={<button type="button" />}
               >
                 <LogOutIcon />

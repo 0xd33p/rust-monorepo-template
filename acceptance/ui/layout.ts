@@ -1,101 +1,27 @@
-import type { Page, Response } from 'playwright'
+import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
   waitVisible,
 } from '../assertions'
-import { messages, type Viewport } from '../config'
+import { messages } from '../config'
 import { productConfig } from '../product/config'
-
-const MOBILE_BREAKPOINT = 768
-
-function isMobileViewport(page: Page): boolean {
-  const viewport = page.viewportSize()
-  return viewport !== null && viewport.width < MOBILE_BREAKPOINT
-}
-
-export function sidebarTrigger(page: Page) {
-  return page.getByRole('button', {
-    name: messages.sidebarToggleLabel,
-    exact: true,
-  })
-}
-
-export function mobileSidebar(page: Page) {
-  return page.locator('[data-slot="sidebar"][data-mobile="true"]')
-}
-
-export function desktopSidebar(page: Page) {
-  return page.locator('[data-slot="sidebar-container"]')
-}
-
-export function productNavigation(page: Page) {
-  return page.getByRole('navigation', {
-    name: messages.productNavLabel,
-    exact: true,
-  })
-}
-
-export function userMenu(page: Page) {
-  return page.getByRole('menu')
-}
-
-export function userMenuAction(page: Page, name: string) {
-  return userMenu(page).getByRole('menuitem', { name, exact: true })
-}
+import {
+  CHANGE_PASSWORD_PATH,
+  closeSidebar,
+  closeUserMenu,
+  desktopSidebar,
+  isMobileViewport,
+  mobileSidebar,
+  openSidebar,
+  openUserMenu,
+  sidebarTrigger,
+  userMenu,
+  userMenuAction,
+} from './sidebar'
 
 export function productNavLabels(): string[] {
   return [...Object.values(productConfig.routeLabels), messages.changeLink]
-}
-
-export async function openSidebar(page: Page): Promise<void> {
-  if (isMobileViewport(page)) {
-    const sheet = mobileSidebar(page)
-    if (!(await sheet.first().isVisible().catch(() => false))) {
-      const trigger = sidebarTrigger(page)
-      await waitVisible(trigger, 'sidebar trigger')
-      await trigger.click()
-    }
-    await waitVisible(mobileSidebar(page), 'mobile sidebar sheet')
-    return
-  }
-  await waitVisible(desktopSidebar(page), 'desktop sidebar')
-}
-
-export async function closeSidebar(page: Page): Promise<void> {
-  if (!isMobileViewport(page)) {
-    return
-  }
-  const sheet = mobileSidebar(page)
-  if (!(await sheet.first().isVisible().catch(() => false))) {
-    return
-  }
-  await page.keyboard.press('Escape')
-  await sheet.first().waitFor({ state: 'hidden' })
-}
-
-export async function openUserMenu(page: Page): Promise<void> {
-  const menu = userMenu(page)
-  if (await menu.isVisible().catch(() => false)) {
-    return
-  }
-  await openSidebar(page)
-  const trigger = page.getByRole('button', {
-    name: messages.userMenuLabel,
-    exact: true,
-  })
-  await waitVisible(trigger, 'user menu trigger')
-  await trigger.click()
-  await waitVisible(menu, 'user menu')
-}
-
-export async function closeUserMenu(page: Page): Promise<void> {
-  const menu = userMenu(page)
-  if (!(await menu.isVisible().catch(() => false))) {
-    return
-  }
-  await page.keyboard.press('Escape')
-  await menu.waitFor({ state: 'hidden' })
 }
 
 export async function assertNoAdminNavigation(page: Page): Promise<void> {
@@ -128,17 +54,6 @@ export async function assertNoAdminNavigation(page: Page): Promise<void> {
   )
 }
 
-export async function signOutFromUserMenu(page: Page): Promise<Response> {
-  await openUserMenu(page)
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname === '/api/auth/logout',
-  )
-  await userMenuAction(page, messages.signOut).click()
-  return responsePromise
-}
-
 export async function assertSignedInEmail(
   page: Page,
   email: string,
@@ -169,11 +84,10 @@ async function assertSidebarContents(
   const navLabel = options.navLabel ?? messages.productNavLabel
   const brandName = options.brandName ?? productConfig.name
   const brandLogo = options.brandLogo ?? productConfig.logo
-  const brandLink = sidebar.getByRole('link', {
-    name: brandName,
-    exact: true,
-  })
-  await waitVisible(brandLink, 'sidebar brand link')
+  await waitVisible(
+    sidebar.getByRole('link', { name: brandName, exact: true }),
+    'sidebar brand link',
+  )
   await waitVisible(
     sidebar.locator(`img[src="${brandLogo}"]`),
     'sidebar brand logo',
@@ -189,25 +103,39 @@ async function assertSidebarContents(
       `sidebar navigation link ${label}`,
     )
   }
-  const changePassword = nav.getByRole('link', {
-    name: messages.changeLink,
-    exact: true,
-  })
   assertEqual(
-    await changePassword.getAttribute('href'),
-    '/change-password',
+    await nav
+      .getByRole('link', { name: messages.changeLink, exact: true })
+      .getAttribute('href'),
+    CHANGE_PASSWORD_PATH,
     'sidebar change password href',
   )
   await assertNoAdminNavigation(page)
 }
 
-export async function assertSharedSignedInLayout(
+async function assertUserMenu(
   page: Page,
-  viewport: Viewport,
   options: SharedLayoutOptions,
 ): Promise<void> {
-  const header = page.locator('[data-slot="site-header"]')
-  await waitVisible(header, 'site header')
+  await waitVisible(
+    userMenu(page).getByText(options.email, { exact: true }),
+    'user menu email',
+  )
+  const changePassword = userMenuAction(page, messages.changeLink)
+  await waitVisible(changePassword, 'user menu change password')
+  assertEqual(
+    await changePassword.getAttribute('href'),
+    CHANGE_PASSWORD_PATH,
+    'user menu change password href',
+  )
+  await waitVisible(userMenuAction(page, messages.signOut), 'user menu sign out')
+}
+
+export async function assertSharedSignedInLayout(
+  page: Page,
+  options: SharedLayoutOptions,
+): Promise<void> {
+  await waitVisible(page.locator('[data-slot="site-header"]'), 'site header')
   const trigger = sidebarTrigger(page)
   await waitVisible(trigger, 'sidebar trigger')
   assertEqual(
@@ -216,7 +144,7 @@ export async function assertSharedSignedInLayout(
     'sidebar trigger accessible name',
   )
 
-  if (viewport.label === '390') {
+  if (isMobileViewport(page)) {
     const sheet = mobileSidebar(page)
     if (await sheet.first().isVisible().catch(() => false)) {
       await sheet.first().waitFor({ state: 'hidden' })
@@ -237,22 +165,7 @@ export async function assertSharedSignedInLayout(
   }
 
   await openUserMenu(page)
-  const menu = userMenu(page)
-  await waitVisible(
-    menu.getByText(options.email, { exact: true }),
-    'user menu email',
-  )
-  const changePassword = userMenuAction(page, messages.changeLink)
-  await waitVisible(changePassword, 'user menu change password')
-  assertEqual(
-    await changePassword.getAttribute('href'),
-    '/change-password',
-    'user menu change password href',
-  )
-  await waitVisible(
-    userMenuAction(page, messages.signOut),
-    'user menu sign out',
-  )
+  await assertUserMenu(page, options)
   await closeUserMenu(page)
   await closeSidebar(page)
 }

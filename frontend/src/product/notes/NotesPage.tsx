@@ -94,7 +94,10 @@ function NotesContent({
     return <NotesLoading />
   }
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <section
+      aria-labelledby="notes-error-title"
+      className="mx-auto w-full max-w-2xl"
+    >
       <Card>
         <CardHeader>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -115,7 +118,7 @@ function NotesContent({
           </div>
         </CardContent>
       </Card>
-    </div>
+    </section>
   )
 }
 
@@ -142,7 +145,10 @@ function NotesWithData({ user, onSessionExpired }: NotesWithDataProps) {
 function NotesNoAccess() {
   const product = useProduct()
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <section
+      aria-labelledby="no-notes-access"
+      className="mx-auto w-full max-w-2xl"
+    >
       <Card>
         <CardHeader>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -158,7 +164,7 @@ function NotesNoAccess() {
           </CardDescription>
         </CardContent>
       </Card>
-    </div>
+    </section>
   )
 }
 
