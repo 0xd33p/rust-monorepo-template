@@ -13,6 +13,7 @@ export interface SignedInShellProps {
   navSections: readonly LayoutNavSection[]
   headerActions?: ReactNode
   notice?: ReactNode
+  changePasswordFullPage?: boolean
   onSignedOut: () => void
   onSessionExpired: () => void
   children: ReactNode
@@ -25,6 +26,7 @@ export function SignedInShell({
   navSections,
   headerActions,
   notice,
+  changePasswordFullPage = false,
   onSignedOut,
   onSessionExpired,
   children,
@@ -47,6 +49,7 @@ export function SignedInShell({
         navSections={navSections}
         userEmail={user.email}
         signOutState={signOutState}
+        changePasswordFullPage={changePasswordFullPage}
       />
       <SidebarInset>
         <SiteHeader

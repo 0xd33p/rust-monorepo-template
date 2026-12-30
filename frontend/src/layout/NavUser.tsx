@@ -30,9 +30,14 @@ import type { SignOutState } from './useSignOut'
 interface NavUserProps {
   email: string
   signOutState: SignOutState
+  changePasswordFullPage?: boolean
 }
 
-export function NavUser({ email, signOutState }: NavUserProps) {
+export function NavUser({
+  email,
+  signOutState,
+  changePasswordFullPage = false,
+}: NavUserProps) {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useState(false)
   const { signingOut, error, signOut } = signOutState
@@ -88,10 +93,17 @@ export function NavUser({ email, signOutState }: NavUserProps) {
             <DropdownMenuGroup>
               <DropdownMenuItem
                 render={
-                  <Link
-                    to={CHANGE_PASSWORD_PATH}
-                    onClick={() => setOpen(false)}
-                  />
+                  changePasswordFullPage ? (
+                    <a
+                      href={CHANGE_PASSWORD_PATH}
+                      onClick={() => setOpen(false)}
+                    />
+                  ) : (
+                    <Link
+                      to={CHANGE_PASSWORD_PATH}
+                      onClick={() => setOpen(false)}
+                    />
+                  )
                 }
               >
                 <KeyRoundIcon />

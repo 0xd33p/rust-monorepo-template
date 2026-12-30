@@ -3,7 +3,11 @@ import type { Scenario } from '../../assertions'
 import type { Viewport } from '../../config'
 import { runMemberGatingStep } from './gating'
 import { runRoleManagementSteps } from './roles'
-import { openAdminScreen, signInAsAdmin } from './session'
+import {
+  openAdminScreen,
+  openChangePasswordFromAdminMenu,
+  signInAsAdmin,
+} from './session'
 import { runUserAssignmentSteps } from './users'
 
 export async function runAdminJourney(
@@ -17,6 +21,7 @@ export async function runAdminJourney(
 
   await signInAsAdmin(scenario, page, viewport, adminEmail)
   await openAdminScreen(scenario, page, viewport, adminEmail)
+  await openChangePasswordFromAdminMenu(scenario, page)
   await runRoleManagementSteps(scenario, page, viewport, runId)
   await runUserAssignmentSteps(
     scenario,

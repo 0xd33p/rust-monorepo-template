@@ -41,7 +41,7 @@ export default function MonitoringScreen({
   const overview = snapshot.overview
 
   return (
-    <main className="monitoring-main">
+    <div className="monitoring-main">
       <div className="monitoring-layout">
         <header className="monitoring-header">
           <div>
@@ -124,6 +124,6 @@ export default function MonitoringScreen({
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }
