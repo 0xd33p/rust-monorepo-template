@@ -74,7 +74,7 @@ This section maps the repository by architectural layer and major functional are
 │   ├── journey.ts, main/, ui/
 │   ├── product/              # Product-owned acceptance config and sample Notes journeys
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
-├── scripts/                  # Template-owned root tooling: setup/dev/check/benchmark entry points, benchmark modules under benchmark/, shared helpers, product generator and Notes removal (product/), colocated unit tests
+├── scripts/                  # Template-owned root tooling: setup/dev/check/benchmark/production entry points, benchmark modules under benchmark/, production smoke modules under production/ (setup, docker, checks, modes), shared helpers, product generator and Notes removal (product/), colocated unit tests
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
@@ -84,7 +84,7 @@ This section maps the repository by architectural layer and major functional are
 ├── compose.production.standalone.yaml # Standalone host-port override (80/443)
 ├── .env.production.example   # Production environment template (placeholders, committed)
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
-├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, benchmark, acceptance, sample-product, test), Bun pin, and commit tooling
+├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, benchmark, acceptance, production, sample-product, test), Bun pin, and commit tooling
 ├── lefthook.yml, commitlint.config.ts
 ├── renovate.json             # Automated Cargo, Bun, and GitHub Actions updates
 ├── .cargo/audit.toml         # RustSec audit configuration and explicit exceptions
@@ -413,6 +413,16 @@ Coolify terminates TLS with its own proxy (Traefik) and routes a domain to a com
    - Deploy `compose.production.yaml` only (no standalone override), with env `SITE_ADDRESS=http://:8080`, `APP_ORIGIN=https://<domain>`, `COOKIE_SECURE=true`, PostgreSQL credentials, `WEB_TRUSTED_PROXIES=<coolify proxy network CIDR>`, and `TRUSTED_PROXIES=<compose subnet>,<coolify proxy network CIDR>`. No host port is published; the migrate service runs before the backend.
    - Enable Coolify's "Connect To Predefined Network" (or attach the web container to the Coolify proxy network) so the proxy can reach the web container on port `8080`; set the domain and container port `8080`.
    - After deployment verify `https://<domain>/api/health` and `/api/ready` return `200`, `/` and deep links serve the SPA, `/metrics` returns `404`, and responses carry the expected HSTS/CSP headers. The platform proxy owns HSTS in this mode; Caddy still emits the SPA CSP and other headers.
+
+#### Production smoke
+
+```sh
+bun run production
+```
+
+`bun run production` (entry point `scripts/production.ts`, modules under `scripts/production/setup/`, `docker/`, `checks/`, and `modes/`) is the one-command integration proof for the production artifacts. It requires Docker with Compose and Playwright Chromium (`bunx playwright install chromium`). It builds the production images from current source (honoring `BACKEND_IMAGE` and `WEB_IMAGE` when set), inspects existing Docker networks and chooses unused private `/24` subnets for the Compose network and the simulated external proxy network, allocates free host ports and refuses ports in use or conflicting Compose project resources, renders temporary env files with generated throwaway PostgreSQL passwords in a temporary directory (never `.env.production` or the working tree), and runs both modes under isolated Compose projects.
+
+Standalone TLS mode is started with both Compose files and checks HTTPS with the internal certificate (verification ignored only for this local run), HTTP-to-HTTPS redirect (Location preserves path/query and omits the mapped port), HSTS and SPA security headers/CSP on the app, an asset, and deep-link fallbacks, backend CSP/headers on `/api/health`, `/api/ready`, and an unknown `/api` path's JSON error envelope, `/metrics` and `/metrics/foo` returning `404`, backend uid non-zero, applied migrations against `backend/migrations/`, no host-published PostgreSQL or backend ports, and a headless Chromium load over HTTPS of the Vietnamese setup screen with zero console/CSP errors (only the expected pre-login `/api/auth/me` 401 resource console entry is ignored) plus a `/notes` deep link reload. External-proxy mode reuses the same image tags and base Compose file with `SITE_ADDRESS=http://:8080`, a simulated external proxy network trusted by `WEB_TRUSTED_PROXIES` and `TRUSTED_PROXIES`, and helper peers on that network; it checks HTTP-only serving without HSTS or TLS redirect, SPA/API/headers/deep links, `/metrics` `404`, no host-published ports, an untrusted direct peer can reach the SPA, and trusted forwarded clients receive independent throttle buckets while an untrusted peer's forged `X-Forwarded-For` is ignored. Cleanup removes helper containers, Compose containers/volumes/networks, the temporary network and env directory, and browser processes on success or failure, verifies no project or smoke-labeled resources remain, and waits for standalone host ports to be released. Failures name the failing step/check and expected/actual or command output. Pure logic and orchestration tests live beside the modules under `scripts/production/` and run with `bun run test` without Docker.
 
 ### Dependencies
 
@@ -760,7 +770,7 @@ bun run check:fast
 bun run check
 ```
 
-`bun run check:fast` is the product-developer inner loop: backend formatting (`cargo fmt --all -- --check`), the backend product test target (`cargo test --all-features --test product`), and frontend lint, typecheck, and unit tests. `bun run check` is the full local pre-merge check: the backend and frontend CI checks plus the SQLx prepare check, namely backend formatting, Clippy with warnings denied, all backend tests, the SQLx prepare check (`cargo sqlx prepare --check -- --all-features` using `DATABASE_URL` from the environment or `backend/.env` with `SQLX_OFFLINE=false`), frontend lint, typecheck, unit tests, and build, and root tests. Both run their steps sequentially from `scripts/check.ts` (plan and the step runner live under `scripts/check/`), stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands outside `bun run check` (`bun run acceptance`, `bun run sample-product`). Regular backend steps inherit the process environment, and cargo and SQLx read `backend/.env` in the backend directory, so local development compiles checked queries against the live database while CI keeps `SQLX_OFFLINE=true`.
+`bun run check:fast` is the product-developer inner loop: backend formatting (`cargo fmt --all -- --check`), the backend product test target (`cargo test --all-features --test product`), and frontend lint, typecheck, and unit tests. `bun run check` is the full local pre-merge check: the backend and frontend CI checks plus the SQLx prepare check, namely backend formatting, Clippy with warnings denied, all backend tests, the SQLx prepare check (`cargo sqlx prepare --check -- --all-features` using `DATABASE_URL` from the environment or `backend/.env` with `SQLX_OFFLINE=false`), frontend lint, typecheck, unit tests, and build, and root tests. Both run their steps sequentially from `scripts/check.ts` (plan and the step runner live under `scripts/check/`), stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance, the production smoke, and the sample product check remain explicit commands outside `bun run check` (`bun run acceptance`, `bun run production`, `bun run sample-product`). Regular backend steps inherit the process environment, and cargo and SQLx read `backend/.env` in the backend directory, so local development compiles checked queries against the live database while CI keeps `SQLX_OFFLINE=true`.
 
 **Backend** — needs PostgreSQL running and `backend/.env` (both prepared by `bun run setup`; `DATABASE_URL` is loaded automatically). Each test creates an isolated database.
 
@@ -789,7 +799,7 @@ bun run build
 bun run test
 ```
 
-The command runs the root harness checks under `acceptance/` (including the frontend import ownership contract and its violating fixtures) and the setup/dev/SQLx helper, `bun run check:fast`/`bun run check` step-order/failure/environment, `bun run benchmark` option/measurement/metadata/formatting/readiness/port/Docker-project/cleanup, shared product generator/Notes-removal, `bun run init` flag/refusal/contract/change-scope, and `bun run feature:new` flag/refusal/duplicate/generated-slice/change-scope tooling unit tests under `scripts/`.
+The command runs the root harness checks under `acceptance/` (including the frontend import ownership contract and its violating fixtures) and the setup/dev/SQLx helper, `bun run check:fast`/`bun run check` step-order/failure/environment, `bun run benchmark` option/measurement/metadata/formatting/readiness/port/Docker-project/cleanup, shared product generator/Notes-removal, `bun run init` flag/refusal/contract/change-scope, and `bun run feature:new` flag/refusal/duplicate/generated-slice/change-scope, and `bun run production` option, port/subnet selection, env rendering, Compose argument, header/CSP/redirect validation, cleanup-ordering, and failure-reporting tooling unit tests under `scripts/`.
 
 **Sample product check:**
 
@@ -798,6 +808,14 @@ bun run sample-product
 ```
 
 The command runs two checks in temporary copies and leaves the working tree unchanged. The fresh check copies the current files, applies the documented forward-only Notes removal and the shared product generator from `scripts/product/`, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend checks, frontend lint and build, and root checks. From the second release onward, the upgrade check uses the previous release tag when one is reachable (skipping only on the first release tag with a clean tree): it creates the sample product from that tag, migrates its database with existing Users, Roles, and `projects` data, merges the candidate with a merge commit while failing on any conflict in a template-owned file and resolving product-owned or generated cache conflicts, applies the shared product frontend generator so product-owned generated frontend files satisfy the current route-label and shadcn contract, applies candidate migrations to the existing database, regenerates the SQLx offline cache instead of merging it, starts the upgraded backend against that database, verifies the existing data, and runs the upgraded backend checks, frontend lint and build, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; failures name the failing step, and the check removes its temporary copies and throwaway databases. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19 and fetches full Git history and tags.
+
+**Production smoke:**
+
+```sh
+bun run production
+```
+
+Requires Docker with Compose and Playwright Chromium (`bunx playwright install chromium`). Builds the production images from current source, runs the standalone TLS and external-proxy HTTP-only stacks on isolated ports and unused subnets with generated throwaway secrets, verifies TLS/redirect/headers/CSP/SPA/API/migrations/non-root/port isolation and trusted-proxy throttling in a headless browser, and removes containers, volumes, networks, temporary files, and browser processes on success or failure. `--help` prints usage; script tests under `scripts/production/` run with `bun run test` without Docker. See [Production deployment](#production-deployment).
 
 ### Downstream products
 
@@ -986,4 +1004,4 @@ _Avoid_: account activation, email confirmation.
 - **Design system adoption**: Tailwind CSS v4 and shadcn/ui Base UI (Nova preset, neutral CSS variables, Geist font, Lucide icons) with the shadcn Chart primitive (Recharts) are the only frontend styling system, installed from public npm with no package-registry token; every screen, including monitoring, uses CLI-installed shadcn primitives and Tailwind, `frontend/src/index.css` is the single CLI-default stylesheet, and no legacy design system, legacy CSS layers, legacy root class, or per-screen CSS files remain. Vendored shadcn files keep their upstream effects; template-authored React code stays effect-free. Current covered screens and acceptance criteria live in [FEATURES.md](FEATURES.md).
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.
-- **Production deployment**: production artifacts are multi-stage Dockerfiles, a Caddy web image with standalone automatic TLS or HTTP-only external-proxy mode, and a production Compose stack beside the development compose. A dedicated network subnet drives trusted-proxy trust; required env values fail fast; image tags are configurable for published GHCR images; Caddy and the backend each own their response security headers without clobbering the other. Coolify/external proxy deployments route the domain to web port 8080 and trust the platform proxy CIDR in both Caddy and the backend.
+- **Production deployment**: production artifacts are multi-stage Dockerfiles, a Caddy web image with standalone automatic TLS or HTTP-only external-proxy mode, and a production Compose stack beside the development compose. A dedicated network subnet drives trusted-proxy trust; required env values fail fast; image tags are configurable for published GHCR images; Caddy and the backend each own their response security headers without clobbering the other. Coolify/external proxy deployments route the domain to web port 8080 and trust the platform proxy CIDR in both Caddy and the backend. `bun run production` builds and smoke-tests both modes on isolated ports and subnets with temporary secrets, then cleans up.
