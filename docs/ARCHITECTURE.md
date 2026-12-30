@@ -33,10 +33,10 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── error.rs, extract.rs, csrf.rs, security.rs, shutdown.rs, background.rs
 │   │   ├── proxy.rs          # Trusted-proxy client IP resolution
 │   │   ├── mail.rs           # Mail sending abstraction and SMTP implementation
-│   │   ├── cli/              # Operator CLI (`admin grant <email>`)
+│   │   ├── cli/              # Operator CLI (`admin grant <email>`, `migrate`)
 │   │   ├── features/         # Template features: auth, health, monitoring, rbac, setup
 │   │   └── product/          # Product-owned module: routes, permissions, Notes sample
-│   ├── migrations/           # SQLx migrations applied on startup
+│   ├── migrations/           # SQLx migrations applied on startup and by `migrate`
 │   ├── tests/                # HTTP-seam tests against real PostgreSQL; product sample tests under tests/product/
 │   ├── .sqlx/                # Committed SQLx offline query cache
 │   ├── .env.example          # Committed environment template
@@ -310,7 +310,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 - **Type:** PostgreSQL 19, run locally through Docker Compose
 - **Purpose:** Domain data, authentication, RBAC, setup state, sessions, sign-in throttling, password reset tokens, and email verification tokens
 - **Key schemas/collections:** `users`, `instance_setup`, `roles`, `permissions`, `role_permissions`, `user_roles`, `notes`, `login_throttle`, `password_reset_tokens`, `email_verification_tokens`, `tower_sessions.session`
-- **Migrations:** SQLx migrations applied on backend startup; published migrations are append-only (see [Downstream products](#downstream-products))
+- **Migrations:** SQLx migrations applied on backend startup and by `app-backend migrate`; startup migration and `migrate` are idempotent, and published migrations are append-only (see [Downstream products](#downstream-products))
 - **Schema facts:** built-in roles are protected by database triggers; custom role names are unique case-insensitively; `instance_setup.owner_user_id` uses `ON DELETE RESTRICT`; `users.password_version` is a positive integer defaulting to `1` (existing Users are backfilled with `1`) and is incremented only in the same transaction as a password update by reset or change; `users.email_verified_at` is nullable and is the single source of truth for verification (NULL means unverified, a timestamp means verified), pre-existing Users are backfilled with `created_at`, registration inserts it NULL, setup inserts it set, and successful verification sets it; `password_reset_tokens` and `email_verification_tokens` each store one row per User keyed by `user_id` with only a unique 64-character SHA-256 token hash with creation and expiry timestamps (`expires_at > created_at`), cascade when the User is deleted, and are consumed on use; password reset tokens are cleared by successful reset or change, verification tokens are replaced in place by an eligible resend after the cooldown, and verification tokens are deleted by successful verification
 
 SQLx queries in feature code are compile-time checked. Local development compiles them against the live development database (`SQLX_OFFLINE=false` in `backend/.env.example`); CI, acceptance, and sample-product builds set `SQLX_OFFLINE=true` and use the committed offline cache in `backend/.sqlx/` (see [SQLx offline cache](#sqlx-offline-cache)).
@@ -336,7 +336,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 
 ### Configuration
 
-Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, trusted proxy addresses (`TRUSTED_PROXIES`; comma-separated IPv4/IPv6 addresses and CIDR ranges with whitespace trimmed, empty by default so forwarding headers are ignored, and any empty or invalid entry fails startup naming the setting), password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), email verification TTL/cooldown (`EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`; defaults 86400 and 60 seconds), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning, forgot-password and resend-verification return `503`; registration still returns `201` and logs the skipped verification email), while reset with an existing link, verification with an existing link, and signed-in password change remain available; partial or invalid SMTP configuration fails startup; username and password must be set together. The full table lives in [README.md](../README.md#-configuration).
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, trusted proxy addresses (`TRUSTED_PROXIES`; comma-separated IPv4/IPv6 addresses and CIDR ranges with whitespace trimmed, empty by default so forwarding headers are ignored, and any empty or invalid entry fails startup naming the setting), password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), email verification TTL/cooldown (`EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`; defaults 86400 and 60 seconds), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning, forgot-password and resend-verification return `503`; registration still returns `201` and logs the skipped verification email), while reset with an existing link, verification with an existing link, and signed-in password change remain available; partial or invalid SMTP configuration fails startup; username and password must be set together. The operator CLI commands `app-backend migrate` and `app-backend admin grant <email>` read `DATABASE_URL` from the environment or `backend/.env` and run without starting the HTTP server. The full table lives in [README.md](../README.md#-configuration).
 
 ### Dependencies
 
@@ -396,9 +396,33 @@ There is no API reset.
   docker compose down -v
   docker compose up -d
   ```
-- **Deployment with existing data:** use the [Operator recovery CLI](#operator-recovery-cli) or database access instead of reopening setup.
+- **Deployment with existing data:** use the [Operator CLI](#operator-cli) or database access instead of reopening setup.
 
-### Operator recovery CLI
+### Operator CLI
+
+Run operator commands without starting the HTTP server:
+
+```sh
+cd backend
+cargo run -- migrate
+cargo run -- admin grant user@example.com
+```
+
+Run the built binary directly as `app-backend migrate` or `app-backend admin grant <email>` with `DATABASE_URL` set in the environment or `backend/.env`. Both commands exit `0` on success or non-zero with a message naming the problem, and usage output lists both commands.
+
+#### Database migration
+
+`app-backend migrate` connects to `DATABASE_URL`, applies the same migrations as server startup (application migrations and the `tower_sessions.session` store migration), closes the pool, and exits `0` without binding an HTTP listener or starting background tasks. A fresh database is migrated in one run, and re-running against an already migrated database is idempotent. Missing, blank, invalid, or unreachable `DATABASE_URL` exits non-zero with a clear message naming the problem. Use `migrate` for a controlled one-shot deployment step before backend processes start; startup migration remains in place and idempotent.
+
+| Situation | Behavior |
+| --- | --- |
+| Fresh database | Applies every pending application migration and creates `tower_sessions.session`, then exits `0` |
+| Already migrated database | Applies nothing and exits `0` |
+| Missing, blank, or invalid `DATABASE_URL` | Exits non-zero naming `DATABASE_URL` |
+| Unreachable database | Exits non-zero reporting the connection failure without leaking credentials |
+| HTTP listener and background tasks | Not started or bound |
+
+#### Admin recovery
 
 Grant the built-in `admin` role to an existing User without creating an account or handling a password:
 
@@ -407,7 +431,7 @@ cd backend
 cargo run -- admin grant user@example.com
 ```
 
-Run the built binary directly as `app-backend admin grant <email>` with `DATABASE_URL` set. The CLI runs without the HTTP server and shares the `instance_setup` row lock with onboarding.
+The command shares the `instance_setup` row lock with onboarding.
 
 | Situation | Behavior |
 | --- | --- |
@@ -442,6 +466,7 @@ commit;
 
 ### Production checklist
 
+- [ ] Run `app-backend migrate` before starting backend processes; startup migration remains idempotent.
 - [ ] Terminate TLS before public exposure.
 - [ ] Keep `COOKIE_SECURE=true`.
 - [ ] Set `APP_ORIGIN` to the public HTTPS origin.
@@ -461,7 +486,7 @@ commit;
 - Local email/password only. MFA, passkeys, OIDC, and social login are out of MVP scope.
 - Email verification records a verified state in `users.email_verified_at` and exposes `email_verified` in auth payloads. Registration creates an unverified User, signs them in, and, when SMTP is configured, emails a Vietnamese 24-hour single-use `/verify-email#token=...` link stored only as a SHA-256 hash; setup creates the first admin verified and the migration backfills existing Users as verified. `POST /api/auth/verify-email` consumes the token atomically, sets the verified state, and works with or without a session; `/verify-email` confirms the link in the browser whether signed out or signed in. The template-owned signed-in layout shows an unverified notice above product routes and the signed-in `/change-password` route while `email_verified` is false, and `POST /api/auth/resend-verification` returns a uniform `204` with a 60-second cooldown and `503` when SMTP is unset. The housekeeping cycle deletes Users still unverified 24 hours after `created_at` (database time) along with their roles, notes, throttle rows, and tokens; verified Users are never deleted, a deleted User's session is rejected on its next request through the normal User lookup, and the email can register again as a fresh unverified User.
 - Password reset is available through optional SMTP with Vietnamese `/forgot-password` and `/reset-password` screens, hashed single-use token storage, resend cooldown, expiry cleanup, and generic responses. Signed-in password change is available at `/change-password` and `POST /api/auth/password/change`, keeps the current session (including admin scope) while revoking every other session, counts wrong current-password attempts toward the persisted lockout, and clears reset tokens on success.
-- Available: first-run onboarding, operator `admin grant` recovery CLI, and a separate `/admin` portal with fresh admin sign-in, role management, User role assignment, and monitoring through the API and Vietnamese admin screens, with protected-owner and last-admin guards enforced on the server.
+- Available: first-run onboarding, operator `migrate` and `admin grant` CLI, and a separate `/admin` portal with fresh admin sign-in, role management, User role assignment, and monitoring through the API and Vietnamese admin screens, with protected-owner and last-admin guards enforced on the server.
 
 ### Sessions
 

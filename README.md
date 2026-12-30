@@ -29,7 +29,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 - 🚧 **Safety guards** — protected owner, last `roles:manage` guard, immutable built-in roles, and in-use role deletion protection.
 - 📝 **Notes sample** — owner-scoped create, list, and delete feature demonstrating the product boundary.
 - 🔒 **Request security** — same-origin and `X-CSRF: 1` checks, `HttpOnly`/`SameSite=Lax` cookies, baseline security response headers, uniform error envelope, and secret-free structured logs.
-- 🚀 **Operations** — health and readiness endpoints, startup migrations, graceful shutdown, SQLx offline cache, optional internal Prometheus metrics, and an `app-backend admin grant <email>` recovery command.
+- 🚀 **Operations** — health and readiness endpoints, startup migrations, an `app-backend migrate` one-shot migration command, graceful shutdown, SQLx offline cache, optional internal Prometheus metrics, and an `app-backend admin grant <email>` recovery command.
 - 📈 **Monitoring** — admin "Giám sát" dashboard with live and windowed HTTP, database, auth, and background-task telemetry plus computed alerts.
 - 📦 **Dependency security** — Renovate updates and weekly CI RustSec audits (see [Dependencies](docs/ARCHITECTURE.md#dependencies)).
 - 🧬 **Downstream products** — shared-history adoption, `bun run init` to replace the Notes sample, and merge-based Template updates (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)).
@@ -159,6 +159,8 @@ cargo run -- admin grant user@example.com
 
 The command shows the matched user and waits for confirmation. Passwords are never logged.
 
+To apply database migrations without starting the server, run `cargo run -- migrate` from `backend/` (or `app-backend migrate` with `DATABASE_URL` set); startup migrations remain idempotent.
+
 ## ⚙️ Configuration
 
 Backend configuration comes from `backend/.env` (see `backend/.env.example`):
@@ -190,7 +192,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `SMTP_FROM` | Sender mailbox for password reset and email verification emails | required when SMTP is configured |
 | `SQLX_OFFLINE` | Build from the committed SQLx query cache (`true`) or compile checked queries against the live database (`false`); `.env.example` sets `false` for local development, while CI, acceptance, and sample-product builds set `true` | `false` |
 
-`backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, configure SMTP for password reset and email verification delivery, and set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges when a proxy forwards client traffic (leave it unset when clients connect directly). An empty entry or invalid value in `TRUSTED_PROXIES` fails startup naming the setting. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup.
+`backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, configure SMTP for password reset and email verification delivery, and set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges when a proxy forwards client traffic (leave it unset when clients connect directly). An empty entry or invalid value in `TRUSTED_PROXIES` fails startup naming the setting. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup. The operator commands `app-backend migrate` and `app-backend admin grant <email>` read `DATABASE_URL` from the environment or `backend/.env` and run without starting the HTTP server.
 
 ### Monitoring overview
 
