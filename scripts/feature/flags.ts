@@ -11,6 +11,60 @@ export const featureUsage =
 
 const optionName = '--label'
 
+const reservedRustKeywords = new Set([
+  'abstract',
+  'as',
+  'async',
+  'await',
+  'become',
+  'box',
+  'break',
+  'const',
+  'continue',
+  'crate',
+  'do',
+  'dyn',
+  'else',
+  'enum',
+  'extern',
+  'false',
+  'final',
+  'fn',
+  'for',
+  'gen',
+  'if',
+  'impl',
+  'in',
+  'let',
+  'loop',
+  'macro',
+  'match',
+  'mod',
+  'move',
+  'mut',
+  'override',
+  'priv',
+  'pub',
+  'ref',
+  'return',
+  'self',
+  'static',
+  'struct',
+  'super',
+  'trait',
+  'true',
+  'try',
+  'type',
+  'typeof',
+  'unsafe',
+  'unsized',
+  'use',
+  'virtual',
+  'where',
+  'while',
+  'yield',
+])
+
 export function deriveFeatureLabel(slug: string): string {
   const words = slug.replace(/_/g, ' ')
   return words === ''
@@ -68,6 +122,11 @@ function lowercaseFirst(value: string): string {
 }
 
 export function featureProductSpec(flags: FeatureFlags): ProductSpec {
+  if (reservedRustKeywords.has(flags.slug)) {
+    throw new Error(
+      `Feature slug ${flags.slug} is a reserved Rust keyword`,
+    )
+  }
   const label = flags.label ?? deriveFeatureLabel(flags.slug)
   return defineProductSpec({
     slug: flags.slug,

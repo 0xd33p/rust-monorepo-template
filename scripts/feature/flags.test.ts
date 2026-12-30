@@ -70,6 +70,8 @@ test('feature command rejects invalid slugs, options, and reserved routes with u
     [['setup'], 'Product route /setup is reserved'],
     [['admin'], 'Product route /admin is reserved'],
     [['verify_email'], 'Product route /verify-email is reserved'],
+    [['type'], 'Feature slug type is a reserved Rust keyword'],
+    [['use'], 'Feature slug use is a reserved Rust keyword'],
     [['invoices', '--unknown'], 'Unknown option "--unknown"'],
     [['invoices', '--label'], 'Missing value for --label'],
     [['invoices', '--label', '--other'], 'Missing value for --label'],
