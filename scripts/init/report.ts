@@ -3,6 +3,7 @@ import type { CommandSpec } from '../command-specs'
 import { isMigrationPath } from '../product/migrations'
 import { isGeneratedPath, isProductOwnedPath } from '../product/paths'
 import type { ProductSpec } from '../product/spec'
+import { gitStatusSpec } from './git-status'
 
 export interface ChangedFile {
   status: string
@@ -29,18 +30,7 @@ export async function listChangedFiles(
   root: string,
   runCommand: (spec: CommandSpec) => Promise<CommandResult>,
 ): Promise<ChangedFile[]> {
-  const spec: CommandSpec = {
-    name: 'git status',
-    command: 'git',
-    args: [
-      'status',
-      '--porcelain=v1',
-      '--untracked-files=all',
-      '--no-renames',
-      '-z',
-    ],
-    cwd: root,
-  }
+  const spec = gitStatusSpec(root, true)
   const result = await runCommand(spec)
   requireSuccess(spec, result)
   return parseStatus(result.stdout)

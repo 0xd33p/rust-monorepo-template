@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { requireSuccess, type CommandResult } from '../command-runner'
 import type { CommandSpec } from '../command-specs'
+import { errorMessage } from '../errors'
 import { applyProductChanges } from '../product/apply'
 import { nextMigrationVersions } from '../product/migrations'
 import { readRemovalMigrationSql } from '../product/notes-removal'
@@ -43,19 +44,30 @@ async function runOfflineCheck(
   runCommand: (spec: CommandSpec) => Promise<CommandResult>,
   onCommand?: (spec: CommandSpec) => void,
 ): Promise<void> {
-  const spec: CommandSpec = {
+  const backendDir = join(root, 'backend')
+  const env = {
+    ...processEnv,
+    DATABASE_URL: databaseUrl,
+    SQLX_OFFLINE: 'true',
+  }
+  const cleanSpec: CommandSpec = {
+    name: 'offline clean',
+    command: 'cargo',
+    args: ['clean', '-p', 'app-backend'],
+    cwd: backendDir,
+    env,
+  }
+  onCommand?.(cleanSpec)
+  requireSuccess(cleanSpec, await runCommand(cleanSpec))
+  const buildSpec: CommandSpec = {
     name: 'offline build',
     command: 'cargo',
     args: ['check', '--all-targets', '--all-features'],
-    cwd: join(root, 'backend'),
-    env: {
-      ...processEnv,
-      DATABASE_URL: databaseUrl,
-      SQLX_OFFLINE: 'true',
-    },
+    cwd: backendDir,
+    env,
   }
-  onCommand?.(spec)
-  requireSuccess(spec, await runCommand(spec))
+  onCommand?.(buildSpec)
+  requireSuccess(buildSpec, await runCommand(buildSpec))
 }
 
 export async function runInit(options: InitOptions): Promise<InitResult> {
@@ -86,22 +98,28 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     removalSql: readRemovalMigrationSql(options.root),
   })
 
-  await runDatabaseTask('prepare', {
-    root: options.root,
-    processEnv: options.processEnv,
-    envContent: options.envContent,
-    probeSqlx: options.probeSqlx,
-    runCommand: options.runCommand,
-    onCommand: options.onCommand,
-  })
-
-  await runOfflineCheck(
-    options.root,
-    options.processEnv,
-    database.url,
-    options.runCommand,
-    options.onCommand,
-  )
+  try {
+    await runDatabaseTask('prepare', {
+      root: options.root,
+      processEnv: options.processEnv,
+      envContent: options.envContent,
+      probeSqlx: options.probeSqlx,
+      runCommand: options.runCommand,
+      onCommand: options.onCommand,
+    })
+    await runOfflineCheck(
+      options.root,
+      options.processEnv,
+      database.url,
+      options.runCommand,
+      options.onCommand,
+    )
+  } catch (error) {
+    throw new Error(
+      `${errorMessage(error)}\nProduct files were already changed and left in the worktree; inspect git status, fix the reported failure, or restore the worktree before retrying bun run init.`,
+      { cause: error },
+    )
+  }
 
   const changedFiles: ChangedFile[] = await listChangedFiles(
     options.root,

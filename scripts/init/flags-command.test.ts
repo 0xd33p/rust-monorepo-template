@@ -132,7 +132,7 @@ test('a failed cache regeneration rejects without reporting success', async () =
         runCommand: runner.runCommand,
         now,
       }),
-    ).rejects.toThrow('cargo sqlx prepare -- --all-features failed')
+    ).rejects.toThrow('Product files were already changed')
     const after = await snapshot(root)
     expect([...after.keys()]).not.toEqual([...before.keys()])
     expect(

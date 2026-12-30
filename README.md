@@ -93,7 +93,7 @@ bun run init
 bun run init --name "Công ty Hòa Bình" --route /invoices --label "Hóa đơn"
 ```
 
-`bun run init` requires a clean worktree, a still-present Notes sample, `sqlx-cli`, and a reachable database from `DATABASE_URL` or `backend/.env`; it refuses other states before changing files. It performs the forward-only [Notes removal](docs/ARCHITECTURE.md#removing-the-notes-sample) (keeps every published migration and adds timestamped removal and permission migrations), installs one working starter feature in the product-owned backend, frontend, tests, and acceptance files, uses the existing `/logo-square-light.svg`, sets Vietnamese defaults and auth copy, regenerates `backend/.sqlx/` against the migrated database, verifies a clean `SQLX_OFFLINE=true` build, reports the product-owned and new files it changed, and leaves them uncommitted for review.
+`bun run init` requires a clean worktree, a still-present Notes sample, `sqlx-cli`, and a reachable database from `DATABASE_URL` or `backend/.env`; it refuses unknown or malformed flags, invalid or reserved `--route` paths, and other unsafe states before changing files. It performs the forward-only [Notes removal](docs/ARCHITECTURE.md#removing-the-notes-sample) (keeps every published migration and adds timestamped removal and permission migrations), installs one working starter feature in the product-owned backend, frontend, tests, and acceptance files, uses the existing `/logo-square-light.svg`, sets Vietnamese defaults and auth copy, regenerates `backend/.sqlx/` against the migrated database, verifies a clean `SQLX_OFFLINE=true` build, reports the product-owned and new files it changed, and leaves them uncommitted for review.
 
 ## 👑 First-run admin
 
