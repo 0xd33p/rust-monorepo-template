@@ -10,7 +10,14 @@ const TRAFFIC_CHART_SELECTOR =
 
 async function trafficChartPath(page: Page): Promise<string> {
   const line = page.locator(TRAFFIC_CHART_SELECTOR).first()
-  await waitVisible(line, 'traffic chart line')
+  await line.waitFor({ state: 'attached' })
+  await page.waitForFunction(
+    (selector: string) => {
+      const d = document.querySelector(selector)?.getAttribute('d') ?? ''
+      return d.length > 0
+    },
+    TRAFFIC_CHART_SELECTOR,
+  )
   return (await line.getAttribute('d')) ?? ''
 }
 

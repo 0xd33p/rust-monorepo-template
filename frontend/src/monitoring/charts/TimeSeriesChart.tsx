@@ -26,6 +26,8 @@ interface TimeSeriesChartProps {
   id: string
   title: string
   timestamps: string[]
+  rangeStart: number
+  rangeEnd: number
   series: ChartSeries[]
   formatValue: (value: number) => string
   emptyMessage: string
@@ -45,6 +47,8 @@ export default function TimeSeriesChart({
   id,
   title,
   timestamps,
+  rangeStart,
+  rangeEnd,
   series,
   formatValue,
   emptyMessage,
@@ -63,12 +67,17 @@ export default function TimeSeriesChart({
     ]),
   )
   const data = timestamps.map((timestamp, index) => {
-    const row: Record<string, string | number | null> = { timestamp }
+    const parsed = Date.parse(timestamp)
+    const row: Record<string, number | null> = {
+      time: Number.isFinite(parsed) ? parsed : rangeEnd,
+    }
     for (const entry of series) {
       row[entry.key] = entry.values[index] ?? null
     }
     return row
   })
+  const formatTimeValue = (value: number) =>
+    formatChartTime(new Date(value).toISOString())
 
   return (
     <Card size="sm" data-chart-card={id} className="min-w-0">
@@ -92,12 +101,15 @@ export default function TimeSeriesChart({
               >
                 <CartesianGrid vertical={false} />
                 <XAxis
-                  dataKey="timestamp"
+                  dataKey="time"
+                  type="number"
+                  domain={[rangeStart, rangeEnd]}
+                  allowDataOverflow
                   tickLine={false}
                   axisLine={false}
                   tickMargin={8}
-                  minTickGap={24}
-                  tickFormatter={(value) => formatChartTime(String(value))}
+                  tickCount={3}
+                  tickFormatter={(value) => formatTimeValue(Number(value))}
                 />
                 <YAxis
                   width={64}
@@ -109,7 +121,7 @@ export default function TimeSeriesChart({
                   content={
                     <ChartTooltipContent
                       labelFormatter={(value) =>
-                        formatChartTime(String(value))
+                        formatTimeValue(Number(value))
                       }
                     />
                   }

@@ -32,22 +32,27 @@ export default function AuthPanel({ overview }: AuthPanelProps) {
           Kết quả xác thực
         </h2>
       </div>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
         {AUTH_METRICS.map((metric) => (
-          <div key={metric.key} data-auth-event={metric.key}>
-            <Card size="sm" className="h-full">
-              <CardContent className="flex flex-col gap-2">
+          <Card
+            key={metric.key}
+            size="sm"
+            data-auth-event={metric.key}
+            className="h-full"
+          >
+            <CardContent>
+              <dl className="flex flex-col gap-2">
                 <dt className="text-xs font-medium text-muted-foreground">
                   {metric.label}
                 </dt>
                 <dd className="text-lg font-semibold tracking-tight break-words">
                   {overview.auth[metric.key]}
                 </dd>
-              </CardContent>
-            </Card>
-          </div>
+              </dl>
+            </CardContent>
+          </Card>
         ))}
-      </dl>
+      </div>
     </section>
   )
 }

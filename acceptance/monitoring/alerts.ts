@@ -95,10 +95,8 @@ export async function runAlertStates(
         const warning = page.locator('[data-alert-state="warning"]')
         await waitVisible(warning, 'warning alert state')
         const warningBadge = warning
-          .getByText(messages.monitoringAlertWarning, {
-            exact: true,
-          })
-          .first()
+          .locator('[data-alert-code="high_5xx_rate"]')
+          .getByText(messages.monitoringAlertWarning, { exact: true })
         await waitVisible(warningBadge, 'warning alert badge')
         await assertShadcnBadge(warningBadge, 'warning alert badge')
         await waitVisible(

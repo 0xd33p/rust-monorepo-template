@@ -34,7 +34,11 @@ export default function TablePanel({
   children,
 }: TablePanelProps) {
   return (
-    <Card data-table-panel={table}>
+    <Card
+      data-table-panel={table}
+      role="region"
+      aria-labelledby={id}
+    >
       <CardHeader>
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {eyebrow}
