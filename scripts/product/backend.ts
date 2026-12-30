@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { productFeatureTestSource } from './feature-test'
 import {
+  assertMigrationOrder,
   migrationRelativePath,
   type ProductMigrationVersions,
 } from './migrations'
@@ -14,7 +15,7 @@ import {
 } from './spec'
 import { notesRemovalMigrationTestSource } from './migration-test'
 
-export function productModuleSource(spec: ProductSpec): string {
+function productModuleSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `use axum::Router;
 
@@ -33,7 +34,7 @@ pub fn routes() -> Router<AppState> {
 `
 }
 
-export function productPermissionSource(spec: ProductSpec): string {
+function productPermissionSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `use crate::features::rbac::{Permission as CombinedPermission, RequiredPermission};
 
@@ -61,7 +62,7 @@ impl RequiredPermission for ${identifiers.permissionType} {
 `
 }
 
-export function productDatabaseOperationSource(spec: ProductSpec): string {
+function productDatabaseOperationSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ProductDatabaseOperation {
@@ -80,7 +81,7 @@ impl ProductDatabaseOperation {
 `
 }
 
-export function productRoutesSource(spec: ProductSpec): string {
+function productRoutesSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `use axum::{Json, Router, extract::State, routing::get};
 use serde_json::{Value, json};
@@ -116,7 +117,7 @@ async fn ${identifiers.handlerName}(
 `
 }
 
-export function productPermissionMigrationSql(spec: ProductSpec): string {
+function productPermissionMigrationSql(spec: ProductSpec): string {
   const code = singleQuoted(spec.permissionCode)
   const description = singleQuoted(spec.permissionDescription)
   return `insert into permissions (code, description)
@@ -158,6 +159,7 @@ export async function writeBackendMigrations(
   versions: ProductMigrationVersions,
   removalSql: string,
 ): Promise<void> {
+  assertMigrationOrder(versions)
   const migrationsDir = join(root, 'backend', 'migrations')
   await mkdir(migrationsDir, { recursive: true })
   await writeFile(

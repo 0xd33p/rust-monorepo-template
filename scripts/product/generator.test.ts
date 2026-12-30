@@ -204,4 +204,7 @@ test('product spec rejects invalid slugs and empty labels', () => {
   expect(() => defineProductSpec({ ...base, slug: 'Orders' })).toThrow('lowercase letters')
   expect(() => defineProductSpec({ ...base, routeLabel: ' ' })).toThrow('route label')
   expect(() => defineProductSpec({ ...base, permissionLabel: '' })).toThrow('permission label')
+  expect(() => defineProductSpec({ ...base, permissionCode: "orders:read'" })).toThrow(
+    'permission code',
+  )
 })

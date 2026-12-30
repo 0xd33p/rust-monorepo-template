@@ -7,12 +7,12 @@ import {
   type ProductSpec,
 } from './spec'
 
-export interface ProductRouteFields {
+interface ProductRouteFields {
   path: string
   label: string
 }
 
-export interface ProductModuleFields {
+interface ProductModuleFields {
   name: string
   pageTitle: string
   logo: string
@@ -22,7 +22,7 @@ export interface ProductModuleFields {
   routes: ProductRouteFields[]
 }
 
-export function productModuleFields(spec: ProductSpec): ProductModuleFields {
+function productModuleFields(spec: ProductSpec): ProductModuleFields {
   return {
     name: spec.name,
     pageTitle: spec.pageTitle,
@@ -34,7 +34,7 @@ export function productModuleFields(spec: ProductSpec): ProductModuleFields {
   }
 }
 
-export function productPageSource(spec: ProductSpec): string {
+function productPageSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `import { Button } from '@/components/ui/button'
 import { logout } from '../api/auth'
@@ -73,7 +73,7 @@ export default function ${identifiers.pageComponent}({
 `
 }
 
-export function productIndexSource(spec: ProductSpec): string {
+function productIndexSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   const fields = productModuleFields(spec)
   const [permissionCode] = Object.keys(fields.permissionLabels)
@@ -98,7 +98,7 @@ export const product = defineProductModule({
 `
 }
 
-export function acceptanceProductConfigSource(spec: ProductSpec): string {
+function acceptanceProductConfigSource(spec: ProductSpec): string {
   const fields = productModuleFields(spec)
   const [permissionCode] = Object.keys(fields.permissionLabels)
   const route = fields.routes[0]
@@ -137,7 +137,7 @@ export const messages = {
 `
 }
 
-export function acceptanceProductIndexSource(): string {
+function acceptanceProductIndexSource(): string {
   return `import type { Browser } from 'playwright'
 import type { AcceptanceRun } from '../assertions'
 import { productConfig } from './config'

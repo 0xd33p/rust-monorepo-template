@@ -1,22 +1,13 @@
 import { isMigrationPath } from '../../scripts/product/migrations'
 import {
-  generatedPrefixes,
   isGeneratedPath,
   isProductOwnedPath,
-  productOwnedPrefixes,
 } from '../../scripts/product/paths'
 
 export interface ChangedFile {
   status: string
   path: string
   previousPath?: string
-}
-
-export {
-  generatedPrefixes,
-  isGeneratedPath,
-  isProductOwnedPath,
-  productOwnedPrefixes,
 }
 
 export function parsePorcelain(output: string): ChangedFile[] {
