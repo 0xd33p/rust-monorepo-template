@@ -28,7 +28,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 - 🧩 **RBAC & admin portal** — built-in and custom roles, fixed permissions, user role assignment, and a separate re-authenticated `/admin` area.
 - 🚧 **Safety guards** — protected owner, last `roles:manage` guard, immutable built-in roles, and in-use role deletion protection.
 - 📝 **Notes sample** — owner-scoped create, list, and delete feature demonstrating the product boundary.
-- 🔒 **Request security** — same-origin and `X-CSRF: 1` checks, `HttpOnly`/`SameSite=Lax` cookies, uniform error envelope, and secret-free structured logs.
+- 🔒 **Request security** — same-origin and `X-CSRF: 1` checks, `HttpOnly`/`SameSite=Lax` cookies, baseline security response headers, uniform error envelope, and secret-free structured logs.
 - 🚀 **Operations** — health and readiness endpoints, startup migrations, graceful shutdown, SQLx offline cache, optional internal Prometheus metrics, and an `app-backend admin grant <email>` recovery command.
 - 📈 **Monitoring** — admin "Giám sát" dashboard with live and windowed HTTP, database, auth, and background-task telemetry plus computed alerts.
 - 📦 **Dependency security** — Renovate updates and weekly CI RustSec audits (see [Dependencies](docs/ARCHITECTURE.md#dependencies)).

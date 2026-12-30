@@ -162,6 +162,7 @@ All endpoints live under `/api`. The browser calls the API same-origin with the 
 - **Rate limiting:** all `/api/auth/*` and `/api/setup/*` routes, including password forgot, reset, change, email verification, and verification resend, are throttled per client IP and may return `429 rate_limited`. Consecutive failed sign-ins and wrong current-password attempts also trigger a persisted per-User lockout.
 - **Content type:** requests and responses are JSON. Malformed or unreadable JSON returns `400 bad_request`.
 - **Routing metadata:** unknown API routes return `404 not_found`; unsupported methods on known routes return `405 method_not_allowed`.
+- **Security headers:** every API response carries the baseline security response headers defined under [Request security](#request-security); the backend does not set HSTS.
 
 #### Error contract
 
@@ -479,6 +480,8 @@ commit;
 
 ### Request security
 
+- Router-level middleware adds `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` to every backend response: success responses, validation and auth errors, the shared error envelope, unknown-route `404` and unsupported-method `405` fallbacks, health/readiness, CSRF rejections, authenticated routes, and the internal metrics listener. Headers are not duplicated, a value already set by a handler is not overwritten, and status codes and bodies are unchanged.
+- The backend does not set `Strict-Transport-Security`; HSTS is the responsibility of the TLS-terminating reverse proxy.
 - Unsafe `/api` methods pass through CSRF middleware before handlers: same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`.
 - No cross-origin CORS is enabled; frontend and API share one origin in production.
 - Every Note query is scoped to the signed-in User; another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.

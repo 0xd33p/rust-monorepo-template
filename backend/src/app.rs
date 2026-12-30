@@ -18,7 +18,7 @@ use crate::{
         auth::{self, session::to_time_duration},
         health, monitoring, rbac, setup,
     },
-    product,
+    product, security,
     state::AppState,
 };
 
@@ -85,6 +85,7 @@ pub fn router(state: AppState) -> Router {
                 .make_span_with(RequestSpan)
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
+        .layer(middleware::from_fn(security::headers))
         .with_state(state)
 }
 

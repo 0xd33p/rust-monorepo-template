@@ -10,5 +10,6 @@ pub mod features;
 pub mod mail;
 pub mod product;
 pub mod proxy;
+pub mod security;
 pub mod shutdown;
 pub mod state;
