@@ -13,6 +13,19 @@ function routePaths(source: string): string[] {
   return paths
 }
 
+function containsQuoted(source: string, value: string): boolean {
+  return source.includes(`'${value}'`) || source.includes(`"${value}"`)
+}
+
+function acceptanceEntry(
+  source: string,
+  pattern: RegExp,
+  value: string,
+): boolean {
+  const match = source.match(pattern)
+  return match !== null && containsQuoted(match[1], value)
+}
+
 export function findFeatureDuplicates(
   root: string,
   workspace: FeatureWorkspace,
@@ -48,6 +61,45 @@ export function findFeatureDuplicates(
     violations.push(
       `frontend page frontend/src/product/${identifiers.pageFile} already exists`,
     )
+  }
+  if (
+    workspace.databaseOperationSource.includes(`"${identifiers.operationName}"`) ||
+    new RegExp(`\\b${identifiers.operationVariant}\\b`).test(
+      workspace.databaseOperationSource,
+    )
+  ) {
+    violations.push(
+      `database operation ${identifiers.operationName} is already registered in backend/src/product/database_operation.rs`,
+    )
+  }
+  if (workspace.acceptanceConfigSource !== null) {
+    if (
+      acceptanceEntry(
+        workspace.acceptanceConfigSource,
+        /\brouteLabels:\s*\{([^}]*)\}/,
+        spec.routePath,
+      )
+    ) {
+      violations.push(
+        `route ${spec.routePath} is already configured in acceptance/product/config.ts`,
+      )
+    }
+    const permissionConfigured =
+      acceptanceEntry(
+        workspace.acceptanceConfigSource,
+        /\bpermissionCodes:\s*\[([^\]]*)\]/,
+        spec.permissionCode,
+      ) ||
+      acceptanceEntry(
+        workspace.acceptanceConfigSource,
+        /\bpermissionLabels:\s*\{([^}]*)\}/,
+        spec.permissionCode,
+      )
+    if (permissionConfigured) {
+      violations.push(
+        `permission ${spec.permissionCode} is already configured in acceptance/product/config.ts`,
+      )
+    }
   }
   if (
     new RegExp(`\\bmod feature_${spec.slug};`).test(workspace.testMainSource) ||

@@ -97,7 +97,7 @@ export function registerBackendModule(
     .join('')
   const inlineChain = `Router::new()${mergeChain}`
   const chainSource =
-    lineIndent.length + inlineChain.length <= 60
+    inlineChain.length <= 60
       ? inlineChain
       : `Router::new()\n${modules
           .map((module) => `${lineIndent}    .merge(${module}::routes())`)

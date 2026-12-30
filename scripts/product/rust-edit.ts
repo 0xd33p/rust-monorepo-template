@@ -108,13 +108,18 @@ export function replaceAllArray(source: string, variant: string): string {
   entries.push(newEntry)
   const start = source.lastIndexOf('\n', markerIndex - 1) + 1
   const indent = lineIndentAt(source, markerIndex)
-  const oneLine = `${indent}${marker} [Self; ${entries.length}] = [${entries.join(', ')}];`
+  const inner = entries.join(', ')
+  const arrayLiteral = `[${inner}]`
+  const assignment = `${indent}${marker} [Self; ${entries.length}]`
+  const oneLine = `${assignment} = ${arrayLiteral};`
   const replacement =
-    oneLine.length <= 100
+    inner.length <= 60 && oneLine.length <= 100
       ? oneLine
-      : `${indent}${marker} [Self; ${entries.length}] = [\n${entries
-          .map((entry) => `${indent}    ${entry},`)
-          .join('\n')}\n${indent}];`
+      : inner.length <= 60
+        ? `${assignment} =\n${indent}    ${arrayLiteral};`
+        : `${assignment} = [\n${entries
+            .map((entry) => `${indent}    ${entry},`)
+            .join('\n')}\n${indent}];`
   const afterIndex =
     source[closeIndex + 1] === ';' ? closeIndex + 2 : closeIndex + 1
   return `${source.slice(0, start)}${replacement}${source.slice(afterIndex)}`

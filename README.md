@@ -95,7 +95,7 @@ Create a complete feature slice from the repository root after `bun run setup`:
 bun run feature:new invoices --label "Hóa đơn"
 ```
 
-`bun run feature:new <slug> [--label <label>]` validates a lowercase slug, derives the route `/invoices` and permission `invoices:read` (labels default from the slug when `--label` is omitted), rejects invalid, reserved, or already registered slugs before changing any file, prints the changed files and next steps, and leaves the changes uncommitted for review. It writes only product-owned areas and one new append-only migration:
+`bun run feature:new <slug> [--label <label>]` validates a lowercase slug, derives the route `/invoices` and permission `invoices:read` (labels default from the slug with the Vietnamese `Xem` permission prefix when `--label` is omitted), rejects invalid, reserved, or already registered slugs before changing any file, prints the changed files and next steps, and leaves the changes uncommitted for review. It writes only product-owned areas and one new append-only migration:
 
 1. **Backend product module** (`backend/src/product/`): a permission-guarded `GET` route recording its database operation in monitoring with a runtime query (no `backend/.sqlx/` change), plus permission, database-operation, and route registrations.
 2. **Product migration** (`backend/migrations/`): a new UTC second-precision timestamped migration inserting the permission and granting it to `admin` and `member`; published migrations are never edited.
