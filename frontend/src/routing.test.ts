@@ -1,18 +1,11 @@
 import { expect, test } from 'bun:test'
-import { permissionLabel } from '../frontend/src/admin/permissionLabels'
-import {
-  safeNextPathForOrigin,
-  signedInRedirectPath,
-} from '../frontend/src/auth/next'
 import {
   defineProductModule,
   isRegisteredProductPath,
   type ProductModule,
   type ProductModuleInput,
   type ProductRouteDefinition,
-} from '../frontend/src/routing'
-
-const origin = 'http://localhost:5173'
+} from './routing'
 
 function route(path: string, label = 'Sample'): ProductRouteDefinition {
   return { path, label, component: () => null }
@@ -130,106 +123,4 @@ test('product module validation freezes routes and rejects reserved or malformed
   expect(Object.isFrozen(product.routes[0])).toBe(true)
   expect(Object.isFrozen(product.permissionLabels)).toBe(true)
   expect(Object.isFrozen(product.authCopy)).toBe(true)
-})
-
-test('permission labels use template then product values with description fallback', () => {
-  const productLabels = {
-    'sample:read': 'Xem mẫu',
-    'sample:custom': 'Quyền tùy chỉnh',
-    'monitoring:read': 'Không được ghi đè',
-  }
-
-  expect(permissionLabel('monitoring:read', 'description', productLabels)).toBe(
-    'Xem giám sát',
-  )
-  expect(permissionLabel('roles:manage', 'description', productLabels)).toBe(
-    'Quản lý vai trò và quyền',
-  )
-  expect(permissionLabel('sample:read', 'description', productLabels)).toBe(
-    'Xem mẫu',
-  )
-  expect(permissionLabel('sample:custom', 'description', productLabels)).toBe(
-    'Quyền tùy chỉnh',
-  )
-  expect(permissionLabel('unknown:code', 'Mô tả quyền', productLabels)).toBe(
-    'Mô tả quyền',
-  )
-})
-
-test('next accepts only registered internal product paths', () => {
-  const product = productWith()
-
-  expect(
-    safeNextPathForOrigin(
-      '?next=%2Fsample%3Ffrom%3Dguard%23section',
-      product,
-      origin,
-    ),
-  ).toBe('/sample?from=guard#section')
-  expect(safeNextPathForOrigin('?next=%2Fsample', product, origin)).toBe(
-    '/sample',
-  )
-
-  for (const next of [
-    'https://evil.example/steal',
-    '//evil.example/steal',
-    '/\\evil.example/steal',
-    '/admin',
-    '/admin/roles',
-    '/login',
-    '/register',
-    '/setup',
-    '/reset-password',
-    '/verify-email',
-    '/unknown',
-    '/sample/missing',
-    '/unknown/../sample',
-    '/%2e%2e/sample',
-    '/sample/../admin',
-    '/sample\n',
-    'sample',
-    '',
-  ]) {
-    const search = new URLSearchParams({ next }).toString()
-    expect(
-      safeNextPathForOrigin(`?${search}`, product, origin),
-    ).toBeNull()
-  }
-  expect(safeNextPathForOrigin('', product, origin)).toBeNull()
-})
-
-test('signed-in redirects use home path except auth handoff next', () => {
-  const product = productModule({
-    homePath: '/dashboard',
-    routes: [route('/dashboard'), route('/sample')],
-  })
-
-  expect(
-    signedInRedirectPath('/', '?next=%2Fsample', product, origin),
-  ).toBe('/dashboard')
-  expect(
-    signedInRedirectPath('/setup', '?next=%2Fsample', product, origin),
-  ).toBe('/dashboard')
-  expect(
-    signedInRedirectPath('/login', '?next=%2Fsample', product, origin),
-  ).toBe('/sample')
-  expect(
-    signedInRedirectPath(
-      '/register',
-      '?next=%2Fsample%3Ffrom%3Dguard',
-      product,
-      origin,
-    ),
-  ).toBe('/sample?from=guard')
-  expect(
-    signedInRedirectPath('/login', '?next=%2Fmissing', product, origin),
-  ).toBe('/dashboard')
-  expect(
-    signedInRedirectPath(
-      '/login',
-      '?next=https%3A%2F%2Fevil.example',
-      product,
-      origin,
-    ),
-  ).toBe('/dashboard')
 })

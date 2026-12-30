@@ -53,13 +53,14 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── admin/            # `/admin` login gate, shared-shell layout over the signed-in shell, roles and user-role screens
 │   │   ├── monitoring/       # "Giám sát" screen, window selector, shadcn Chart (Recharts) charts, database operations table, 5-second poller
 │   │   ├── routing.ts        # Product route registration validation and reserved-path checks
+│   │   ├── **/*.test.ts      # Pure-logic unit tests colocated beside their modules (`bun test src`)
 │   │   ├── SessionApp.tsx, App.tsx, ProductProvider.tsx, productContext.ts
 │   │   ├── documentBranding.ts, main.tsx, index.css
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys and sample-product check
-│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, product-module.test.ts, commitlint.test.ts
+│   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, commitlint.test.ts
 │   ├── sample-product/      # Sample product generator, boundary check, previous-release merge/upgrade check, and runner
 │   ├── recording.ts, assertions.ts, api.ts, config.ts, database.ts, mailpit.ts
 │   ├── onboarding.ts, onboarding/
@@ -326,7 +327,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | --- | --- |
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
-| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, production build, root harness checks, sample product check, dependency audit, and commitlint; Lefthook validates commit messages locally |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, typecheck, unit tests, production build, root harness checks, sample product check, dependency audit, and commitlint; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
@@ -529,8 +530,8 @@ The closed permission catalogue is mirrored by `rbac::Permission`, which combine
 | Field | Value |
 | --- | --- |
 | Local Setup Instructions | See [README.md quick start](../README.md#-quick-start). Requires Rust 1.94+ with `clippy`/`rustfmt`, Docker Compose, Bun, Playwright Chromium for acceptance, and `sqlx-cli` for refreshing the offline cache and the sample-product check |
-| Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), Bun test harness (`bun run test`), Playwright browser acceptance at 390px and 1440px |
-| Code Quality Tools | `rustfmt`, Clippy with warnings denied, Oxlint, `tsc -b` + Vite production build, Lefthook, Commitlint |
+| Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), frontend Bun unit tests colocated beside pure-logic modules (`bun run test` from `frontend/`), root Bun harness (`bun run test`), Playwright browser acceptance at 390px and 1440px |
+| Code Quality Tools | `rustfmt`, Clippy with warnings denied, Oxlint, `tsc -b` typecheck + Vite production build, Lefthook, Commitlint |
 
 ### SQLx offline cache
 
@@ -655,8 +656,12 @@ cargo test --all-features
 ```sh
 cd frontend
 bun run lint
+bun run typecheck
+bun run test
 bun run build
 ```
+
+`bun run test` runs the colocated pure-logic `*.test.ts` unit tests beside their modules; `bun run typecheck` runs `tsc -b`.
 
 **Root harness:**
 
@@ -670,7 +675,7 @@ bun run test
 bun run sample-product
 ```
 
-The command runs two checks in temporary copies and leaves the working tree unchanged. The fresh check copies the current files, applies the documented forward-only Notes removal, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend, frontend, and root checks. From the second release onward, the upgrade check uses the previous release tag when one is reachable (skipping only on the first release tag with a clean tree): it creates the sample product from that tag, migrates its database with existing Users, Roles, and `projects` data, merges the candidate with a merge commit while failing on any conflict in a template-owned file and resolving product-owned or generated cache conflicts, applies the candidate sample-product frontend generator so product-owned generated frontend files satisfy the current route-label and shadcn contract, applies candidate migrations to the existing database, regenerates the SQLx offline cache instead of merging it, starts the upgraded backend against that database, verifies the existing data, and runs the upgraded backend, frontend, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; failures name the failing step, and the check removes its temporary copies and throwaway databases. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19 and fetches full Git history and tags.
+The command runs two checks in temporary copies and leaves the working tree unchanged. The fresh check copies the current files, applies the documented forward-only Notes removal, adds a generic `projects:read` product feature (route, permission granted to `member`, page, migrations, and product tests), fails if any template-owned file changed or a published migration was edited/deleted, regenerates the SQLx offline cache against a freshly migrated throwaway database, then runs the sample product's backend checks, frontend lint and build, and root checks. From the second release onward, the upgrade check uses the previous release tag when one is reachable (skipping only on the first release tag with a clean tree): it creates the sample product from that tag, migrates its database with existing Users, Roles, and `projects` data, merges the candidate with a merge commit while failing on any conflict in a template-owned file and resolving product-owned or generated cache conflicts, applies the candidate sample-product frontend generator so product-owned generated frontend files satisfy the current route-label and shadcn contract, applies candidate migrations to the existing database, regenerates the SQLx offline cache instead of merging it, starts the upgraded backend against that database, verifies the existing data, and runs the upgraded backend checks, frontend lint and build, and root checks. Only product-owned files, new migrations, and generated `backend/.sqlx/` cache files may change; failures name the failing step, and the check removes its temporary copies and throwaway databases. `.github/workflows/sample-product.yml` runs the same command in CI with PostgreSQL 19 and fetches full Git history and tags.
 
 ### Downstream products
 
