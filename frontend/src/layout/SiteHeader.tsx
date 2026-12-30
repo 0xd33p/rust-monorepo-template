@@ -10,8 +10,7 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
-
-const SIDEBAR_TOGGLE_LABEL = 'Ẩn hiện thanh điều hướng'
+import { BREADCRUMB_LABEL, SIDEBAR_TOGGLE_LABEL } from './navigation'
 
 interface SiteHeaderProps {
   homePath: string
@@ -33,7 +32,7 @@ export function SiteHeader({
     >
       <SidebarTrigger aria-label={SIDEBAR_TOGGLE_LABEL} className="-ml-1" />
       <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
-      <Breadcrumb aria-label="Đường dẫn">
+      <Breadcrumb aria-label={BREADCRUMB_LABEL}>
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink render={<Link to={homePath} />}>

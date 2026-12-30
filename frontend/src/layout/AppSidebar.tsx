@@ -12,15 +12,14 @@ import {
 import { NavMain } from './NavMain'
 import { NavUser } from './NavUser'
 import type { LayoutBrand, LayoutNavSection } from './types'
+import type { SignOutState } from './useSignOut'
 
 interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   brand: LayoutBrand
   navLabel: string
   navSections: readonly LayoutNavSection[]
   userEmail: string
-  signingOut: boolean
-  signOutError: string | null
-  onSignOut: () => void
+  signOutState: SignOutState
 }
 
 export function AppSidebar({
@@ -28,9 +27,7 @@ export function AppSidebar({
   navLabel,
   navSections,
   userEmail,
-  signingOut,
-  signOutError,
-  onSignOut,
+  signOutState,
   ...props
 }: AppSidebarProps) {
   return (
@@ -55,12 +52,7 @@ export function AppSidebar({
         <NavMain ariaLabel={navLabel} sections={navSections} />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser
-          email={userEmail}
-          signingOut={signingOut}
-          error={signOutError}
-          onSignOut={onSignOut}
-        />
+        <NavUser email={userEmail} signOutState={signOutState} />
       </SidebarFooter>
     </Sidebar>
   )

@@ -29,13 +29,13 @@ export default function ProjectsPage({
   }
 
   return (
-    <main>
+    <div>
       <h1>{product.name}</h1>
       <p>{user.email}</p>
       <Button type="button" onClick={handleSignOut}>
         Đăng xuất
       </Button>
-    </main>
+    </div>
   )
 }
 `,

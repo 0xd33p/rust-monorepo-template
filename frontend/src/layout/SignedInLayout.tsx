@@ -3,6 +3,12 @@ import { Outlet } from 'react-router'
 import type { User } from '../api/auth'
 import VerificationNotice from '../auth/VerificationNotice'
 import { useProduct } from '../productContext'
+import {
+  CHANGE_PASSWORD_LABEL,
+  CHANGE_PASSWORD_PATH,
+  PRODUCT_GROUP_LABEL,
+  PRODUCT_NAV_LABEL,
+} from './navigation'
 import { SignedInShell } from './SignedInShell'
 
 interface SignedInLayoutProps {
@@ -10,11 +16,6 @@ interface SignedInLayoutProps {
   onSignedOut: () => void
   onSessionExpired: () => void
 }
-
-const PRODUCT_NAV_LABEL = 'Điều hướng sản phẩm'
-const PRODUCT_GROUP_LABEL = 'Sản phẩm'
-const CHANGE_PASSWORD_LABEL = 'Đổi mật khẩu'
-const CHANGE_PASSWORD_PATH = '/change-password'
 
 export default function SignedInLayout({
   user,

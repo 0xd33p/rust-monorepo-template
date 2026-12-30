@@ -44,16 +44,13 @@ export {
   assertNoAdminNavigation,
   assertSharedSignedInLayout,
   assertSignedInEmail,
+  productNavLabels,
+} from './layout'
+export {
   closeSidebar,
-  closeUserMenu,
-  desktopSidebar,
-  mobileSidebar,
   openSidebar,
   openUserMenu,
-  productNavLabels,
   productNavigation,
-  sidebarTrigger,
   signOutFromUserMenu,
-  userMenu,
   userMenuAction,
-} from './layout'
+} from './sidebar'

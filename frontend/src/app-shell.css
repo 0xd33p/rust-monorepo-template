@@ -48,15 +48,6 @@
     white-space: nowrap;
   }
 
-  .header-link {
-    flex-shrink: 0;
-    color: #1c6b45;
-    font-size: 0.94rem;
-    font-weight: 700;
-    text-decoration: underline;
-    white-space: nowrap;
-  }
-
   .shell-error {
     margin: 12px clamp(16px, 5vw, 56px) 0;
   }

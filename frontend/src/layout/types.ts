@@ -9,7 +9,7 @@ export interface LayoutBrand {
 export interface LayoutNavItem {
   readonly label: string
   readonly path: string
-  readonly icon?: ReactNode
+  readonly icon: ReactNode
 }
 
 export interface LayoutNavSection {

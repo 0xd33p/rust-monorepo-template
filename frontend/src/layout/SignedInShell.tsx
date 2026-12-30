@@ -30,7 +30,7 @@ export function SignedInShell({
   children,
 }: SignedInShellProps) {
   const location = useLocation()
-  const { signingOut, error, signOut } = useSignOut({
+  const signOutState = useSignOut({
     onSignedOut,
     onSessionExpired,
   })
@@ -46,9 +46,7 @@ export function SignedInShell({
         navLabel={navLabel}
         navSections={navSections}
         userEmail={user.email}
-        signingOut={signingOut}
-        signOutError={error}
-        onSignOut={signOut}
+        signOutState={signOutState}
       />
       <SidebarInset>
         <SiteHeader

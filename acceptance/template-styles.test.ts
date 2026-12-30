@@ -171,6 +171,8 @@ test('dead migrated-screen selectors and stylesheets are removed', () => {
   ]) {
     expect(appCss.includes(selector)).toBe(false)
   }
+  const shellCss = readFileSync(join(sourceDir, 'app-shell.css'), 'utf8')
+  expect(shellCss.includes('.header-link')).toBe(false)
   expect(
     existsSync(join(sourceDir, 'app-shell.css')),
   ).toBe(true)
