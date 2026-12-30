@@ -95,13 +95,14 @@ Code: `monitoring`, `rbac`
 
 ## API and security
 
-Code: shared `app`, `config`, `csrf`, `error`, `proxy`, `session`, `throttle`, `health`, `monitoring`
+Code: shared `app`, `config`, `csrf`, `error`, `proxy`, `security`, `session`, `throttle`, `health`, `monitoring`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Health and readiness | Request `GET /api/health` and `GET /api/ready` | Health returns `200` without touching the database; readiness checks PostgreSQL and returns `200` or `503 service_unavailable` |
 | ✅ | Internal Prometheus metrics listener | Start with `METRICS_BIND_ADDR` unset, then set it to a loopback address, call the API, and scrape `GET /metrics` on the metrics address; also try an invalid address or an occupied port | Unset or empty opens no extra listener and leaves health/readiness unchanged; when set, `/metrics` returns Prometheus text with build/uptime, request totals and duration histogram labelled by method, matched route template, and status, and an in-flight gauge labelled by method and matched route template; health/readiness/metrics/monitoring traffic is excluded; unmatched paths use one fixed label; no emails, passwords, cookies, sessions, tokens, query strings, Note content, or raw path IDs appear; metrics are isolated per app instance; invalid configuration or bind failure stops startup with a clear error; SIGTERM stops both listeners cleanly |
 | ✅ | Uniform error envelope | Send malformed JSON, an unknown API route, an unsupported HTTP method, or an invalid Note UUID | Responses use `{"error":{"code","message"}}` with stable English codes; validation errors also include `field`; unsupported methods return `405 method_not_allowed` |
+| ✅ | Security response headers | Request `GET /api/health` and `/api/ready`, an authenticated `/api/auth/me`, a validation error, an unknown API route, an unsupported method, and an unsafe request without CSRF; inspect response headers and a handler-set header in tests | Every response carries exactly one `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` without changing status codes or bodies; a header already set by a handler is not overwritten; the backend never sets `Strict-Transport-Security` |
 | ✅ | CSRF protection | Send an unsafe API request from another origin, without `X-CSRF`, or with a cross-site fetch header | The request is rejected with `403 csrf_failed`; same-origin requests with `X-CSRF: 1` succeed |
 | ✅ | Session cookie safety | Inspect the Set-Cookie header after sign-in | Cookie is HttpOnly, SameSite=Lax, Path=/, has no Domain, and is Secure unless local `COOKIE_SECURE=false` is set |
 | ✅ | Session cleanup | Run the server past session expiry | Expired session records are deleted by the background task; shutdown stops the task cleanly |
