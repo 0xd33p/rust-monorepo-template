@@ -32,7 +32,6 @@ export interface ProductSpec {
 }
 
 export interface ProductIdentifiers {
-  pascal: string
   permissionType: string
   operationVariant: string
   operationName: string
@@ -51,6 +50,7 @@ export const defaultProductAuthCopy: ProductAuthCopy = {
 }
 
 const slugPattern = /^[a-z][a-z0-9_]*$/
+const permissionCodePattern = /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$/
 const routePathPattern = /^\/[A-Za-z0-9_~-]+(?:\/[A-Za-z0-9_~-]+)*$/
 
 function requireText(value: string, field: string): string {
@@ -81,6 +81,11 @@ export function defineProductSpec(input: ProductSpecInput): ProductSpec {
   }
   const name = requireText(input.name, 'name')
   const permissionCode = requireText(input.permissionCode, 'permission code')
+  if (!permissionCodePattern.test(permissionCode)) {
+    throw new Error(
+      `Product permission code ${permissionCode} must look like resource:action using lowercase letters, digits, hyphens, or underscores`,
+    )
+  }
   const authCopy = input.authCopy ?? defaultProductAuthCopy
   return {
     slug,
@@ -113,7 +118,6 @@ export function defineProductSpec(input: ProductSpecInput): ProductSpec {
 export function productIdentifiers(spec: ProductSpec): ProductIdentifiers {
   const pascal = pascalCase(spec.slug)
   return {
-    pascal,
     permissionType: `${pascal}Read`,
     operationVariant: `${pascal}List`,
     operationName: `${spec.slug}_list`,

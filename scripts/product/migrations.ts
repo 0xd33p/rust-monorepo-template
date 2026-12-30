@@ -72,6 +72,24 @@ export function nextMigrationVersions(
   }
 }
 
+export function assertMigrationOrder(
+  versions: ProductMigrationVersions,
+): void {
+  if (versions.removalVersion >= versions.featureVersion) {
+    throw new Error(
+      `Product migration order must place removal ${versions.removalVersion} before feature ${versions.featureVersion}`,
+    )
+  }
+  if (
+    versions.templateVersion !== '' &&
+    versions.removalVersion <= versions.templateVersion
+  ) {
+    throw new Error(
+      `Product migration ${versions.removalVersion} must be newer than template migration ${versions.templateVersion}`,
+    )
+  }
+}
+
 export function migrationRelativePath(
   version: string,
   description: string,

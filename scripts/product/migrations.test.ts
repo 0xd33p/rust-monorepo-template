@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test'
 import { repoRoot } from '../repo'
 import {
   addSecondsToStamp,
+  assertMigrationOrder,
   isMigrationPath,
   migrationRelativePath,
   nextMigrationVersions,
@@ -50,6 +51,30 @@ test('nextMigrationVersions stays strictly newer than previous and reserved migr
   )
   expect(ahead.removalVersion).toBe('20260105123456')
   expect(ahead.featureVersion).toBe('20260105123457')
+})
+
+test('assertMigrationOrder rejects unordered or colliding product migrations', () => {
+  expect(() =>
+    assertMigrationOrder({
+      templateVersion: '20260101000000',
+      removalVersion: '20260102000000',
+      featureVersion: '20260102000001',
+    }),
+  ).not.toThrow()
+  expect(() =>
+    assertMigrationOrder({
+      templateVersion: '20260102000000',
+      removalVersion: '20260102000000',
+      featureVersion: '20260102000001',
+    }),
+  ).toThrow('must be newer than template migration')
+  expect(() =>
+    assertMigrationOrder({
+      templateVersion: '20260101000000',
+      removalVersion: '20260103000000',
+      featureVersion: '20260102000000',
+    }),
+  ).toThrow('must place removal')
 })
 
 test('migration paths use second-precision UTC stamps and lowercase descriptions', () => {
