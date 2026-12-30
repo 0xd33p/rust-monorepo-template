@@ -10,6 +10,8 @@
     "dev": "bun run scripts/dev.ts",
     "init": "bun run scripts/init.ts",
     "feature:new": "bun run scripts/feature.ts",
+    "check:fast": "bun run scripts/check.ts fast",
+    "check": "bun run scripts/check.ts full",
     "db:migrate": "bun run scripts/db.ts migrate",
     "db:prepare": "bun run scripts/db.ts prepare",
     "db:check": "bun run scripts/db.ts check",

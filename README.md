@@ -40,7 +40,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, merge-based update pull requests, and `bun run init` to remove the Notes sample, add a working Vietnamese starter feature, and regenerate the SQLx cache (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
 | 🧩 Feature scaffold | `bun run feature:new <slug> [--label <label>]` scaffolds a complete product slice across the backend module, append-only permission migration, backend test, frontend page and route labels, and acceptance config without touching template-owned files |
-| ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
+| ✅ Quality gates | Root `bun run check:fast` inner loop and `bun run check` CI-equivalent pre-merge checks, backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
 
@@ -61,7 +61,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 - Rust toolchain from `rust-toolchain.toml` with `clippy` and `rustfmt`, at least the `rust-version` in `backend/Cargo.toml`
 - Docker with the Docker Compose plugin
 
-Optional tools: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); needed for `bun run init`, `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
+Optional tools: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); needed for `bun run init`, `bun run check`, `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
 
 ### Setup
 
@@ -122,11 +122,10 @@ Fast checks after the scaffold:
 
 ```sh
 bun run db:migrate
-cd backend && cargo test --all-features --test product
-cd frontend && bun run test
-cd frontend && bun run lint && bun run typecheck && bun run build
-bun run test
+bun run check:fast
 ```
+
+`bun run check:fast` runs backend formatting and the product test target plus frontend lint, typecheck, and unit tests; run `bun run check` for the full pre-merge suite including the frontend build, Clippy, all backend tests, the SQLx prepare check, and root tests.
 
 Authentication, RBAC with built-in and custom roles, the `/admin` portal, monitoring, and request security are template-owned and included without product setup; a product feature only owns the slice above. See [Downstream products](docs/ARCHITECTURE.md#downstream-products) for ownership, migrations, and update rules.
 
@@ -196,7 +195,16 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 
 ## 🧪 Checks and acceptance
 
-Backend checks need PostgreSQL running and `backend/.env` present (`bun run setup` prepares both):
+From the repository root after `bun run setup`, one fast inner-loop command and one full pre-merge command run the local checks. Backend checks need PostgreSQL running and `backend/.env` present (`bun run setup` prepares both); `bun run check` also needs `sqlx-cli` and a reachable database for its SQLx prepare check:
+
+```sh
+bun run check:fast
+bun run check
+```
+
+`bun run check:fast` runs backend formatting (`cargo fmt --all -- --check`), the backend product test target (`cargo test --all-features --test product`), and frontend lint, typecheck, and unit tests. `bun run check` runs the CI-equivalent checks without browser acceptance or the sample product check: backend formatting, Clippy with warnings denied, all backend tests, the SQLx prepare check (`cargo sqlx prepare --check -- --all-features` against `DATABASE_URL` from the environment or `backend/.env`; on a fresh database run `bun run db:migrate` first), frontend lint, typecheck, unit tests, and build, and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands (`bun run acceptance`, `bun run sample-product`).
+
+Individual backend checks, from `backend/`:
 
 ```sh
 cd backend
