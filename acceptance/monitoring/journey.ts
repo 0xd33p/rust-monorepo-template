@@ -8,7 +8,10 @@ import {
 import { assertAdminNavigation, signInAtAdminPortal } from '../ui'
 import { runAccessMatrix } from './access'
 import { runAlertStates } from './alerts'
-import { assertMonitoringControlsDesignSystem } from './design-system'
+import {
+  assertMonitoringChartsDesignSystem,
+  assertMonitoringControlsDesignSystem,
+} from './design-system'
 import { openMonitoringForAdmin } from './overview'
 import { runScreenStates } from './states'
 
@@ -32,9 +35,10 @@ export async function runMonitoringJourney(
   })
   await openMonitoringForAdmin(scenario, page, viewport, adminEmail, runId)
   await scenario.step(
-    'uses design-system monitoring controls with ARIA state',
+    'uses shadcn monitoring controls, charts, and ARIA state',
     async () => {
       await assertMonitoringControlsDesignSystem(page)
+      await assertMonitoringChartsDesignSystem(page)
     },
   )
   await runAlertStates(scenario, page, viewport)

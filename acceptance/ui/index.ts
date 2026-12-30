@@ -27,12 +27,6 @@ export {
 } from './auth'
 export {
   assertDescribedByText,
-  assertDesignButton,
-  assertDesignCheckboxLabel,
-  assertDesignDescription,
-  assertDesignField,
-  assertDesignFieldError,
-  assertDesignRoot,
   assertLoadingButton,
   assertShadcnBadge,
   assertShadcnButton,
@@ -40,6 +34,7 @@ export {
   assertShadcnDescription,
   assertShadcnField,
   assertShadcnFieldError,
+  assertShadcnRoot,
 } from './design-system'
 export { waitForAlert } from './feedback'
 export {

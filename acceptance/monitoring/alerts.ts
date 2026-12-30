@@ -5,6 +5,7 @@ import {
   type Scenario,
 } from '../assertions'
 import { messages, type Viewport } from '../config'
+import { assertShadcnBadge } from '../ui'
 import { OVERVIEW_ROUTE, isOverviewRequestUrl } from './api'
 import { windowedOverviewPayload } from './payloads'
 
@@ -54,10 +55,11 @@ export async function runAlertStates(
         await refreshMonitoring(page)
         const normal = page.locator('[data-alert-state="normal"]')
         await waitVisible(normal, 'normal alert state')
-        await waitVisible(
-          normal.getByText(messages.monitoringAlertsStable, { exact: true }),
-          'normal alert badge',
-        )
+        const normalBadge = normal.getByText(messages.monitoringAlertsStable, {
+          exact: true,
+        })
+        await waitVisible(normalBadge, 'normal alert badge')
+        await assertShadcnBadge(normalBadge, 'normal alert badge')
         await waitVisible(
           normal.getByText(messages.monitoringAlertsStableCopy, {
             exact: true,
@@ -92,12 +94,13 @@ export async function runAlertStates(
         await refreshMonitoring(page)
         const warning = page.locator('[data-alert-state="warning"]')
         await waitVisible(warning, 'warning alert state')
-        await waitVisible(
-          warning.getByText(messages.monitoringAlertWarning, {
+        const warningBadge = warning
+          .getByText(messages.monitoringAlertWarning, {
             exact: true,
-          }).first(),
-          'warning alert badge',
-        )
+          })
+          .first()
+        await waitVisible(warningBadge, 'warning alert badge')
+        await assertShadcnBadge(warningBadge, 'warning alert badge')
         await waitVisible(
           warning.getByText(messages.monitoringAlertHigh5xx, {
             exact: true,
@@ -136,12 +139,13 @@ export async function runAlertStates(
         await refreshMonitoring(page)
         const critical = page.locator('[data-alert-state="critical"]')
         await waitVisible(critical, 'critical alert state')
-        await waitVisible(
-          critical.getByText(messages.monitoringAlertCritical, {
+        const criticalBadge = critical
+          .getByText(messages.monitoringAlertCritical, {
             exact: true,
-          }).first(),
-          'critical alert badge',
-        )
+          })
+          .first()
+        await waitVisible(criticalBadge, 'critical alert badge')
+        await assertShadcnBadge(criticalBadge, 'critical alert badge')
         await waitVisible(
           critical.getByText(messages.monitoringAlertBackgroundFailed, {
             exact: true,
@@ -164,7 +168,7 @@ export async function runAlertStates(
 
       await refreshMonitoring(page)
       await waitVisible(
-        page.locator('.monitoring-alerts[data-alert-state]'),
+        page.locator('[data-alert-state]'),
         'restored alert panel',
       )
     },

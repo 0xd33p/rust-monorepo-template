@@ -70,7 +70,9 @@ export async function runAuthCounterUpdateStep(
         String(afterBody.auth.sign_in_failure),
         'displayed sign_in_failure counter',
       )
-      const screenText = await page.locator('.monitoring-main').innerText()
+      const screenText = await page
+        .locator('[data-monitoring-screen]')
+        .innerText()
       assertEqual(
         screenText.includes(failedEmail),
         false,
@@ -127,7 +129,9 @@ export async function runDatabaseOperationUpdateStep(
         String(afterCount),
         'displayed rbac_role_create request count',
       )
-      const screenText = await page.locator('.monitoring-main').innerText()
+      const screenText = await page
+        .locator('[data-monitoring-screen]')
+        .innerText()
       assertEqual(
         screenText.includes(roleName),
         false,
