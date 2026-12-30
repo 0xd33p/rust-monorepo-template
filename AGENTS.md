@@ -4,6 +4,14 @@
 
 Product developers focus only on product features, while the template owns infrastructure, security, monitoring, testing, CI, and operations. Build the world's best product template: the fastest and safest onboarding and development loop, with production-grade defaults out of the box. See [README.md](README.md#-goal) for the full statement.
 
+## Quality bar
+
+Every change is judged against [docs/agents/quality-bar.md](docs/agents/quality-bar.md), which defines the criteria, evidence, 0–4 scoring, hard gates, and current gaps for the goal.
+
+- **Before coding:** read the quality bar, this file, and the relevant sections of `docs/ARCHITECTURE.md` and `docs/FEATURES.md`; name the criteria the change touches and the evidence you will produce for each; wire a check, linter, or test first when a rule can be enforced; choose the smallest vertical slice that leaves the repository green.
+- **While coding:** keep the default commands working and documented, never weaken a security default, test, boundary check, or published migration to make a change pass, keep template-owned and product-owned areas separate, and update the owning document in the same change.
+- **End of session:** run the applicable checks (`check:fast`, `check`, `acceptance` for UI/flow changes, `sample-product` for template, migration, tooling, or product-contract changes), review every touched criterion and record the evidence, state unmet criteria explicitly, and leave the working tree clean with processes and started containers/volumes stopped or removed.
+
 ## General rules
 
 - English is the primary language in all code.
@@ -13,7 +21,7 @@ Product developers focus only on product features, while the template owns infra
 - When you see a diff of a `.md` file in another language, rewrite it in English.
 - Commit messages must follow `<icon> <action> <result> <related>` in sentence case (capitalize only the first word after the icon; keep proper nouns as-is) with an icon from `commitlint.config.ts` and at most 60 characters.
 - Never bypass git hooks with `--no-verify` or `LEFTHOOK=0`; fix the reported lint error instead.
-- End every working session with a brief overall progress report when next steps remain: completed work, verification, and remaining tickets or next move.
+- End every working session with the Quality bar's end-of-session review and a brief overall progress report when next steps remain: completed work, verification, and remaining tickets or next move.
 
 ## Repository layout
 
@@ -31,6 +39,7 @@ Product developers focus only on product features, while the template owns infra
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system architecture, API contract, operations, security, and domain language.
 - [docs/FEATURES.md](docs/FEATURES.md) — feature-by-feature acceptance checklist.
+- [docs/agents/quality-bar.md](docs/agents/quality-bar.md) — quality criteria, evidence, scoring, hard gates, and current gaps.
 
 ### Documentation maintenance
 
@@ -47,7 +56,7 @@ Draft rules to keep documentation scoped, readable, and free of duplication:
 | `README.md` | Project front door: value, feature highlights, quick start, configuration, checks, doc links |
 | `docs/ARCHITECTURE.md` | System architecture, API contract, operations, security, domain language, and durable decisions |
 | `docs/FEATURES.md` | Feature-by-feature acceptance checklist and current status |
-| `docs/agents/*.md` | Issue-tracker, triage-label, and domain workflow instructions for agents |
+| `docs/agents/*.md` | Agent workflow docs: issue tracker, triage labels, domain docs, and the quality bar |
 | `AGENTS.md` | Agent working rules, commands, and documentation routing |
 
 ## Commands

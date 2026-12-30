@@ -74,7 +74,7 @@ This section maps the repository by architectural layer and major functional are
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
-│   └── agents/               # Issue-tracker, triage, and domain workflow docs
+│   └── agents/               # Issue-tracker, triage, domain, and quality-bar workflow docs
 ├── compose.yaml              # PostgreSQL 19 and Mailpit development services
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
 ├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, acceptance, sample-product, test), Bun pin, and commit tooling
