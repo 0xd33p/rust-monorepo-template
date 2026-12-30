@@ -61,7 +61,16 @@ export function registerBackendModule(
   names.sort()
   const exportStart = result.lastIndexOf('\n', exportIndex - 1) + 1
   const exportIndent = lineIndentAt(result, exportIndex)
-  const replacement = `${exportIndent}pub use permission::{${names.join(', ')}};`
+  const oneLine = `${exportIndent}pub use permission::{${names.join(', ')}};`
+  const groupedLine = `${exportIndent}    ${names.join(', ')},`
+  const replacement =
+    oneLine.length <= 100
+      ? oneLine
+      : groupedLine.length <= 100
+        ? `${exportIndent}pub use permission::{\n${groupedLine}\n${exportIndent}};`
+        : `${exportIndent}pub use permission::{\n${names
+            .map((name) => `${exportIndent}    ${name},`)
+            .join('\n')}\n${exportIndent}};`
   result = `${result.slice(0, exportStart)}${replacement}${result.slice(semicolon + 1)}`
 
   const routesMarker = 'pub fn routes() -> Router<AppState> {'
