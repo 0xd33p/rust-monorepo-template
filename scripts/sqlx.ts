@@ -21,6 +21,7 @@ export interface ResolvedDatabase {
 export interface DatabaseFailureContext {
   task: DbTask
   target: string
+  rerun?: string
 }
 
 export interface DatabaseTaskOptions {
@@ -173,7 +174,7 @@ export function formatDatabaseFailure(
   const output = `${result.stderr}\n${result.stdout}`
   const tail = outputTail(result)
   const detail = tail ? `\n${tail}` : ''
-  const rerun = `bun run db:${context.task}`
+  const rerun = context.rerun ?? `bun run db:${context.task}`
   if (sqlxMissingOutput.test(output)) {
     return `sqlx-cli is not installed or not on PATH. Install it with:\n  ${sqlxInstallCommand}${detail}`
   }

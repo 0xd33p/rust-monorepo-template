@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { copyFile } from 'node:fs/promises'
+import { copyFile, readFile } from 'node:fs/promises'
 
 export type EnvFileResult = 'created' | 'existing'
 
@@ -19,6 +19,17 @@ export async function ensureEnvFile(
       throw new Error(
         `Env example file not found at ${examplePath}; cannot create ${envPath}.`,
       )
+    }
+    throw error
+  }
+}
+
+export async function readEnvFile(envPath: string): Promise<string | null> {
+  try {
+    return await readFile(envPath, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null
     }
     throw error
   }

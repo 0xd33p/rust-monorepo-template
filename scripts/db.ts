@@ -1,21 +1,10 @@
-import { readFile } from 'node:fs/promises'
 import { runCommand } from './command-runner'
 import { commandLine } from './command-specs'
+import { readEnvFile } from './env'
 import { errorMessage } from './errors'
 import { probeSqlx } from './probes'
 import { repoPaths, repoRoot } from './repo'
 import { parseDbTask, runDatabaseTask } from './sqlx'
-
-async function readBackendEnv(envPath: string): Promise<string | null> {
-  try {
-    return await readFile(envPath, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return null
-    }
-    throw error
-  }
-}
 
 async function main(): Promise<number> {
   const task = parseDbTask(process.argv[2])
@@ -23,7 +12,7 @@ async function main(): Promise<number> {
   await runDatabaseTask(task, {
     root: repoRoot,
     processEnv: process.env,
-    envContent: await readBackendEnv(paths.envFile),
+    envContent: await readEnvFile(paths.envFile),
     probeSqlx: () => probeSqlx(repoRoot),
     runCommand,
     onCommand: (spec) => console.log(`> ${commandLine(spec)}`),

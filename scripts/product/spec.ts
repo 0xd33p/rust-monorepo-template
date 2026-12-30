@@ -52,6 +52,24 @@ export const defaultProductAuthCopy: ProductAuthCopy = {
 const slugPattern = /^[a-z][a-z0-9_]*$/
 const permissionCodePattern = /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$/
 const routePathPattern = /^\/[A-Za-z0-9_~-]+(?:\/[A-Za-z0-9_~-]+)*$/
+const reservedRoutePrefixes = [
+  '/setup',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/change-password',
+] as const
+
+function isReservedProductRoute(routePath: string): boolean {
+  if (routePath === '/admin' || routePath.startsWith('/admin/')) {
+    return true
+  }
+  return reservedRoutePrefixes.some(
+    (prefix) => routePath === prefix || routePath.startsWith(`${prefix}/`),
+  )
+}
 
 function requireText(value: string, field: string): string {
   if (value.trim() === '') {
@@ -78,6 +96,9 @@ export function defineProductSpec(input: ProductSpecInput): ProductSpec {
   const routePath = requireText(input.routePath, 'route path')
   if (!routePathPattern.test(routePath)) {
     throw new Error(`Product route ${routePath} must be an absolute static path`)
+  }
+  if (isReservedProductRoute(routePath)) {
+    throw new Error(`Product route ${routePath} is reserved`)
   }
   const name = requireText(input.name, 'name')
   const permissionCode = requireText(input.permissionCode, 'permission code')

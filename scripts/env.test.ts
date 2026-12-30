@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'bun:test'
-import { ensureEnvFile, parseEnvValue } from './env'
+import { ensureEnvFile, parseEnvValue, readEnvFile } from './env'
 
 test('ensureEnvFile creates the env file from the example', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scripts-env-'))
@@ -44,6 +44,18 @@ test('ensureEnvFile fails when the example is missing and creates nothing', asyn
       'Env example file not found',
     )
     expect(existsSync(env)).toBe(false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('readEnvFile reads an existing file and returns null when missing', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'scripts-env-'))
+  try {
+    const env = join(dir, '.env')
+    expect(await readEnvFile(env)).toBeNull()
+    await writeFile(env, 'DATABASE_URL=postgres://example\n')
+    expect(await readEnvFile(env)).toBe('DATABASE_URL=postgres://example\n')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
