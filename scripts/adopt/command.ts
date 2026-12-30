@@ -2,7 +2,11 @@ import { describeFailure, type CommandResult } from '../command-runner'
 import type { CommandSpec } from '../command-specs'
 import { parseAdoptProductUrl, resolveTemplateUrl } from './flags'
 import { gitSpec } from './git'
-import { parseRemoteTagNames, selectLatestReleaseTag } from './release-tags'
+import {
+  parseRemoteTags,
+  selectLatestRelease,
+  type RemoteTag,
+} from './release-tags'
 import { normalizeRemoteUrl, sameRemoteUrl } from './remotes'
 
 export interface AdoptOptions {
@@ -88,7 +92,7 @@ async function latestReleaseTag(
   root: string,
   templateUrl: string,
   runCommand: CommandRunner,
-): Promise<string> {
+): Promise<RemoteTag> {
   const spec = gitSpec(root, 'list Template tags', [
     'ls-remote',
     '--tags',
@@ -100,7 +104,7 @@ async function latestReleaseTag(
       `Could not read release tags from the Template origin ${templateUrl}: ${describeFailure(spec, result)}`,
     )
   }
-  const tag = selectLatestReleaseTag(parseRemoteTagNames(result.stdout))
+  const tag = selectLatestRelease(parseRemoteTags(result.stdout))
   if (!tag) {
     throw new Error(
       `No release tag matching vX.Y.Z is reachable from the Template origin ${templateUrl}. Publish a Template release before running bun run adopt.`,
@@ -109,11 +113,11 @@ async function latestReleaseTag(
   return tag
 }
 
-async function validate(
+async function validatePreconditions(
   options: AdoptOptions,
   productUrl: string,
   templateUrl: string,
-): Promise<string> {
+): Promise<void> {
   if (sameRemoteUrl(productUrl, templateUrl)) {
     throw new Error(
       `Product repository URL ${productUrl} must not point to the Template origin ${templateUrl}.`,
@@ -141,12 +145,6 @@ async function validate(
       `Remote "origin" points to ${originUrl}, not the Template repository ${templateUrl}. This repository is already adopted or was not cloned from the Template; refusing to change remotes.`,
     )
   }
-  if (sameRemoteUrl(productUrl, originUrl)) {
-    throw new Error(
-      `Product repository URL ${productUrl} must not point to the Template origin ${originUrl}.`,
-    )
-  }
-  return latestReleaseTag(options.root, templateUrl, options.runCommand)
 }
 
 async function runStep(
@@ -168,20 +166,31 @@ export async function runAdopt(options: AdoptOptions): Promise<AdoptResult> {
     options.processEnv ?? {},
     options.templateUrl,
   )
-  const tag = await validate(options, productUrl, templateUrl)
+  await validatePreconditions(options, productUrl, templateUrl)
+  const release = await latestReleaseTag(
+    options.root,
+    templateUrl,
+    options.runCommand,
+  )
+  const tag = release.name
 
   const localTag = await options.runCommand(
     gitSpec(options.root, 'check local release tag', [
       'rev-parse',
       '--verify',
       '--quiet',
-      `refs/tags/${tag}`,
+      `refs/tags/${tag}^{commit}`,
     ]),
   )
-  if (localTag.status !== 0) {
+  if (localTag.status !== 0 || localTag.stdout.trim() !== release.commit) {
     await runStep(
       options,
-      gitSpec(options.root, 'fetch Template tags', ['fetch', 'origin', '--tags']),
+      gitSpec(options.root, 'fetch Template tags', [
+        'fetch',
+        '--force',
+        'origin',
+        '--tags',
+      ]),
     )
   }
 

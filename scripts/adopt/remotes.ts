@@ -8,9 +8,7 @@ function cleanPath(value: string): string {
 }
 
 function normalizeNetworkPath(value: string): string {
-  return cleanPath(decodeURIComponent(value))
-    .replace(/^\/+/, '')
-    .toLowerCase()
+  return cleanPath(decodeURIComponent(value)).replace(/^\/+/, '')
 }
 
 export function normalizeRemoteUrl(raw: string): string {

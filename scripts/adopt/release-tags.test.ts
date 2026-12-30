@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
 import {
   parseRemoteTagNames,
+  parseRemoteTags,
   parseReleaseTag,
+  selectLatestRelease,
   selectLatestReleaseTag,
 } from './release-tags'
 
@@ -21,6 +23,17 @@ test('remote tag parsing deduplicates annotated tag peel entries', () => {
     'v0.10.0',
     'v0.2.0',
   ])
+  expect(parseRemoteTags(output)).toEqual([
+    { name: 'v0.10.0', commit: '2222222222222222222222222222222222222222' },
+    { name: 'v0.2.0', commit: '4444444444444444444444444444444444444444' },
+    { name: 'nightly', commit: '5555555555555555555555555555555555555555' },
+  ])
+  expect(
+    selectLatestRelease(parseRemoteTags(output)),
+  ).toEqual({
+    name: 'v0.10.0',
+    commit: '2222222222222222222222222222222222222222',
+  })
 })
 
 test('latest release tag uses semantic version order and ignores non-release tags', () => {
