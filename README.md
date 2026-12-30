@@ -34,7 +34,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
 | 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, shadcn Chart (Recharts) history charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
-| 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, and merge-based update pull requests (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
+| 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, merge-based update pull requests, and `bun run init` to remove the Notes sample, add a working Vietnamese starter feature, and regenerate the SQLx cache (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -56,7 +56,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 - Rust toolchain from `rust-toolchain.toml` with `clippy` and `rustfmt`, at least the `rust-version` in `backend/Cargo.toml`
 - Docker with the Docker Compose plugin
 
-Optional tools: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); needed for `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
+Optional tools: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); needed for `bun run init`, `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
 
 ### Setup
 
@@ -85,6 +85,15 @@ Press Ctrl+C to stop the backend and frontend; `bun run dev` stops the app proce
 ## 🧬 Downstream products
 
 Create a product from the latest Template release with shared Git history and a fetch-only `template` remote, then merge tagged Template releases in dedicated pull requests. See [Downstream products](docs/ARCHITECTURE.md#downstream-products) for the ownership boundary, extension surface, migration rules, and update procedure.
+
+After the product repository is created and `bun run setup` has prepared PostgreSQL, `backend/.env`, and dependencies, initialize the clean starter product from its root:
+
+```sh
+bun run init
+bun run init --name "Công ty Hòa Bình" --route /invoices --label "Hóa đơn"
+```
+
+`bun run init` requires a clean worktree, a still-present Notes sample, `sqlx-cli`, and a reachable database from `DATABASE_URL` or `backend/.env`; it refuses other states before changing files. It performs the forward-only [Notes removal](docs/ARCHITECTURE.md#removing-the-notes-sample) (keeps every published migration and adds timestamped removal and permission migrations), installs one working starter feature in the product-owned backend, frontend, tests, and acceptance files, uses the existing `/logo-square-light.svg`, sets Vietnamese defaults and auth copy, regenerates `backend/.sqlx/` against the migrated database, verifies a clean `SQLX_OFFLINE=true` build, reports the product-owned and new files it changed, and leaves them uncommitted for review.
 
 ## 👑 First-run admin
 
@@ -186,7 +195,7 @@ bun run acceptance
 bun run sample-product
 ```
 
-`bun run test` runs the root harness tests under `acceptance/` and the root tooling tests under `scripts/`. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
+`bun run test` runs the root harness tests under `acceptance/` and the root tooling tests under `scripts/`, including the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 

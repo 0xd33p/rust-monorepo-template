@@ -207,4 +207,7 @@ test('product spec rejects invalid slugs and empty labels', () => {
   expect(() => defineProductSpec({ ...base, permissionCode: "orders:read'" })).toThrow(
     'permission code',
   )
+  for (const routePath of ['/login', '/setup', '/admin', '/admin/users']) {
+    expect(() => defineProductSpec({ ...base, routePath })).toThrow('reserved')
+  }
 })

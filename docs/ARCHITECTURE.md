@@ -530,7 +530,7 @@ The closed permission catalogue is mirrored by `rbac::Permission`, which combine
 
 | Field | Value |
 | --- | --- |
-| Local Setup Instructions | From the repository root run `bun run setup` then `bun run dev` (see [README.md quick start](../README.md#-quick-start)). `setup` checks the pinned Bun, Rust toolchain (`clippy`/`rustfmt`, minimum 1.94), and Docker Compose, installs root and frontend dependencies, creates `backend/.env` only when missing, starts PostgreSQL and Mailpit with health waits, and reports optional `sqlx-cli`, Playwright Chromium, and `cargo-watch`; `dev` starts Compose, backend (`cargo watch -x run` when available, otherwise `cargo run`), and Vite, waits for `/api/health`, prefixes logs, stops app processes on exit, and leaves Compose running |
+| Local Setup Instructions | From the repository root run `bun run setup` then `bun run dev` (see [README.md quick start](../README.md#-quick-start)). `setup` checks the pinned Bun, Rust toolchain (`clippy`/`rustfmt`, minimum 1.94), and Docker Compose, installs root and frontend dependencies, creates `backend/.env` only when missing, starts PostgreSQL and Mailpit with health waits, and reports optional `sqlx-cli`, Playwright Chromium, and `cargo-watch`; `dev` starts Compose, backend (`cargo watch -x run` when available, otherwise `cargo run`), and Vite, waits for `/api/health`, prefixes logs, stops app processes on exit, and leaves Compose running; after `setup`, `bun run init [--name <name>] [--route <path>] [--label <label>]` turns the checkout into a clean starter product on a clean worktree with a reachable database and `sqlx-cli` |
 | Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), frontend Bun unit tests colocated beside pure-logic modules (`bun run test` from `frontend/`), root Bun harness and tooling tests (`bun run test`), Playwright browser acceptance at 390px and 1440px |
 | Code Quality Tools | `rustfmt`, Clippy with warnings denied, Oxlint, `tsc -b` typecheck + Vite production build, Lefthook, Commitlint |
 
@@ -546,7 +546,7 @@ bun run db:prepare
 bun run db:check
 ```
 
-`bun run db:migrate` runs `cargo sqlx migrate run` from `backend/`; `bun run db:prepare` runs migrate then `cargo sqlx prepare -- --all-features` to regenerate `backend/.sqlx/`; `bun run db:check` runs `cargo sqlx prepare --check -- --all-features` to verify the committed cache matches checked queries. The commands read `DATABASE_URL` from the process environment or `backend/.env`, run against the live database, and fail with actionable output when `sqlx-cli` is missing, `DATABASE_URL` is missing or invalid, or PostgreSQL is unavailable. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache with `bun run db:prepare` instead of editing or hand-merging generated files, and commit the regenerated `backend/.sqlx/` files.
+`bun run db:migrate` runs `cargo sqlx migrate run` from `backend/`; `bun run db:prepare` runs migrate then `cargo sqlx prepare -- --all-features` to regenerate `backend/.sqlx/`; `bun run db:check` runs `cargo sqlx prepare --check -- --all-features` to verify the committed cache matches checked queries. The commands read `DATABASE_URL` from the process environment or `backend/.env`, run against the live database, and fail with actionable output when `sqlx-cli` is missing, `DATABASE_URL` is missing or invalid, or PostgreSQL is unavailable. `bun run init` applies the new removal and permission migrations, regenerates `backend/.sqlx/` with `SQLX_OFFLINE=false` against the migrated database, and verifies a clean `SQLX_OFFLINE=true` build. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache with `bun run db:prepare` instead of editing or hand-merging generated files, and commit the regenerated `backend/.sqlx/` files.
 
 ### Browser acceptance
 
@@ -668,7 +668,7 @@ bun run build
 bun run test
 ```
 
-The command runs the root harness checks under `acceptance/` and the setup/dev/SQLx helper and shared product generator/Notes-removal tooling unit tests under `scripts/`.
+The command runs the root harness checks under `acceptance/` and the setup/dev/SQLx helper, shared product generator/Notes-removal, and `bun run init` flag/refusal/contract/change-scope tooling unit tests under `scripts/`.
 
 **Sample product check:**
 
@@ -711,6 +711,15 @@ git push -u origin main
 
 `DISABLED` is a non-existent push URL that makes accidental pushes to the Template fail; fetch releases and tags explicitly with `git fetch template --tags`. Do not use GitHub's "Use this template" action or a squashed import: both discard the shared history needed to merge later releases.
 
+After creating the product repository, run `bun run setup` (needs PostgreSQL and `sqlx-cli`), then initialize the clean starter product from the repository root:
+
+```sh
+bun run init
+bun run init --name "Công ty Hòa Bình" --route /invoices --label "Hóa đơn"
+```
+
+`bun run init` accepts optional `--name`, `--route`, and `--label` flags with working Vietnamese defaults (`Sản phẩm của tôi`, `/starter`, `Trang chính`, `starter:read`, `Xem trang chính`, default Vietnamese auth copy, and `/logo-square-light.svg`). It refuses a dirty worktree, an already initialized product whose Notes sample is gone, a missing `sqlx-cli`, malformed flags, and missing, invalid, or unreachable `DATABASE_URL` before changing any file. Using the shared product modules it removes the Notes sample forward-only, adds timestamped removal and `starter:read` permission migrations (granted to `admin` and `member`), installs one working starter feature with a runtime query, backend route/guard/permission/database operation, product tests, frontend page and product module registration, and acceptance product config and index, then applies migrations, regenerates `backend/.sqlx/` against the live database with `SQLX_OFFLINE=false`, verifies a clean `SQLX_OFFLINE=true` build (`cargo check --all-targets --all-features`), reports the product-owned and new files changed, and leaves them uncommitted for review. It changes no template-owned files.
+
 #### Take a Template update
 
 Take one tagged Template release at a time in a dedicated pull request, separate from product feature work:
@@ -752,7 +761,7 @@ Fix shared defects in the Template first, release the fix, and take the tagged r
 
 ### Removing the Notes sample
 
-Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Remove it forward-only: keep every published migration, including `backend/migrations/20261227000003_create_notes.sql`, and never reset a deployed database to match a shortened history.
+Notes is a disposable sample proving the path from React through Axum and SQLx to PostgreSQL. Remove it forward-only: keep every published migration, including `backend/migrations/20261227000003_create_notes.sql`, and never reset a deployed database to match a shortened history. `bun run init` performs this procedure in the working tree on a clean checkout, regenerates the SQLx cache, verifies the offline build, and leaves the product-owned and new files uncommitted for review.
 
 1. **Backend product module:** delete `backend/src/product/notes/` and `backend/tests/product/`; remove Notes routes, permissions, guards, and database operations from `backend/src/product/`, and add the replacement feature and its tests under those product-owned paths. Template feature code and template tests need no edits.
 2. **Forward migration:** add `backend/migrations/<UTC timestamp>_remove_notes.sql` using this SQL, which SQLx executes in the migration transaction:
@@ -772,7 +781,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
    The trigger is disabled only inside the migration transaction and restored before commit, so the application gains no reusable bypass. Fresh databases apply the original Notes migration and then this removal; existing databases apply only the removal, preserving Users, custom Roles, and unrelated grants while removing built-in and custom `notes:*` grants, `notes:*` permissions, and the `notes` table. Built-in Role protection is active again immediately after the transaction.
 3. **Feature permission and UI:** add any new product permission in another product migration (insert into `permissions`, grant `admin`, and grant `member` only for ordinary permissions), register its backend route and guard in `backend/src/product/`, and configure its route, home path, permission labels, auth copy, branding, and public assets under `frontend/src/product/` and `frontend/public/`. Delete `frontend/src/product/notes/` and replace product-owned acceptance files under `acceptance/product/`.
 4. **SQLx cache:** after deleting Notes queries, regenerate the offline cache against the migrated database with `bun run db:prepare` and verify it with `bun run db:check` instead of editing generated files by hand (see [SQLx offline cache](#sqlx-offline-cache)); a clean build with `SQLX_OFFLINE=true` must pass.
-5. **Verify:** run the backend and frontend checks above; `/api/health`, `/api/ready`, auth, RBAC, admin, and monitoring remain working. From the repository root, `bun run sample-product` repeats this procedure in a temporary copy, regenerates the SQLx cache, and runs the sample product's backend, frontend, and root checks without touching the working tree.
+5. **Verify:** run the backend and frontend checks above; `/api/health`, `/api/ready`, auth, RBAC, admin, and monitoring remain working. From the repository root, `bun run sample-product` repeats this procedure in a temporary copy, regenerates the SQLx cache, and runs the sample product's backend, frontend, and root checks without touching the working tree; `bun run init` performs the same removal, starter feature installation, cache regeneration, and offline build verification in the working tree.
 
 ## 9. Future Considerations / Roadmap
 
