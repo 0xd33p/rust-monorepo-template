@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build a product-ready Rust full-stack template with world-class security, stability, and operational readiness. See [README.md](README.md#-goal).
+Product developers focus only on product features, while the template owns infrastructure, security, monitoring, testing, CI, and operations. Build the world's best product template: the fastest and safest onboarding and development loop, with production-grade defaults out of the box. See [README.md](README.md#-goal) for the full statement.
 
 ## General rules
 

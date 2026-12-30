@@ -6,7 +6,11 @@ Full-stack starter monorepo with a **Rust/Axum** API, a **React/Vite** SPA, **Po
 
 ## 🎯 Goal
 
-Build a product-ready Rust full-stack template with world-class security, stability, and operational readiness: safe defaults, clear boundaries, strong tests, and production-grade tooling and documentation out of the box.
+Let a product team ship their product, not their platform.
+
+Product developers focus only on product features while the template owns the platform: authentication, authorization, security defaults, database conventions, monitoring, admin, testing, CI, and production operations. The goal is the best product template in the world: the fastest and safest onboarding and development loop, with production-grade defaults out of the box.
+
+Everything in this repository is measured against that goal: safe defaults, clear template/product boundaries, strong tests, a world-class inner loop, and production-grade tooling and documentation.
 
 ![Rust](https://img.shields.io/badge/Rust-1.94-000?logo=rust&logoColor=white)
 ![Axum](https://img.shields.io/badge/Axum-0.8-000?logo=rust&logoColor=white)
