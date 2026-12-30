@@ -1,4 +1,8 @@
-export const featureTestSource = `use axum::{
+import { doubleQuoted, productIdentifiers, type ProductSpec } from './spec'
+
+export function productFeatureTestSource(spec: ProductSpec): string {
+  const identifiers = productIdentifiers(spec)
+  return `use axum::{
     body::Body,
     http::{Method, Request, StatusCode},
 };
@@ -16,7 +20,7 @@ async fn product_route_requires_its_permission_and_grants_members(pool: PgPool) 
         &app,
         Request::builder()
             .method(Method::GET)
-            .uri("/api/projects")
+            .uri(${doubleQuoted(identifiers.apiPath)})
             .body(Body::empty())
             .expect("request"),
     )
@@ -25,7 +29,7 @@ async fn product_route_requires_its_permission_and_grants_members(pool: PgPool) 
 
     let registered = common::send(
         &app,
-        common::register_request("projects-member@example.com", common::VALID_PASSWORD),
+        common::register_request(${doubleQuoted(`${identifiers.emailSlug}-member@example.com`)}, common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(registered.status, StatusCode::CREATED);
@@ -34,18 +38,18 @@ async fn product_route_requires_its_permission_and_grants_members(pool: PgPool) 
         &app,
         Request::builder()
             .method(Method::GET)
-            .uri("/api/projects")
+            .uri(${doubleQuoted(identifiers.apiPath)})
             .header("cookie", cookie)
             .body(Body::empty())
             .expect("request"),
     )
     .await;
     assert_eq!(authorized.status, StatusCode::OK);
-    assert_eq!(authorized.json()["projects"], json!([]));
+    assert_eq!(authorized.json()[${doubleQuoted(spec.slug)}], json!([]));
 
     let viewer = common::send(
         &app,
-        common::register_request("projects-viewer@example.com", common::VALID_PASSWORD),
+        common::register_request(${doubleQuoted(`${identifiers.emailSlug}-viewer@example.com`)}, common::VALID_PASSWORD),
     )
     .await;
     assert_eq!(viewer.status, StatusCode::CREATED);
@@ -61,7 +65,7 @@ async fn product_route_requires_its_permission_and_grants_members(pool: PgPool) 
         &app,
         Request::builder()
             .method(Method::GET)
-            .uri("/api/projects")
+            .uri(${doubleQuoted(identifiers.apiPath)})
             .header("cookie", viewer_cookie)
             .body(Body::empty())
             .expect("request"),
@@ -71,3 +75,4 @@ async fn product_route_requires_its_permission_and_grants_members(pool: PgPool) 
     assert_eq!(forbidden.json()["error"]["code"], "forbidden");
 }
 `
+}

@@ -7,8 +7,8 @@ import {
   assertSqlxCacheHasNoNotes,
   prepareSampleCache,
 } from './database'
+import { nextMigrationVersions } from '../../scripts/product/migrations'
 import { runStep } from './steps'
-import { nextMigrationVersions } from './versions'
 import {
   changedFiles,
   copyWorkingTree,

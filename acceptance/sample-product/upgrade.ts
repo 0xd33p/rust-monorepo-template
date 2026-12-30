@@ -16,9 +16,10 @@ import {
   type ExistingProductData,
 } from './existing-data'
 import { commitMerge, prepareCandidateMerge } from './git-merge'
+import { writeProductFrontend } from '../../scripts/product/frontend'
 import { registerCleanup } from './interrupts'
-import { writeFrontendProduct } from './frontend'
 import { createProductFromRelease } from './released-product'
+import { sampleProductSpec } from './spec'
 import { runStep } from './steps'
 import type { ReleaseTag } from './versions'
 import { linkNodeModules } from './workspace'
@@ -83,7 +84,7 @@ export async function runUpgradeSampleProduct({
     })
 
     await runStep('apply candidate sample product frontend', () =>
-      writeFrontendProduct(productRoot),
+      writeProductFrontend(productRoot, sampleProductSpec),
     )
 
     await applyCandidateMigrationsToExistingDatabase(

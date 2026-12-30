@@ -10,15 +10,13 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'bun:test'
+import { writeProductFrontend } from '../../scripts/product/frontend'
 import { cleanGitEnv, run } from './command'
-import { writeFrontendProduct } from './frontend'
 import { commitMerge, prepareCandidateMerge } from './git-merge'
+import { sampleProductSpec } from './spec'
 import { runStep } from './steps'
 import { applyCandidateMigrationsToExistingDatabase } from './upgrade'
-import {
-  nextMigrationVersions,
-  selectPreviousReleaseTag,
-} from './versions'
+import { selectPreviousReleaseTag } from './versions'
 
 const gitEnv = cleanGitEnv()
 
@@ -62,18 +60,6 @@ test('previous release tag selection ignores non-semver tags and the clean head 
   ).toBeUndefined()
 })
 
-test('product migration versions stay ahead of reserved candidate migrations', () => {
-  const versions = nextMigrationVersions(
-    ['20260101000000_template.sql'],
-    new Date('2026-01-01T00:00:00Z'),
-    ['20260102000000_late_template.sql'],
-  )
-
-  expect(versions.templateVersion).toBe('20260101000000')
-  expect(versions.removalVersion > '20260102000000').toBe(true)
-  expect(versions.featureVersion > versions.removalVersion).toBe(true)
-})
-
 test('candidate sample product frontend applies the shadcn and route-label contract', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'sample-product-frontend-'))
   try {
@@ -87,7 +73,7 @@ test('candidate sample product frontend applies the shadcn and route-label contr
       'frontend/src/product/index.ts',
       "routes: [{ path: '/projects', component: ProjectsPage }],\n",
     )
-    await writeFrontendProduct(dir)
+    await writeProductFrontend(dir, sampleProductSpec)
     const page = await readFile(
       join(dir, 'frontend/src/product/ProjectsPage.tsx'),
       'utf8',

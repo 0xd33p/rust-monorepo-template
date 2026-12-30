@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs'
 import { readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { assertProductOwnedChanges } from './boundary'
-import { cleanGitEnv, run } from './command'
 import {
   addSecondsToStamp,
   nextMigrationVersions,
-  type ReleaseTag,
-} from './versions'
+} from '../../scripts/product/migrations'
+import { assertProductOwnedChanges } from './boundary'
+import { cleanGitEnv, run } from './command'
+import type { ReleaseTag } from './versions'
 import {
   changedFiles,
   clearDirectory,

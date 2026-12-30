@@ -1,4 +1,9 @@
-export function migrationTestSource(templateVersion: string): string {
+import type { ProductSpec } from './spec'
+
+export function notesRemovalMigrationTestSource(
+  spec: ProductSpec,
+  templateVersion: string,
+): string {
   return `use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -16,7 +21,7 @@ async fn fresh_database_removes_notes_and_keeps_builtin_protection(pool: PgPool)
         .await
         .expect("permissions");
     assert!(!codes.iter().any(|code| code.starts_with("notes:")));
-    assert!(codes.contains(&"projects:read".to_owned()));
+    assert!(codes.contains(&"${spec.permissionCode}".to_owned()));
 
     let retired_grants: i64 = sqlx::query_scalar(
         "select count(*) from role_permissions where permission_code like 'notes:%'",
@@ -27,21 +32,21 @@ async fn fresh_database_removes_notes_and_keeps_builtin_protection(pool: PgPool)
     assert_eq!(retired_grants, 0);
 
     for key in ["admin", "member"] {
-        let has_projects: bool = sqlx::query_scalar(
+        let has_${spec.slug}: bool = sqlx::query_scalar(
             r#"
             select exists (
                 select 1
                 from role_permissions rp
                 join roles r on r.id = rp.role_id
-                where r.key = $1 and rp.permission_code = 'projects:read'
+                where r.key = $1 and rp.permission_code = '${spec.permissionCode}'
             )
             "#,
         )
         .bind(key)
         .fetch_one(&pool)
         .await
-        .expect("projects grant");
-        assert!(has_projects, "{key} should receive projects:read");
+        .expect("${spec.slug} grant");
+        assert!(has_${spec.slug}, "{key} should receive ${spec.permissionCode}");
 
         let rename = sqlx::query("update roles set name = 'Changed' where key = $1")
             .bind(key)
@@ -175,7 +180,7 @@ async fn upgrading_preserves_users_roles_and_unrelated_grants(pool: PgPool) {
         admin_grants,
         vec![
             "monitoring:read".to_owned(),
-            "projects:read".to_owned(),
+            "${spec.permissionCode}".to_owned(),
             "roles:manage".to_owned(),
         ]
     );
@@ -192,7 +197,7 @@ async fn upgrading_preserves_users_roles_and_unrelated_grants(pool: PgPool) {
     .fetch_all(&pool)
     .await
     .expect("member grants");
-    assert_eq!(member_grants, vec!["projects:read".to_owned()]);
+    assert_eq!(member_grants, vec!["${spec.permissionCode}".to_owned()]);
 
     let notes_table: Option<String> =
         sqlx::query_scalar("select to_regclass('public.notes')::text")
