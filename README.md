@@ -52,51 +52,33 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 
 ### Requirements
 
-- Rust 1.94+ with `clippy` and `rustfmt`
-- Docker with Docker Compose
-- Bun
-- Playwright Chromium (only for browser acceptance: `bunx playwright install chromium`)
-- `sqlx-cli` (when refreshing the offline query cache or running `bun run sample-product`)
+- [Bun](https://bun.sh) matching the `packageManager` pin in `package.json`
+- Rust toolchain from `rust-toolchain.toml` with `clippy` and `rustfmt`, at least the `rust-version` in `backend/Cargo.toml`
+- Docker with the Docker Compose plugin
 
-### 1. Install dependencies
+Optional: `sqlx-cli` (refreshing the offline cache and `bun run sample-product`), Playwright Chromium (`bun run acceptance`), and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
+
+### Setup
 
 ```sh
-bun install
-(cd frontend && bun install)
+bun run setup
 ```
 
-Frontend dependencies install from public npm; no package-registry token is required.
+`bun run setup` verifies the required tools, installs root and frontend dependencies, creates `backend/.env` from `backend/.env.example` only when it is missing (an existing file is never overwritten), and starts PostgreSQL and Mailpit with Docker Compose and waits for their health checks. It is safe to rerun, including after Template updates, and keeps existing database data.
 
-### 2. Start PostgreSQL and Mailpit, and create the backend env file
+Frontend dependencies install from public npm; no package-registry token is required. Mailpit captures development email on <http://127.0.0.1:8025>; `backend/.env.example` points the backend at its SMTP listener on `127.0.0.1:1025`.
 
-```sh
-docker compose up -d
-cp backend/.env.example backend/.env
-```
-
-Mailpit captures development email on <http://127.0.0.1:8025>; `backend/.env.example` points the backend at its SMTP listener on `127.0.0.1:1025`.
-
-### 3. Run the backend
+### Run
 
 ```sh
-cd backend
-cargo run
-```
-
-The API listens on <http://127.0.0.1:3000> and applies migrations on startup.
-
-### 4. Run the frontend
-
-In a second terminal:
-
-```sh
-cd frontend
 bun run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` to the backend on `127.0.0.1:3000`.
+Open <http://localhost:5173>. `bun run dev` starts PostgreSQL and Mailpit, the backend on <http://127.0.0.1:3000>, and the Vite dev server on <http://127.0.0.1:5173>, waits for `/api/health`, and prefixes the backend and frontend logs. The backend runs through `cargo watch -x run` when `cargo-watch` is installed and falls back to `cargo run` with a note otherwise. The API applies migrations on startup, and Vite proxies `/api` to the backend on `127.0.0.1:3000`.
 
-Stop the services with `docker compose down`, or remove the PostgreSQL data volume with `docker compose down -v`.
+### Stop and clean up
+
+Press Ctrl+C to stop the backend and frontend; `bun run dev` stops the app processes it started and leaves PostgreSQL and Mailpit running. Stop those services with `docker compose down`, or remove the PostgreSQL data volume with `docker compose down -v`.
 
 ## 🧬 Downstream products
 
@@ -155,7 +137,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 
 ## 🧪 Checks and acceptance
 
-Backend checks need PostgreSQL running and `backend/.env` present:
+Backend checks need PostgreSQL running and `backend/.env` present (`bun run setup` prepares both):
 
 ```sh
 cd backend
@@ -184,16 +166,15 @@ cargo audit --file backend/Cargo.lock
 
 See [Dependencies](docs/ARCHITECTURE.md#dependencies) for the audit policy and exception rules.
 
-Root harness, browser acceptance, and sample product check:
+Root harness, browser acceptance, and sample product check (after `bun run setup`, plus `bunx playwright install chromium` for acceptance):
 
 ```sh
 bun run test
-bunx playwright install chromium
 bun run acceptance
 bun run sample-product
 ```
 
-`bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
+`bun run test` runs the root harness tests under `acceptance/` and the root tooling tests under `scripts/`. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 

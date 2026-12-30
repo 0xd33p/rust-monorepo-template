@@ -69,13 +69,14 @@ This section maps the repository by architectural layer and major functional are
 │   ├── journey.ts, main/, ui/
 │   ├── product/              # Product-owned acceptance config and sample Notes journeys
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
+├── scripts/                  # Template-owned root tooling: setup/dev entry points, shared helpers, colocated unit tests
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, and domain workflow docs
 ├── compose.yaml              # PostgreSQL 19 and Mailpit development services
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
-├── package.json, bun.lock    # Root commit tooling and acceptance driver
+├── package.json, bun.lock    # Root scripts (setup, dev, acceptance, sample-product, test), Bun pin, and commit tooling
 ├── lefthook.yml, commitlint.config.ts
 ├── renovate.json             # Automated Cargo, Bun, and GitHub Actions updates
 ├── .cargo/audit.toml         # RustSec audit configuration and explicit exceptions
@@ -529,8 +530,8 @@ The closed permission catalogue is mirrored by `rbac::Permission`, which combine
 
 | Field | Value |
 | --- | --- |
-| Local Setup Instructions | See [README.md quick start](../README.md#-quick-start). Requires Rust 1.94+ with `clippy`/`rustfmt`, Docker Compose, Bun, Playwright Chromium for acceptance, and `sqlx-cli` for refreshing the offline cache and the sample-product check |
-| Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), frontend Bun unit tests colocated beside pure-logic modules (`bun run test` from `frontend/`), root Bun harness (`bun run test`), Playwright browser acceptance at 390px and 1440px |
+| Local Setup Instructions | From the repository root run `bun run setup` then `bun run dev` (see [README.md quick start](../README.md#-quick-start)). `setup` checks the pinned Bun, Rust toolchain (`clippy`/`rustfmt`, minimum 1.94), and Docker Compose, installs root and frontend dependencies, creates `backend/.env` only when missing, starts PostgreSQL and Mailpit with health waits, and reports optional `sqlx-cli`, Playwright Chromium, and `cargo-watch`; `dev` starts Compose, backend (`cargo watch -x run` when available, otherwise `cargo run`), and Vite, waits for `/api/health`, prefixes logs, stops app processes on exit, and leaves Compose running |
+| Testing Frameworks | Cargo integration tests against real PostgreSQL (isolated database per test), frontend Bun unit tests colocated beside pure-logic modules (`bun run test` from `frontend/`), root Bun harness and tooling tests (`bun run test`), Playwright browser acceptance at 390px and 1440px |
 | Code Quality Tools | `rustfmt`, Clippy with warnings denied, Oxlint, `tsc -b` typecheck + Vite production build, Lefthook, Commitlint |
 
 ### SQLx offline cache
@@ -548,13 +549,10 @@ A clean build with `SQLX_OFFLINE=true` works without a live database.
 
 ### Browser acceptance
 
-Install dependencies and Chromium once, then run one command from the repository root:
+Run setup and install Chromium once, then run one command from the repository root:
 
 ```sh
-bun install
-cd frontend
-bun install
-cd ..
+bun run setup
 bunx playwright install chromium
 bun run acceptance
 ```
@@ -642,7 +640,7 @@ Measure backend changes repeatedly with the same release build, real PostgreSQL,
 
 The feature-by-feature acceptance checklist lives in [FEATURES.md](FEATURES.md).
 
-**Backend** — needs PostgreSQL running (`docker compose up -d`) and `DATABASE_URL` available (`backend/.env` from quick start is loaded automatically). Each test creates an isolated database.
+**Backend** — needs PostgreSQL running and `backend/.env` (both prepared by `bun run setup`; `DATABASE_URL` is loaded automatically). Each test creates an isolated database.
 
 ```sh
 cd backend
@@ -668,6 +666,8 @@ bun run build
 ```sh
 bun run test
 ```
+
+The command runs the root harness checks under `acceptance/` and the setup/dev tooling unit tests under `scripts/`.
 
 **Sample product check:**
 
