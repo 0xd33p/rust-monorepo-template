@@ -310,7 +310,7 @@ Every value returned in `error.code` is listed here. Any endpoint can return `50
 - **Migrations:** SQLx migrations applied on backend startup; published migrations are append-only (see [Downstream products](#downstream-products))
 - **Schema facts:** built-in roles are protected by database triggers; custom role names are unique case-insensitively; `instance_setup.owner_user_id` uses `ON DELETE RESTRICT`; `users.password_version` is a positive integer defaulting to `1` (existing Users are backfilled with `1`) and is incremented only in the same transaction as a password update by reset or change; `users.email_verified_at` is nullable and is the single source of truth for verification (NULL means unverified, a timestamp means verified), pre-existing Users are backfilled with `created_at`, registration inserts it NULL, setup inserts it set, and successful verification sets it; `password_reset_tokens` and `email_verification_tokens` each store one row per User keyed by `user_id` with only a unique 64-character SHA-256 token hash with creation and expiry timestamps (`expires_at > created_at`), cascade when the User is deleted, and are consumed on use; password reset tokens are cleared by successful reset or change, verification tokens are replaced in place by an eligible resend after the cooldown, and verification tokens are deleted by successful verification
 
-SQLx queries in feature code are compile-time checked. The committed offline cache lives in `backend/.sqlx/`; `SQLX_OFFLINE=true` lets clean builds run without a live database.
+SQLx queries in feature code are compile-time checked. Local development compiles them against the live development database (`SQLX_OFFLINE=false` in `backend/.env.example`); CI and offline builds set `SQLX_OFFLINE=true` and use the committed offline cache in `backend/.sqlx/` (see [SQLx offline cache](#sqlx-offline-cache)).
 
 ## 5. External Integrations / APIs
 
@@ -536,16 +536,17 @@ The closed permission catalogue is mirrored by `rbac::Permission`, which combine
 
 ### SQLx offline cache
 
-SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache instead of editing or hand-merging generated files:
+SQLx queries are compile-time checked and the offline cache lives in `backend/.sqlx/`. Local development sets `SQLX_OFFLINE=false` in `backend/.env.example`, so checked queries compile against the live development database and editing a checked query does not require regenerating the cache first; an existing `backend/.env` is not overwritten by `bun run setup`, so set it to `false` there as well. CI workflows, browser acceptance, and the sample product check set `SQLX_OFFLINE=true` and build from the committed cache, which must match the checked queries; a clean build with `SQLX_OFFLINE=true` works without a live database.
+
+Cache regeneration and verification require `sqlx-cli` (`cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`) and a reachable database. From the repository root, with PostgreSQL running and `backend/.env` present or `DATABASE_URL` set in the environment:
 
 ```sh
-cd backend
-cargo sqlx migrate run
-DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare -- --all-features
-DATABASE_URL=postgres://starter:starter@127.0.0.1:5432/starter cargo sqlx prepare --check -- --all-features
+bun run db:migrate
+bun run db:prepare
+bun run db:check
 ```
 
-A clean build with `SQLX_OFFLINE=true` works without a live database.
+`bun run db:migrate` runs `cargo sqlx migrate run` from `backend/`; `bun run db:prepare` runs migrate then `cargo sqlx prepare -- --all-features` to regenerate `backend/.sqlx/`; `bun run db:check` runs `cargo sqlx prepare --check -- --all-features` to verify the committed cache matches checked queries. The commands read `DATABASE_URL` from the process environment or `backend/.env`, run against the live database, and fail with actionable output when `sqlx-cli` is missing, `DATABASE_URL` is missing or invalid, or PostgreSQL is unavailable. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache with `bun run db:prepare` instead of editing or hand-merging generated files, and commit the regenerated `backend/.sqlx/` files.
 
 ### Browser acceptance
 
@@ -667,7 +668,7 @@ bun run build
 bun run test
 ```
 
-The command runs the root harness checks under `acceptance/` and the setup/dev tooling unit tests under `scripts/`.
+The command runs the root harness checks under `acceptance/` and the setup/dev/SQLx helper tooling unit tests under `scripts/`.
 
 **Sample product check:**
 
@@ -722,7 +723,7 @@ git switch -c chore/template-v0.2.0
 git merge --no-commit v0.2.0
 ```
 
-Resolve conflicts, regenerate `backend/.sqlx/` against the migrated database (see [SQLx offline cache](#sqlx-offline-cache)) instead of editing or hand-merging generated files, then finish the merge with its default message and run the product checks:
+Resolve conflicts, regenerate `backend/.sqlx/` against the migrated database with `bun run db:prepare` (see [SQLx offline cache](#sqlx-offline-cache)) instead of editing or hand-merging generated files, then finish the merge with its default message and run the product checks:
 
 ```sh
 git add -A
@@ -743,7 +744,7 @@ Release only after all checks pass on `main`, including `bun run sample-product`
 
 #### Migrations
 
-Published migrations are append-only in both repositories: never edit or delete a migration that has been applied. Add migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_description.sql`), not sequence-style suffixes, so Template and product migrations rarely collide. Template migrations that add required columns use defaults to backfill existing rows (for example, `users.password_version` defaults to `1`). SQLx 0.9 applies unapplied migrations even when their version is lower than the latest applied migration, so a Template migration older than an applied product migration still applies. Regenerate `backend/.sqlx/` after a merge or a removal.
+Published migrations are append-only in both repositories: never edit or delete a migration that has been applied. Add migrations with a real UTC timestamp to the second (`YYYYMMDDHHMMSS_description.sql`), not sequence-style suffixes, so Template and product migrations rarely collide. Template migrations that add required columns use defaults to backfill existing rows (for example, `users.password_version` defaults to `1`). SQLx 0.9 applies unapplied migrations even when their version is lower than the latest applied migration, so a Template migration older than an applied product migration still applies. Regenerate `backend/.sqlx/` with `bun run db:prepare` after a merge or a removal.
 
 #### Shared and emergency fixes
 
@@ -770,7 +771,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
    ```
    The trigger is disabled only inside the migration transaction and restored before commit, so the application gains no reusable bypass. Fresh databases apply the original Notes migration and then this removal; existing databases apply only the removal, preserving Users, custom Roles, and unrelated grants while removing built-in and custom `notes:*` grants, `notes:*` permissions, and the `notes` table. Built-in Role protection is active again immediately after the transaction.
 3. **Feature permission and UI:** add any new product permission in another product migration (insert into `permissions`, grant `admin`, and grant `member` only for ordinary permissions), register its backend route and guard in `backend/src/product/`, and configure its route, home path, permission labels, auth copy, branding, and public assets under `frontend/src/product/` and `frontend/public/`. Delete `frontend/src/product/notes/` and replace product-owned acceptance files under `acceptance/product/`.
-4. **SQLx cache:** after deleting Notes queries, regenerate the offline cache against the migrated database instead of editing generated files by hand (see [SQLx offline cache](#sqlx-offline-cache)); a clean build with `SQLX_OFFLINE=true` must pass.
+4. **SQLx cache:** after deleting Notes queries, regenerate the offline cache against the migrated database with `bun run db:prepare` and verify it with `bun run db:check` instead of editing generated files by hand (see [SQLx offline cache](#sqlx-offline-cache)); a clean build with `SQLX_OFFLINE=true` must pass.
 5. **Verify:** run the backend and frontend checks above; `/api/health`, `/api/ready`, auth, RBAC, admin, and monitoring remain working. From the repository root, `bun run sample-product` repeats this procedure in a temporary copy, regenerates the SQLx cache, and runs the sample product's backend, frontend, and root checks without touching the working tree.
 
 ## 9. Future Considerations / Roadmap

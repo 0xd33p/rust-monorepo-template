@@ -56,7 +56,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 - Rust toolchain from `rust-toolchain.toml` with `clippy` and `rustfmt`, at least the `rust-version` in `backend/Cargo.toml`
 - Docker with the Docker Compose plugin
 
-Optional: `sqlx-cli` (refreshing the offline cache and `bun run sample-product`), Playwright Chromium (`bun run acceptance`), and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
+Optional: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); required for `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Also optional: Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
 
 ### Setup
 
@@ -75,6 +75,8 @@ bun run dev
 ```
 
 Open <http://localhost:5173>. `bun run dev` starts PostgreSQL and Mailpit, the backend on <http://127.0.0.1:3000>, and the Vite dev server on <http://127.0.0.1:5173>, waits for `/api/health`, and prefixes the backend and frontend logs. The backend runs through `cargo watch -x run` when `cargo-watch` is installed and falls back to `cargo run` with a note otherwise. The API applies migrations on startup, and Vite proxies `/api` to the backend on `127.0.0.1:3000`.
+
+Local builds compile checked SQLx queries against the running development database because `backend/.env.example` sets `SQLX_OFFLINE=false`, so editing a checked query needs no prepare step. An existing `backend/.env` created earlier keeps its value because `bun run setup` never overwrites it; set `SQLX_OFFLINE=false` there for live-database compilation. On a fresh database, apply migrations with `bun run db:migrate` before the first live-database build (requires `sqlx-cli`).
 
 ### Stop and clean up
 
@@ -127,7 +129,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `SMTP_USERNAME` | Optional SMTP username; must be set together with `SMTP_PASSWORD` | unset |
 | `SMTP_PASSWORD` | Optional SMTP password; must be set together with `SMTP_USERNAME` | unset |
 | `SMTP_FROM` | Sender mailbox for password reset and email verification emails | required when SMTP is configured |
-| `SQLX_OFFLINE` | Build from committed SQLx query metadata | `true` |
+| `SQLX_OFFLINE` | Build from the committed SQLx query cache (`true`) or compile checked queries against the live database (`false`); `.env.example` sets `false` for local development while CI and `bun run sample-product` set `true` | `false` |
 
 `backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, and configure SMTP for password reset and email verification delivery. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup.
 
@@ -145,6 +147,16 @@ cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
+
+SQLx helper commands (need `sqlx-cli`, `backend/.env`, and the development database running):
+
+```sh
+bun run db:migrate
+bun run db:prepare
+bun run db:check
+```
+
+`bun run db:migrate` applies `backend/migrations/` using `DATABASE_URL` from the environment or `backend/.env`; `bun run db:prepare` applies migrations then regenerates `backend/.sqlx/` with `cargo sqlx prepare -- --all-features`; `bun run db:check` verifies the committed cache with `cargo sqlx prepare --check -- --all-features`. Each fails with actionable output when `sqlx-cli` is missing, `DATABASE_URL` is missing or invalid, or PostgreSQL is unavailable.
 
 Frontend checks:
 
