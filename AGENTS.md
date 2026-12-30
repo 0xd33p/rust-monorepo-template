@@ -8,9 +8,9 @@ Product developers focus only on product features, while the template owns infra
 
 Every change is judged against [docs/agents/quality-bar.md](docs/agents/quality-bar.md), which defines the criteria, evidence, 0–4 scoring, hard gates, and current gaps for the goal.
 
-- **Before coding:** read the quality bar, this file, and the relevant sections of `docs/ARCHITECTURE.md` and `docs/FEATURES.md`; name the criteria the change touches and the evidence you will produce for each; wire a check, linter, or test first when a rule can be enforced; choose the smallest vertical slice that leaves the repository green.
-- **While coding:** keep the default commands working and documented, never weaken a security default, test, boundary check, or published migration to make a change pass, keep template-owned and product-owned areas separate, and update the owning document in the same change.
-- **End of session:** run the applicable checks (`check:fast`, `check`, `acceptance` for UI/flow changes, `sample-product` for template, migration, tooling, or product-contract changes), review every touched criterion and record the evidence, state unmet criteria explicitly, and leave the working tree clean with processes and started containers/volumes stopped or removed.
+- **Before coding:** read the quality bar and name the criteria and evidence for the change; wire a check first when a rule can be enforced.
+- **While coding:** keep default commands working, never weaken security defaults, tests, boundaries, or published migrations, and keep template-owned and product-owned areas separate.
+- **End of session:** run the applicable checks, review touched criteria with evidence, state unmet criteria explicitly, and leave the working tree clean with started processes and containers stopped.
 
 ## General rules
 
