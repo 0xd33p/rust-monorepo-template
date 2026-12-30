@@ -17,6 +17,7 @@ test('parseIpv4Cidr validates IPv4 CIDRs and bare addresses', () => {
   })
   expect(parseIpv4Cidr('172.31.240.0/33')).toBeNull()
   expect(parseIpv4Cidr('172.31.240.0/abc')).toBeNull()
+  expect(parseIpv4Cidr('10.0.0.0/')).toBeNull()
   expect(parseIpv4Cidr('300.1.1.1/24')).toBeNull()
   expect(parseIpv4Cidr('2001:db8::/32')).toBeNull()
   expect(parseIpv4Cidr('')).toBeNull()
