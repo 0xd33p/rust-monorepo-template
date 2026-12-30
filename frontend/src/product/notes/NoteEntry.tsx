@@ -1,5 +1,12 @@
-import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+} from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
 import { isUnauthorized } from '../../api/client'
 import { deleteNote, type Note } from './api'
 import { noteErrorMessage } from './messages'
@@ -60,59 +67,75 @@ export default function NoteEntry({
   }
 
   return (
-    <li className="note-entry">
-      <div className="note-entry-header">
-        <h3>{note.title}</h3>
-        {createdLabel && (
-          <time dateTime={note.created_at}>{createdLabel}</time>
-        )}
-      </div>
-
-      {note.body && <p className="note-body">{note.body}</p>}
-
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <div className="note-actions">
-        {confirming ? (
-          <>
-            <span className="confirm-label">Xóa ghi chú này?</span>
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              onClick={handleConfirm}
-              loading={deleting}
-            >
-              {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleCancel}
-              disabled={deleting}
-            >
-              Hủy
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setConfirming(true)
-              setError(null)
-            }}
-          >
-            Xóa
-          </Button>
-        )}
-      </div>
+    <li>
+      <Card size="sm">
+        <CardHeader>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-base font-medium break-words">{note.title}</h3>
+            {createdLabel && (
+              <time
+                dateTime={note.created_at}
+                className="text-xs whitespace-nowrap text-muted-foreground"
+              >
+                {createdLabel}
+              </time>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {note.body && (
+            <p className="text-sm break-words whitespace-pre-wrap text-foreground/90">
+              {note.body}
+            </p>
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <Separator />
+          <div className="flex flex-wrap items-center gap-2">
+            {confirming ? (
+              <>
+                <span className="text-sm font-medium text-destructive">
+                  Xóa ghi chú này?
+                </span>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleConfirm}
+                  disabled={deleting}
+                  aria-busy={deleting ? true : undefined}
+                >
+                  {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleCancel}
+                  disabled={deleting}
+                >
+                  Hủy
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setConfirming(true)
+                  setError(null)
+                }}
+              >
+                Xóa
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </li>
   )
 }

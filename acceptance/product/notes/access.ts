@@ -1,9 +1,9 @@
 import type { Page } from 'playwright'
 import {
   assertCount,
+  assertEqual,
   assertPath,
   waitVisible,
-  type Scenario,
 } from '../../assertions'
 import {
   acceptancePassword,
@@ -15,51 +15,30 @@ import {
 import { registerUserViaApi } from '../../api'
 import { runSql } from '../../database'
 import {
-  assertDesignButton,
+  assertNoAdminNavigation,
+  assertSharedSignedInLayout,
   fillLoginForm,
   openApp,
+  productNavLabels,
+  signOutFromUserMenu,
   submitLogin,
   waitForSignedIn,
 } from '../../ui'
 import { signOutNotesWithLoading } from './shell'
 
-export async function assertNoAdminNavigation(page: Page): Promise<void> {
-  await assertCount(
-    page.getByRole('navigation', {
-      name: messages.adminNavLabel,
-      exact: true,
-    }),
-    0,
-    'admin navigation',
-  )
-  for (const name of [
-    messages.adminNavRoles,
-    messages.adminNavUsers,
-    messages.monitoringNav,
-  ]) {
-    await assertCount(
-      page.getByRole('link', { name, exact: true }),
-      0,
-      `admin link ${name}`,
-    )
-  }
-  await assertCount(
-    page.getByRole('button', {
-      name: messages.adminNavRoles,
-      exact: true,
-    }),
-    0,
-    'admin button',
-  )
-}
-
 export async function runProductEntryStep(
   scenario: Scenario,
   page: Page,
+  viewport: Viewport,
+  email: string,
 ): Promise<void> {
   await scenario.step(
-    'shows no admin entry in the product page',
+    'shows the shared signed-in layout without admin navigation',
     async () => {
+      await assertSharedSignedInLayout(page, viewport, {
+        email,
+        navLabels: productNavLabels(),
+      })
       await assertNoAdminNavigation(page)
     },
   )
@@ -124,17 +103,17 @@ export async function runNoAccessJourney(
         0,
         'composer heading for no-access User',
       )
-      const signOutButton = page.getByRole('button', {
-        name: messages.signOut,
-        exact: true,
+      await assertSharedSignedInLayout(page, viewport, {
+        email,
+        navLabels: productNavLabels(),
       })
-      await assertDesignButton(signOutButton, 'no-access sign out')
       await scenario.screenshot(
         page,
         `main-${viewport.label}-no-access`,
       )
       await assertNoAdminNavigation(page)
-      await signOutButton.click()
+      const response = await signOutFromUserMenu(page)
+      assertEqual(response.status(), 204, 'no-access sign out status')
       await waitVisible(
         page.getByRole('heading', {
           name: messages.loginHeading,

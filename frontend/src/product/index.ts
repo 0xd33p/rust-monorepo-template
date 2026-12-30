@@ -18,5 +18,5 @@ export const product = defineProductModule({
     registerDescription:
       'Đăng ký bằng email và mật khẩu để bắt đầu ghi chú của bạn.',
   },
-  routes: [{ path: '/notes', component: NotesPage }],
+  routes: [{ path: '/notes', label: 'Ghi chú', component: NotesPage }],
 })

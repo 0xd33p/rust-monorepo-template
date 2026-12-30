@@ -107,6 +107,9 @@ export const messages = {
   serverError: 'Máy chủ gặp sự cố. Vui lòng thử lại.',
   signOut: 'Đăng xuất',
   signOutLoading: 'Đang đăng xuất…',
+  productNavLabel: 'Điều hướng sản phẩm',
+  sidebarToggleLabel: 'Ẩn hiện thanh điều hướng',
+  userMenuLabel: 'Mở menu tài khoản',
   adminLoginHeading: 'Đăng nhập quản trị',
   adminLoginSubmit: 'Đăng nhập quản trị',
   adminLoginDescription:

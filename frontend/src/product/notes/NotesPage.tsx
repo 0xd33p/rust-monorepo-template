@@ -1,5 +1,14 @@
-import { Button } from '@0xd33p/ui'
 import { Suspense, use, useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { User } from '../../api/auth'
 import { isUnauthorized } from '../../api/client'
 import { genericApiErrorMessage } from '../../api/messages'
@@ -7,7 +16,6 @@ import { useProduct } from '../../productContext'
 import type { ProductRouteProps } from '../../routing'
 import { fetchNotes, type Note } from './api'
 import NotesScreen from './NotesScreen'
-import NotesShell from './NotesShell'
 
 type NotesResult =
   | { status: 'ready'; notes: Note[] }
@@ -50,11 +58,15 @@ function startNotesLoad(
 
 function NotesLoading() {
   return (
-    <main className="notes-main">
-      <p className="shell-loading" role="status">
+    <div
+      className="mx-auto flex w-full max-w-[1180px] flex-col gap-4"
+      aria-busy="true"
+    >
+      <p role="status" className="text-sm text-muted-foreground">
         Đang tải ghi chú…
       </p>
-    </main>
+      <Skeleton className="h-28 w-full" />
+    </div>
   )
 }
 
@@ -82,22 +94,28 @@ function NotesContent({
     return <NotesLoading />
   }
   return (
-    <main className="notes-main">
-      <section className="notes-panel" aria-labelledby="notes-error-title">
-        <div className="panel-heading">
-          <p className="eyebrow">Ghi chú</p>
-          <h1 id="notes-error-title">Không thể tải ghi chú</h1>
-        </div>
-        <p className="form-error" role="alert">
-          {result.message}
-        </p>
-        <div>
-          <Button type="button" onClick={onRetry}>
-            Thử lại
-          </Button>
-        </div>
-      </section>
-    </main>
+    <div className="mx-auto w-full max-w-2xl">
+      <Card>
+        <CardHeader>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Ghi chú
+          </p>
+          <CardTitle id="notes-error-title" role="heading" aria-level={1}>
+            Không thể tải ghi chú
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <Alert variant="destructive">
+            <AlertDescription>{result.message}</AlertDescription>
+          </Alert>
+          <div>
+            <Button type="button" onClick={onRetry}>
+              Thử lại
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
@@ -124,39 +142,31 @@ function NotesWithData({ user, onSessionExpired }: NotesWithDataProps) {
 function NotesNoAccess() {
   const product = useProduct()
   return (
-    <main className="notes-main">
-      <section className="notes-panel" aria-labelledby="no-notes-access">
-        <div className="panel-heading">
-          <p className="eyebrow">Quyền truy cập</p>
-          <h1 id="no-notes-access">
+    <div className="mx-auto w-full max-w-2xl">
+      <Card>
+        <CardHeader>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Quyền truy cập
+          </p>
+          <CardTitle id="no-notes-access" role="heading" aria-level={1}>
             Tài khoản của bạn không có quyền sử dụng {product.name}
-          </h1>
-        </div>
-        <p className="lede">
-          Hãy liên hệ quản trị viên để được cấp quyền ghi chú phù hợp.
-        </p>
-      </section>
-    </main>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CardDescription>
+            Hãy liên hệ quản trị viên để được cấp quyền ghi chú phù hợp.
+          </CardDescription>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
-export default function NotesPage({
-  user,
-  onSignedOut,
-  onSessionExpired,
-}: ProductRouteProps) {
+export default function NotesPage({ user, onSessionExpired }: ProductRouteProps) {
   const canReadNotes = user.permissions.includes('notes:read')
-  return (
-    <NotesShell
-      user={user}
-      onSignedOut={onSignedOut}
-      onSessionExpired={onSessionExpired}
-    >
-      {canReadNotes ? (
-        <NotesWithData user={user} onSessionExpired={onSessionExpired} />
-      ) : (
-        <NotesNoAccess />
-      )}
-    </NotesShell>
+  return canReadNotes ? (
+    <NotesWithData user={user} onSessionExpired={onSessionExpired} />
+  ) : (
+    <NotesNoAccess />
   )
 }

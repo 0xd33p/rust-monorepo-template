@@ -8,7 +8,7 @@ import {
 import { baseUrl } from '../../config'
 import { messages, type Viewport } from '../config'
 import {
-  assertDesignButton,
+  assertShadcnButton,
   reloadSignedIn,
   waitForAlert,
 } from '../../ui'
@@ -132,7 +132,7 @@ export async function runNotesJourneySteps(
         name: 'Xác nhận xóa',
         exact: true,
       })
-      await assertDesignButton(
+      await assertShadcnButton(
         confirmButton,
         'note confirm delete after error',
         'sm',
@@ -143,7 +143,7 @@ export async function runNotesJourneySteps(
         'note confirm enabled after error',
       )
       const cancelButton = item.getByRole('button', { name: 'Hủy', exact: true })
-      await assertDesignButton(
+      await assertShadcnButton(
         cancelButton,
         'note cancel delete after error',
         'sm',

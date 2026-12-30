@@ -35,7 +35,25 @@ export {
   assertDesignRoot,
   assertLoadingButton,
   assertShadcnButton,
+  assertShadcnDescription,
   assertShadcnField,
   assertShadcnFieldError,
 } from './design-system'
 export { waitForAlert } from './feedback'
+export {
+  assertNoAdminNavigation,
+  assertSharedSignedInLayout,
+  assertSignedInEmail,
+  closeSidebar,
+  closeUserMenu,
+  desktopSidebar,
+  mobileSidebar,
+  openSidebar,
+  openUserMenu,
+  productNavLabels,
+  productNavigation,
+  sidebarTrigger,
+  signOutFromUserMenu,
+  userMenu,
+  userMenuAction,
+} from './layout'

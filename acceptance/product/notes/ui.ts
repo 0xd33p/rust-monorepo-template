@@ -3,13 +3,13 @@ import {
   assertCount,
   assertEqual,
   assertPath,
-  assertText,
   waitVisible,
 } from '../../assertions'
 import { messages, productConfig } from '../config'
 import {
-  assertDesignButton,
   assertLoadingButton,
+  assertShadcnButton,
+  assertSignedInEmail,
   waitForSignedIn,
 } from '../../ui'
 
@@ -24,15 +24,18 @@ export async function waitForNotesSignedIn(
     page.getByRole('heading', { name: messages.notesHeading, exact: true }),
     'notes heading',
   )
-  await assertText(
-    page.getByText(email, { exact: true }),
-    email,
-    'signed-in email',
-  )
+  await assertSignedInEmail(page, email, 'signed-in email')
+}
+
+function notesList(page: Page) {
+  return page.getByRole('list', {
+    name: messages.notesListLabel,
+    exact: true,
+  })
 }
 
 export function noteItem(page: Page, title: string) {
-  return page
+  return notesList(page)
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 }
@@ -143,7 +146,7 @@ export async function confirmDeleteWithLoading(
       exact: true,
     })
     await assertLoadingButton(loadingButton, 'note delete loading button')
-    await assertDesignButton(loadingButton, 'note delete loading button', 'sm')
+    await assertShadcnButton(loadingButton, 'note delete loading button', 'sm')
     release()
     return await responsePromise
   } finally {
@@ -157,9 +160,17 @@ export async function assertEmptyNotes(page: Page): Promise<void> {
     page.getByRole('heading', { name: messages.emptyNotesHeading, exact: true }),
     'empty notes state',
   )
-  await assertCount(page.getByRole('listitem'), 0, 'visible note count')
+  await assertCount(
+    notesList(page).getByRole('listitem'),
+    0,
+    'visible note count',
+  )
 }
 
 export async function assertNoteCount(page: Page, count: number): Promise<void> {
-  await assertCount(page.getByRole('listitem'), count, 'visible note count')
+  await assertCount(
+    notesList(page).getByRole('listitem'),
+    count,
+    'visible note count',
+  )
 }

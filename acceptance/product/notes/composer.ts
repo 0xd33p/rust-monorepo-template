@@ -9,8 +9,8 @@ import {
 import { messages, type Viewport } from '../config'
 import {
   assertDescribedByText,
-  assertDesignFieldError,
   assertLoadingButton,
+  assertShadcnFieldError,
   waitForAlert,
 } from '../../ui'
 import { assertNoteCount, fillNoteForm, submitCreateNote } from './ui'
@@ -33,7 +33,7 @@ export async function runNoteComposerSteps(
     'shows design-system Notes shell and composer controls',
     async () => {
       await assertNotesShellDesignSystem(page)
-      await assertNoteComposerDesignSystem(page)
+      await assertNoteComposerDesignSystem(page, viewport.label)
     },
   )
 
@@ -58,7 +58,7 @@ export async function runNoteComposerSteps(
       .getByRole('alert')
       .filter({ hasText: messages.invalidTitle })
     await assertText(errorAlert, messages.invalidTitle, 'note title error alert')
-    await assertDesignFieldError(errorAlert, 'note title')
+    await assertShadcnFieldError(errorAlert, 'note title')
     await assertNoteCount(page, 0)
   })
 
@@ -84,7 +84,7 @@ export async function runNoteComposerSteps(
       .getByRole('alert')
       .filter({ hasText: messages.invalidBody })
     await assertText(errorAlert, messages.invalidBody, 'note body error alert')
-    await assertDesignFieldError(errorAlert, 'note body')
+    await assertShadcnFieldError(errorAlert, 'note body')
     await assertNoteCount(page, 0)
   })
 

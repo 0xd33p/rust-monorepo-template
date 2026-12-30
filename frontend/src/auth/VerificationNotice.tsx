@@ -1,5 +1,6 @@
-import { Button } from '@0xd33p/ui'
 import { useCallback, useRef, useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { resendVerification } from '../api/auth'
 import { isUnauthorized } from '../api/client'
 import {
@@ -11,8 +12,6 @@ import {
   resendVerificationErrorMessage,
 } from './messages'
 import { RESEND_COOLDOWN_MS } from './verification'
-import './auth.css'
-import './verification-notice.css'
 
 interface VerificationNoticeProps {
   email: string
@@ -81,22 +80,22 @@ export default function VerificationNotice({
   return (
     <section
       ref={handleLayoutRef}
-      className="auth-notice verification-notice"
       aria-label={VERIFICATION_NOTICE_LABEL}
+      className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/60 px-4 py-3 md:px-6"
     >
-      <div className="verification-notice-body">
-        <p className="verification-notice-copy">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-sm font-medium text-foreground">
           {VERIFICATION_NOTICE_MESSAGE}
         </p>
         {outcome?.kind === 'sent' && (
-          <p className="verification-notice-status" role="status">
+          <p role="status" className="text-sm text-muted-foreground">
             {RESEND_VERIFICATION_SENT_MESSAGE}
           </p>
         )}
         {outcome?.kind === 'error' && (
-          <p className="form-error verification-notice-error" role="alert">
-            {outcome.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{outcome.message}</AlertDescription>
+          </Alert>
         )}
       </div>
       <Button
@@ -104,8 +103,8 @@ export default function VerificationNotice({
         variant="secondary"
         size="sm"
         onClick={handleResend}
-        loading={submitting}
         disabled={submitting || coolingDown}
+        aria-busy={submitting ? true : undefined}
       >
         {submitting
           ? RESEND_VERIFICATION_SENDING_LABEL

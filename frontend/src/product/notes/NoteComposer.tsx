@@ -1,5 +1,15 @@
-import { Button, Field, Input, Textarea } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { isUnauthorized } from '../../api/client'
 import { createNote, type Note } from './api'
 import { noteErrorMessage } from './messages'
@@ -58,52 +68,67 @@ export default function NoteComposer({
   }
 
   return (
-    <form className="note-form" onSubmit={handleSubmit} noValidate>
-      {formError && (
-        <p className="form-error" role="alert">
-          {formError}
-        </p>
-      )}
-
-      <Field
-        id="note-title"
-        label="Tiêu đề"
-        description="Từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối."
-        error={
-          fieldErrors.title ? (
-            <span role="alert">{fieldErrors.title}</span>
-          ) : undefined
-        }
-      >
-        <Input
-          name="title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          autoComplete="off"
-        />
-      </Field>
-
-      <Field
-        id="note-body"
-        label="Nội dung"
-        description="Tối đa 10.000 ký tự. Nội dung có thể để trống."
-        error={
-          fieldErrors.body ? (
-            <span role="alert">{fieldErrors.body}</span>
-          ) : undefined
-        }
-      >
-        <Textarea
-          name="body"
-          rows={7}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-        />
-      </Field>
-
-      <Button type="submit" loading={submitting}>
-        {submitting ? 'Đang lưu…' : 'Tạo ghi chú'}
-      </Button>
+    <form onSubmit={handleSubmit} noValidate>
+      <FieldGroup>
+        {formError && (
+          <Alert variant="destructive">
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
+        <Field data-invalid={fieldErrors.title ? true : undefined}>
+          <FieldLabel htmlFor="note-title">Tiêu đề</FieldLabel>
+          <Input
+            id="note-title"
+            name="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            autoComplete="off"
+            aria-invalid={fieldErrors.title ? true : undefined}
+            aria-describedby={
+              fieldErrors.title
+                ? 'note-title-description note-title-error'
+                : 'note-title-description'
+            }
+          />
+          <FieldDescription id="note-title-description">
+            Từ 1 đến 120 ký tự sau khi bỏ khoảng trắng đầu và cuối.
+          </FieldDescription>
+          {fieldErrors.title && (
+            <FieldError id="note-title-error">{fieldErrors.title}</FieldError>
+          )}
+        </Field>
+        <Field data-invalid={fieldErrors.body ? true : undefined}>
+          <FieldLabel htmlFor="note-body">Nội dung</FieldLabel>
+          <Textarea
+            id="note-body"
+            name="body"
+            rows={7}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            aria-invalid={fieldErrors.body ? true : undefined}
+            aria-describedby={
+              fieldErrors.body
+                ? 'note-body-description note-body-error'
+                : 'note-body-description'
+            }
+          />
+          <FieldDescription id="note-body-description">
+            Tối đa 10.000 ký tự. Nội dung có thể để trống.
+          </FieldDescription>
+          {fieldErrors.body && (
+            <FieldError id="note-body-error">{fieldErrors.body}</FieldError>
+          )}
+        </Field>
+        <Field>
+          <Button
+            type="submit"
+            disabled={submitting}
+            aria-busy={submitting ? true : undefined}
+          >
+            {submitting ? 'Đang lưu…' : 'Tạo ghi chú'}
+          </Button>
+        </Field>
+      </FieldGroup>
     </form>
   )
 }

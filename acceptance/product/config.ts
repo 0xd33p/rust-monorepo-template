@@ -14,6 +14,9 @@ export const productConfig = {
   logo: '/logo-square-light.svg',
   homePath: '/notes',
   homeLinkLabel: 'Về Sổ ghi chú',
+  routeLabels: {
+    '/notes': 'Ghi chú',
+  },
   permissionCodes: [
     'notes:create',
     'notes:delete',
@@ -36,6 +39,8 @@ export const productConfig = {
 
 export const messages = {
   ...templateMessages,
+  notesNavLabel: 'Ghi chú',
+  notesListLabel: 'Danh sách ghi chú',
   notesHeading: 'Tạo ghi chú',
   notesTitleLabel: 'Tiêu đề',
   notesTitleHint:

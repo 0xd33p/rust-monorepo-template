@@ -1,6 +1,5 @@
 import type { Note } from './api'
 import NoteEntry from './NoteEntry'
-import './note-list.css'
 
 interface NoteListProps {
   notes: Note[]
@@ -15,9 +14,9 @@ export default function NoteList({
 }: NoteListProps) {
   if (notes.length === 0) {
     return (
-      <div className="empty-state">
-        <h3>Chưa có ghi chú nào</h3>
-        <p className="lede">
+      <div className="flex flex-col gap-2 rounded-lg border border-dashed p-6">
+        <h3 className="text-base font-medium">Chưa có ghi chú nào</h3>
+        <p className="text-sm text-muted-foreground">
           Hãy tạo ghi chú đầu tiên bằng biểu mẫu tạo ghi chú.
         </p>
       </div>
@@ -25,7 +24,10 @@ export default function NoteList({
   }
 
   return (
-    <ul className="notes-list">
+    <ul
+      className="flex list-none flex-col gap-3 p-0"
+      aria-label="Danh sách ghi chú"
+    >
       {notes.map((note) => (
         <NoteEntry
           key={note.id}

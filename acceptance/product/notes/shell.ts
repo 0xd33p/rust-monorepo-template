@@ -6,7 +6,11 @@ import {
   waitVisible,
 } from '../../assertions'
 import { messages } from '../config'
-import { assertLoadingButton } from '../../ui'
+import {
+  assertLoadingButton,
+  openUserMenu,
+  userMenuAction,
+} from '../../ui'
 
 export async function failSignOutWithLoading(page: Page): Promise<Response> {
   let release: () => void = () => undefined
@@ -31,20 +35,16 @@ export async function failSignOutWithLoading(page: Page): Promise<Response> {
     await route.continue()
   })
   try {
+    await openUserMenu(page)
     const responsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === '/api/auth/logout',
     )
-    await page
-      .getByRole('button', { name: messages.signOut, exact: true })
-      .click()
+    await userMenuAction(page, messages.signOut).click()
     await assertLoadingButton(
-      page.getByRole('button', {
-        name: messages.signOutLoading,
-        exact: true,
-      }),
-      'notes sign out loading button',
+      userMenuAction(page, messages.signOutLoading),
+      'notes sign out loading menu item',
     )
     release()
     const response = await responsePromise
@@ -68,20 +68,16 @@ export async function signOutNotesWithLoading(page: Page): Promise<void> {
     await route.continue()
   })
   try {
+    await openUserMenu(page)
     const responsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === '/api/auth/logout',
     )
-    await page
-      .getByRole('button', { name: messages.signOut, exact: true })
-      .click()
+    await userMenuAction(page, messages.signOut).click()
     await assertLoadingButton(
-      page.getByRole('button', {
-        name: messages.signOutLoading,
-        exact: true,
-      }),
-      'notes sign out loading button',
+      userMenuAction(page, messages.signOutLoading),
+      'notes sign out loading menu item',
     )
     release()
     const response = await responsePromise

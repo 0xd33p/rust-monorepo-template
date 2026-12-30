@@ -2,8 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
-  assertFontWeight,
   assertPath,
   assertText,
   waitVisible,
@@ -14,8 +12,15 @@ import { baseUrl, messages, type Viewport } from '../../config'
 import { runSql } from '../../database'
 import { productConfig } from '../../product/config'
 import {
+  assertShadcnButton,
+  assertShadcnField,
+  assertSharedSignedInLayout,
+  assertSignedInEmail,
   fillAdminLoginForm,
   openAdminPortal,
+  openSidebar,
+  productNavLabels,
+  productNavigation,
   submitAdminLogin,
   waitForAdminArea,
 } from '../../ui'
@@ -85,11 +90,13 @@ export async function openChangeScreenFromNotes(
       })
       await page.waitForURL((url) => url.pathname === productConfig.homePath)
       assertPath(page, productConfig.homePath, 'change password notes home')
-      await waitVisible(
-        page.getByText(email, { exact: true }),
+      await assertSignedInEmail(
+        page,
+        email,
         'change password signed-in email',
       )
-      const link = page.getByRole('link', {
+      await openSidebar(page)
+      const link = productNavigation(page).getByRole('link', {
         name: messages.changeLink,
         exact: true,
       })
@@ -110,6 +117,10 @@ export async function openChangeScreenFromNotes(
         messages.changeDescription,
         'change password description',
       )
+      await assertSharedSignedInLayout(page, viewport, {
+        email,
+        navLabels: productNavLabels(),
+      })
 
       const currentInput = page.getByLabel(messages.changeCurrentLabel, {
         exact: true,
@@ -123,12 +134,17 @@ export async function openChangeScreenFromNotes(
       await waitVisible(currentInput, 'change current password input')
       await waitVisible(newInput, 'change new password input')
       await waitVisible(confirmInput, 'change confirm password input')
-      for (const [input, label] of [
-        [currentInput, 'change current password'],
-        [newInput, 'change new password'],
-        [confirmInput, 'change confirm password'],
+      for (const [input, labelText, label] of [
+        [currentInput, messages.changeCurrentLabel, 'change current password'],
+        [newInput, messages.changeNewLabel, 'change new password'],
+        [confirmInput, messages.changeConfirmLabel, 'change confirm password'],
       ] as const) {
-        await assertFontSize(input, '15px', `${label} design-system size`)
+        await assertShadcnField(
+          input,
+          page.getByText(labelText, { exact: true }),
+          label,
+          viewport.label,
+        )
         assertEqual(
           await input.getAttribute('aria-required'),
           'true',
@@ -158,8 +174,7 @@ export async function openChangeScreenFromNotes(
         name: messages.changeSubmit,
         exact: true,
       })
-      await assertFontSize(submit, '17px', 'change submit design-system size')
-      await assertFontWeight(submit, '700', 'change submit design-system weight')
+      await assertShadcnButton(submit, 'change submit')
       await scenario.screenshot(
         page,
         `auth-${viewport.label}-change-password`,

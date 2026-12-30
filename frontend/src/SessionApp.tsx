@@ -19,7 +19,7 @@ import SessionErrorScreen from './auth/SessionErrorScreen'
 import { loadInitialState, type AppState } from './bootstrap'
 import { useProduct } from './productContext'
 import SetupScreen from './setup/SetupScreen'
-import SignedInLayout from './SignedInLayout'
+import SignedInLayout from './layout/SignedInLayout'
 
 interface SessionAppProps {
   initialState: AppState
@@ -237,6 +237,7 @@ export default function SessionApp({ initialState }: SessionAppProps) {
         element={
           <SignedInLayout
             user={state.user}
+            onSignedOut={handleSignedOut}
             onSessionExpired={handleSessionExpired}
           />
         }

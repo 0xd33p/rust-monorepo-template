@@ -9,6 +9,13 @@ export interface ProductRouteProps {
 
 export interface ProductRouteDefinition {
   readonly path: string
+  readonly label: string
+  readonly component: ComponentType<ProductRouteProps>
+}
+
+export interface ProductRouteInput {
+  readonly path: string
+  readonly label?: string
   readonly component: ComponentType<ProductRouteProps>
 }
 
@@ -25,6 +32,10 @@ export interface ProductModule {
   readonly permissionLabels: Readonly<Record<string, string>>
   readonly authCopy: ProductAuthCopy
   readonly routes: readonly ProductRouteDefinition[]
+}
+
+export interface ProductModuleInput extends Omit<ProductModule, 'routes'> {
+  readonly routes: readonly ProductRouteInput[]
 }
 
 const reservedPrefixes = [
@@ -58,7 +69,7 @@ function requireText(value: string, field: string): string {
   return value
 }
 
-export function defineProductModule(product: ProductModule): ProductModule {
+export function defineProductModule(product: ProductModuleInput): ProductModule {
   const routes: ProductRouteDefinition[] = []
   const paths = new Set<string>()
   for (const route of product.routes) {
@@ -73,8 +84,9 @@ export function defineProductModule(product: ProductModule): ProductModule {
     if (paths.has(route.path)) {
       throw new Error(`Duplicate product route ${route.path}`)
     }
+    const label = requireText(route.label ?? '', `route ${route.path} label`)
     paths.add(route.path)
-    routes.push(Object.freeze({ ...route }))
+    routes.push(Object.freeze({ ...route, label }))
   }
   if (!paths.has(product.homePath)) {
     throw new Error(
