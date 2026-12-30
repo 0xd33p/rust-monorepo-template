@@ -18,6 +18,7 @@
     "db:check": "bun run scripts/db.ts check",
     "acceptance": "bun run acceptance/run.ts",
     "sample-product": "bun run acceptance/sample-product/run.ts",
+    "benchmark": "bun run scripts/benchmark.ts",
     "test": "bun test acceptance scripts"
   },
   "devDependencies": {
