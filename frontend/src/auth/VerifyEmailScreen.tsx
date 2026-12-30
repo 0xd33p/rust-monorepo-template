@@ -1,14 +1,21 @@
 import { Suspense, use, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { fetchCurrentUser, verifyEmail, type User } from '../api/auth'
 import { useProduct } from '../productContext'
+import AuthLayout from './AuthLayout'
+import { AuthFormError, AuthNotice } from './auth-ui'
 import {
   INVALID_VERIFICATION_LINK_MESSAGE,
   VERIFICATION_SUCCESS_MESSAGE,
 } from './messages'
 import { verifyAndRefreshUser, type VerificationOutcome } from './verify-email'
 import { verifyTokenFromHash } from './verify-token'
-import './auth.css'
 
 const inFlightVerifications = new Map<string, Promise<VerificationOutcome>>()
 
@@ -44,22 +51,31 @@ interface CardProps {
 }
 
 function VerificationCard({ linkTo, linkLabel, children }: CardProps) {
-  const product = useProduct()
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="verify-email-title">
-        <header className="auth-card-header">
-          <p className="eyebrow">{product.name}</p>
-          <h1 id="verify-email-title">Xác minh email</h1>
-        </header>
-        <div className="auth-form">{children}</div>
-        <p className="auth-switch">
-          <a className="auth-link" href={linkTo}>
-            {linkLabel}
-          </a>
-        </p>
-      </section>
-    </main>
+    <AuthLayout labelledBy="verify-email-title">
+      <Card>
+        <CardHeader>
+          <CardTitle
+            id="verify-email-title"
+            role="heading"
+            aria-level={1}
+          >
+            Xác minh email
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {children}
+          <p className="text-center text-sm text-muted-foreground">
+            <a
+              href={linkTo}
+              className="underline underline-offset-4 hover:text-foreground"
+            >
+              {linkLabel}
+            </a>
+          </p>
+        </CardContent>
+      </Card>
+    </AuthLayout>
   )
 }
 
@@ -77,18 +93,14 @@ function OutcomeCard({
         linkTo={product.homePath}
         linkLabel={`Tiếp tục tới ${product.name}`}
       >
-        <p className="auth-notice" role="status">
-          {VERIFICATION_SUCCESS_MESSAGE}
-        </p>
+        <AuthNotice>{VERIFICATION_SUCCESS_MESSAGE}</AuthNotice>
       </VerificationCard>
     )
   }
   if (outcome.status === 'verified_signed_out') {
     return (
       <VerificationCard linkTo="/login" linkLabel="Đăng nhập">
-        <p className="auth-notice" role="status">
-          {VERIFICATION_SUCCESS_MESSAGE}
-        </p>
+        <AuthNotice>{VERIFICATION_SUCCESS_MESSAGE}</AuthNotice>
       </VerificationCard>
     )
   }
@@ -101,9 +113,7 @@ function OutcomeCard({
       linkTo={signedIn ? product.homePath : '/login'}
       linkLabel={signedIn ? `Về ${product.name}` : 'Quay lại đăng nhập'}
     >
-      <p className="form-error" role="alert">
-        {message}
-      </p>
+      <AuthFormError>{message}</AuthFormError>
     </VerificationCard>
   )
 }
@@ -139,9 +149,7 @@ function VerifyingRoute({
           linkTo={signedIn ? product.homePath : '/login'}
           linkLabel={signedIn ? `Về ${product.name}` : 'Quay lại đăng nhập'}
         >
-          <p className="auth-notice" role="status">
-            Đang xác minh email…
-          </p>
+          <AuthNotice>Đang xác minh email…</AuthNotice>
         </VerificationCard>
       }
     >
@@ -164,9 +172,7 @@ export default function VerifyEmailScreen({
         linkTo={signedIn ? product.homePath : '/login'}
         linkLabel={signedIn ? `Về ${product.name}` : 'Quay lại đăng nhập'}
       >
-        <p className="form-error" role="alert">
-          {INVALID_VERIFICATION_LINK_MESSAGE}
-        </p>
+        <AuthFormError>{INVALID_VERIFICATION_LINK_MESSAGE}</AuthFormError>
       </VerificationCard>
     )
   }

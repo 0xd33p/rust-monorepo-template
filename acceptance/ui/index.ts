@@ -1,30 +1,30 @@
 export {
-  clickSetupSubmit,
+  openAdminPortal,
+  fillAdminLoginForm,
+  submitAdminLogin,
+  waitForAdminArea,
+  signInAtAdminPortal,
+  adminSignOut,
+} from './admin'
+export {
   fillLoginForm,
   fillRegisterForm,
   fillSetupForm,
   openApp,
   openRegister,
   openSetup,
-  registerAndWait,
   reloadSignedIn,
   submitLogin,
   submitRegister,
   submitSetup,
+  clickSetupSubmit,
   switchToLogin,
   switchToRegister,
   waitForSignedIn,
+  registerAndWait,
 } from './auth'
 export {
-  adminSignOut,
-  fillAdminLoginForm,
-  openAdminPortal,
-  signInAtAdminPortal,
-  submitAdminLogin,
-  waitForAdminArea,
-} from './admin'
-export { waitForAlert } from './feedback'
-export {
+  assertCenteredAuthCard,
   assertDescribedByText,
   assertDesignButton,
   assertDesignCheckboxLabel,
@@ -33,4 +33,9 @@ export {
   assertDesignFieldError,
   assertDesignRoot,
   assertLoadingButton,
+  assertNoSocialButtons,
+  assertShadcnButton,
+  assertShadcnField,
+  assertShadcnFieldError,
 } from './design-system'
+export { waitForAlert } from './feedback'

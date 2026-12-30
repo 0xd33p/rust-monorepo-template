@@ -37,19 +37,7 @@
     gap: 8px;
   }
 
-  .requirements {
-    margin: 0;
-    padding: 12px 14px 12px 32px;
-    border-radius: 12px;
-    color: #4d6154;
-    background: #f5f8f5;
-    font-size: 0.86rem;
-    line-height: 1.5;
-  }
 
-  .requirements li + li {
-    margin-top: 4px;
-  }
 
   .auth-notice {
     padding: 11px 13px;
@@ -73,11 +61,6 @@
     text-align: center;
   }
 
-  .auth-forgot {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: -8px;
-  }
 
   .auth-link {
     color: #1c6b45;
@@ -85,13 +68,7 @@
     text-decoration: underline;
   }
 
-  .session-error .lede {
-    margin-bottom: 24px;
-  }
 
-  .session-error-action {
-    display: grid;
-  }
 
   @media (max-width: 640px) {
     .auth-page {

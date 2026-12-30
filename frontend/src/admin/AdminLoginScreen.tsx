@@ -1,11 +1,25 @@
-import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import type { User } from '../api/auth'
+import AuthLayout from '../auth/AuthLayout'
+import { AuthFormError, AuthNotice } from '../auth/auth-ui'
 import { useProduct } from '../productContext'
-import '../auth/auth.css'
 import { adminLoginErrorMessage } from './messages'
 import { signInAdmin } from './session'
-import './styles/login.css'
 
 interface AdminLoginScreenProps {
   notice?: string
@@ -40,61 +54,76 @@ export default function AdminLoginScreen({
   }
 
   return (
-    <main className="auth-page admin-login-page">
-      <section className="auth-card" aria-labelledby="admin-login-title">
-        <header className="auth-card-header">
-          <p className="eyebrow">Khu vực quản trị</p>
-          <h1 id="admin-login-title">Đăng nhập quản trị</h1>
-          <p className="lede">
+    <AuthLayout
+      labelledBy="admin-login-title"
+      brandLabel="Khu vực quản trị"
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle
+            id="admin-login-title"
+            role="heading"
+            aria-level={1}
+          >
+            Đăng nhập quản trị
+          </CardTitle>
+          <CardDescription>
             Nhập lại email và mật khẩu để mở khu vực quản trị hệ thống.
-          </p>
-          {notice && (
-            <p className="auth-notice" role="status">
-              {notice}
-            </p>
-          )}
-        </header>
-
-        <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          {formError && (
-            <p className="form-error" role="alert">
-              {formError}
-            </p>
-          )}
-
-          <Field id="admin-email" label="Email">
-            <Input
-              name="admin-email"
-              type="email"
-              autoComplete="email"
-              aria-required="true"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </Field>
-
-          <Field id="admin-password" label="Mật khẩu">
-            <Input
-              name="admin-password"
-              type="password"
-              autoComplete="current-password"
-              aria-required="true"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </Field>
-
-          <Button type="submit" size="lg" loading={submitting}>
-            {submitting ? 'Đang đăng nhập…' : 'Đăng nhập quản trị'}
-          </Button>
-        </form>
-
-        <p className="auth-switch">
-          <a className="admin-back-link" href={product.homePath}>
-            Về {product.name}
-          </a>
-        </p>
-      </section>
-    </main>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {notice && <AuthNotice>{notice}</AuthNotice>}
+          <form onSubmit={handleSubmit} noValidate>
+            <FieldGroup>
+              {formError && <AuthFormError>{formError}</AuthFormError>}
+              <Field>
+                <FieldLabel htmlFor="admin-email">Email</FieldLabel>
+                <Input
+                  id="admin-email"
+                  name="admin-email"
+                  type="email"
+                  autoComplete="email"
+                  aria-required="true"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="admin-password">Mật khẩu</FieldLabel>
+                <Input
+                  id="admin-password"
+                  name="admin-password"
+                  type="password"
+                  autoComplete="current-password"
+                  aria-required="true"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </Field>
+              <Field>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={submitting}
+                  aria-busy={submitting ? true : undefined}
+                >
+                  {submitting
+                    ? 'Đang đăng nhập…'
+                    : 'Đăng nhập quản trị'}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+          <FieldDescription className="text-center">
+            <a
+              href={product.homePath}
+              className="underline underline-offset-4 hover:text-foreground"
+            >
+              Về {product.name}
+            </a>
+          </FieldDescription>
+        </CardContent>
+      </Card>
+    </AuthLayout>
   )
 }

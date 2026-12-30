@@ -1,12 +1,26 @@
-import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { forgotPassword } from '../api/auth'
-import { useProduct } from '../productContext'
+import AuthLayout from './AuthLayout'
+import { AuthFieldError, AuthFormError, AuthNotice } from './auth-ui'
 import { isValidEmail } from './email'
 import { applyFieldError } from './form-errors'
 import { forgotPasswordErrorMessage } from './messages'
-import './auth.css'
 
 interface FormErrors {
   email?: string
@@ -18,7 +32,6 @@ export default function ForgotPasswordScreen() {
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
-  const product = useProduct()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -53,60 +66,76 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="forgot-password-title">
-        <header className="auth-card-header">
-          <p className="eyebrow">{product.name}</p>
-          <h1 id="forgot-password-title">Quên mật khẩu</h1>
-          <p className="lede">
+    <AuthLayout labelledBy="forgot-password-title">
+      <Card>
+        <CardHeader>
+          <CardTitle
+            id="forgot-password-title"
+            role="heading"
+            aria-level={1}
+          >
+            Quên mật khẩu
+          </CardTitle>
+          <CardDescription>
             Nhập email của bạn để nhận liên kết đặt lại mật khẩu.
-          </p>
-        </header>
-
-        {sent ? (
-          <p className="auth-notice" role="status">
-            Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật
-            khẩu. Vui lòng kiểm tra hộp thư của bạn.
-          </p>
-        ) : (
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {errors.form && (
-              <p className="form-error" role="alert">
-                {errors.form}
-              </p>
-            )}
-
-            <Field
-              id="email"
-              label="Email"
-              error={
-                errors.email ? (
-                  <span role="alert">{errors.email}</span>
-                ) : undefined
-              }
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {sent ? (
+            <AuthNotice>
+              Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật
+              khẩu. Vui lòng kiểm tra hộp thư của bạn.
+            </AuthNotice>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate>
+              <FieldGroup>
+                {errors.form && <AuthFormError>{errors.form}</AuthFormError>}
+                <Field data-invalid={errors.email ? true : undefined}>
+                  <FieldLabel htmlFor="email">Email</FieldLabel>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    aria-required="true"
+                    aria-invalid={errors.email ? true : undefined}
+                    aria-describedby={
+                      errors.email ? 'email-error' : undefined
+                    }
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                  {errors.email && (
+                    <AuthFieldError id="email-error">
+                      {errors.email}
+                    </AuthFieldError>
+                  )}
+                </Field>
+                <Field>
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={submitting}
+                    aria-busy={submitting ? true : undefined}
+                  >
+                    {submitting
+                      ? 'Đang gửi…'
+                      : 'Gửi liên kết đặt lại mật khẩu'}
+                  </Button>
+                </Field>
+              </FieldGroup>
+            </form>
+          )}
+          <FieldDescription className="text-center">
+            <Link
+              to="/login"
+              className="underline underline-offset-4 hover:text-foreground"
             >
-              <Input
-                name="email"
-                type="email"
-                autoComplete="email"
-                aria-required="true"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </Field>
-
-            <Button type="submit" size="lg" loading={submitting}>
-              {submitting ? 'Đang gửi…' : 'Gửi liên kết đặt lại mật khẩu'}
-            </Button>
-          </form>
-        )}
-
-        <p className="auth-switch">
-          <Link className="auth-link" to="/login">
-            Quay lại đăng nhập
-          </Link>
-        </p>
-      </section>
-    </main>
+              Quay lại đăng nhập
+            </Link>
+          </FieldDescription>
+        </CardContent>
+      </Card>
+    </AuthLayout>
   )
 }
