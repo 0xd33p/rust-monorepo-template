@@ -9,8 +9,8 @@ import {
   resolveDatabaseUrl,
   runDatabaseTask,
   sqlxCommands,
+  sqlxInstallCommand,
 } from './sqlx'
-import { sqlxInstallCommand } from './optional-tools'
 
 test('parseDbTask accepts only the three documented tasks', () => {
   expect(parseDbTask('migrate')).toBe('migrate')
