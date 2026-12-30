@@ -39,6 +39,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 | 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, shadcn Chart (Recharts) history charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, merge-based update pull requests, and `bun run init` to remove the Notes sample, add a working Vietnamese starter feature, and regenerate the SQLx cache (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
+| 🧩 Feature scaffold | `bun run feature:new <slug> [--label <label>]` scaffolds a complete product slice across the backend module, append-only permission migration, backend test, frontend page and route labels, and acceptance config without touching template-owned files |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
@@ -85,6 +86,49 @@ Local builds compile checked SQLx queries against the running development databa
 ### Stop and clean up
 
 Press Ctrl+C to stop the backend and frontend; `bun run dev` stops the app processes it started and leaves PostgreSQL and Mailpit running. Stop those services with `docker compose down`, or remove the PostgreSQL data volume with `docker compose down -v`.
+
+## 🧩 Your first feature
+
+Create a complete feature slice from the repository root after `bun run setup`:
+
+```sh
+bun run feature:new invoices --label "Hóa đơn"
+```
+
+`bun run feature:new <slug> [--label <label>]` validates a lowercase slug, derives the route `/invoices` and permission `invoices:read` (labels default from the slug when `--label` is omitted), rejects invalid, reserved, or already registered slugs before changing any file, prints the changed files and next steps, and leaves the changes uncommitted for review. It writes only product-owned areas and one new append-only migration:
+
+1. **Backend product module** (`backend/src/product/`): a permission-guarded `GET` route recording its database operation in monitoring with a runtime query (no `backend/.sqlx/` change), plus permission, database-operation, and route registrations.
+2. **Product migration** (`backend/migrations/`): a new UTC second-precision timestamped migration inserting the permission and granting it to `admin` and `member`; published migrations are never edited.
+3. **Product backend test** (`backend/tests/product/`): a route test wired into the product test target, proving anonymous denial, member access, and missing-permission denial.
+4. **Frontend product module** (`frontend/src/product/`): a page using `ProductRouteProps` and `useProduct`, registered with its required navigation label and Vietnamese permission label while existing routes, labels, and auth copy stay intact.
+5. **Product acceptance config** (`acceptance/product/`): the route label, permission code, and permission label added so browser acceptance stays aligned.
+
+The product contract is small: the backend exports `routes`, `ProductPermission`, `ProductDatabaseOperation`, and permission wrapper types from `backend/src/product/`; migrations grant product permissions; and the frontend registers pages and Vietnamese labels through `defineProductModule`. `bun run feature:new` uses the shared generator, for example:
+
+```sql
+insert into permissions (code, description)
+values ('invoices:read', 'Read invoices');
+
+insert into role_permissions (role_id, permission_code)
+select id, 'invoices:read' from roles where key in ('admin', 'member');
+```
+
+```ts
+permissionLabels: { 'invoices:read': 'Xem hóa đơn' },
+routes: [{ path: '/invoices', label: 'Hóa đơn', component: InvoicesPage }],
+```
+
+Fast checks after the scaffold:
+
+```sh
+bun run db:migrate
+cd backend && cargo test --all-features --test product
+cd frontend && bun run test
+cd frontend && bun run lint && bun run typecheck && bun run build
+bun run test
+```
+
+Authentication, RBAC with built-in and custom roles, the `/admin` portal, monitoring, and request security are template-owned and included without product setup; a product feature only owns the slice above. See [Downstream products](docs/ARCHITECTURE.md#downstream-products) for ownership, migrations, and update rules.
 
 ## 🧬 Downstream products
 

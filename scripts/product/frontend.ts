@@ -34,7 +34,7 @@ function productModuleFields(spec: ProductSpec): ProductModuleFields {
   }
 }
 
-function productPageSource(spec: ProductSpec): string {
+export function productPageSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `import { Button } from '@/components/ui/button'
 import { logout } from '../api/auth'

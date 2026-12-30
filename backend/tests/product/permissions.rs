@@ -15,8 +15,16 @@ async fn seeded_member_role_grants_the_notes_permissions(pool: PgPool) {
     .await
     .expect("member permissions");
 
-    assert_eq!(
-        member,
-        vec!["notes:create", "notes:delete", "notes:read", "notes:update",]
-    );
+    for permission in ["notes:create", "notes:delete", "notes:read", "notes:update"] {
+        assert!(
+            member.contains(&permission.to_owned()),
+            "member should receive {permission}"
+        );
+    }
+    for denied in ["roles:manage", "monitoring:read"] {
+        assert!(
+            !member.contains(&denied.to_owned()),
+            "member must not receive {denied}"
+        );
+    }
 }

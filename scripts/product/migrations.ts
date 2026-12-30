@@ -48,6 +48,34 @@ function latestStamp(names: string[]): number {
   return latest
 }
 
+function nextMigrationBaseSeconds(
+  existingMigrations: string[],
+  now: Date,
+  reservedMigrations: string[],
+): number {
+  const latest = Math.max(
+    latestStamp(existingMigrations),
+    latestStamp(reservedMigrations),
+  )
+  return Math.max(Math.floor(now.getTime() / 1000), latest + 1)
+}
+
+export function nextMigrationVersion(
+  existingMigrations: string[],
+  now: Date,
+  reservedMigrations: string[] = existingMigrations,
+): string {
+  return utcStamp(
+    new Date(
+      nextMigrationBaseSeconds(
+        existingMigrations,
+        now,
+        reservedMigrations,
+      ) * 1000,
+    ),
+  )
+}
+
 export function nextMigrationVersions(
   existingMigrations: string[],
   now: Date,
@@ -60,11 +88,11 @@ export function nextMigrationVersions(
       templateVersion = match[1]
     }
   }
-  const latest = Math.max(
-    latestStamp(existingMigrations),
-    latestStamp(reservedMigrations),
+  const base = nextMigrationBaseSeconds(
+    existingMigrations,
+    now,
+    reservedMigrations,
   )
-  const base = Math.max(Math.floor(now.getTime() / 1000), latest + 1)
   return {
     templateVersion,
     removalVersion: utcStamp(new Date(base * 1000)),

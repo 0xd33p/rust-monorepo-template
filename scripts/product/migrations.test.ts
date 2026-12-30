@@ -8,6 +8,7 @@ import {
   assertMigrationOrder,
   isMigrationPath,
   migrationRelativePath,
+  nextMigrationVersion,
   nextMigrationVersions,
   utcStamp,
 } from './migrations'
@@ -51,6 +52,26 @@ test('nextMigrationVersions stays strictly newer than previous and reserved migr
   )
   expect(ahead.removalVersion).toBe('20260105123456')
   expect(ahead.featureVersion).toBe('20260105123457')
+})
+
+test('nextMigrationVersion returns one strictly newer second-precision stamp', () => {
+  const existing = [
+    '20260101000000_template.sql',
+    '20260103000000_later.sql',
+  ]
+  expect(nextMigrationVersion(existing, new Date('2026-01-02T00:00:00Z'))).toBe(
+    '20260103000001',
+  )
+  expect(nextMigrationVersion(existing, new Date('2026-01-05T12:34:56Z'))).toBe(
+    '20260105123456',
+  )
+  expect(
+    nextMigrationVersion(
+      ['20260101000000_template.sql'],
+      new Date('2026-01-01T00:00:00Z'),
+      ['20260102000000_late_template.sql'],
+    ),
+  ).toBe('20260102000001')
 })
 
 test('assertMigrationOrder rejects unordered or colliding product migrations', () => {

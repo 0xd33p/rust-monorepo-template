@@ -10,7 +10,7 @@ export function notesRemovalMigrationTestSource(
     'roles:manage',
   ].sort()
   const adminGrantLines = adminGrants
-    .map((code) => `            "${code}".to_owned(),`)
+    .map((code) => `        "${code}".to_owned(),`)
     .join('\n')
   return `use sqlx::PgPool;
 use uuid::Uuid;
@@ -184,12 +184,15 @@ async fn upgrading_preserves_users_roles_and_unrelated_grants(pool: PgPool) {
     .fetch_all(&pool)
     .await
     .expect("admin grants");
-    assert_eq!(
-        admin_grants,
-        vec![
+    let expected_admin_grants = vec![
 ${adminGrantLines}
-        ]
-    );
+    ];
+    for expected in &expected_admin_grants {
+        assert!(
+            admin_grants.contains(expected),
+            "admin should receive {expected}"
+        );
+    }
 
     let member_grants: Vec<String> = sqlx::query_scalar(
         r#"
@@ -203,7 +206,13 @@ ${adminGrantLines}
     .fetch_all(&pool)
     .await
     .expect("member grants");
-    assert_eq!(member_grants, vec!["${spec.permissionCode}".to_owned()]);
+    let expected_member_grants = vec!["${spec.permissionCode}".to_owned()];
+    for expected in &expected_member_grants {
+        assert!(
+            member_grants.contains(expected),
+            "member should receive {expected}"
+        );
+    }
 
     let notes_table: Option<String> =
         sqlx::query_scalar("select to_regclass('public.notes')::text")
