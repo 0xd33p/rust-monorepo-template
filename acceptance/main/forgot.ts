@@ -16,6 +16,7 @@ import {
   waitForMessageForRecipient,
 } from '../mailpit'
 import {
+  assertCenteredAuthCard,
   assertLoadingButton,
   assertShadcnButton,
   assertShadcnField,
@@ -65,6 +66,7 @@ export async function runForgotJourneySteps(
         'forgot password heading',
       )
       assertPath(page, '/forgot-password', 'forgot password path')
+      await assertCenteredAuthCard(page, `forgot-${viewport.label}`)
       await assertText(
         page.getByText(messages.forgotDescription, { exact: true }),
         messages.forgotDescription,

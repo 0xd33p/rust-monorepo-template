@@ -11,11 +11,12 @@ import {
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { AuthFieldError, AuthFormError, AuthNotice } from '@/auth/auth-ui'
+import { AuthFormError, AuthNotice } from '@/auth/auth-ui'
 
 export interface LoginFormProps {
   description: string
@@ -77,7 +78,7 @@ export function LoginForm({
                 onChange={(event) => onEmailChange(event.target.value)}
               />
               {emailError && (
-                <AuthFieldError id="email-error">{emailError}</AuthFieldError>
+                <FieldError id="email-error">{emailError}</FieldError>
               )}
             </Field>
             <Field data-invalid={passwordError ? true : undefined}>
@@ -104,9 +105,9 @@ export function LoginForm({
                 onChange={(event) => onPasswordChange(event.target.value)}
               />
               {passwordError && (
-                <AuthFieldError id="password-error">
+                <FieldError id="password-error">
                   {passwordError}
-                </AuthFieldError>
+                </FieldError>
               )}
             </Field>
             <Field>

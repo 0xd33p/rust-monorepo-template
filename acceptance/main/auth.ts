@@ -57,6 +57,7 @@ export async function runAuthJourneySteps(
         'session error heading',
       )
       await assertDesignRoot(page, `auth-${viewport.label}`)
+      await assertCenteredAuthCard(page, `session-error-${viewport.label}`)
       const retryButton = page.getByRole('button', {
         name: 'Thử lại',
         exact: true,
@@ -153,6 +154,17 @@ export async function runAuthJourneySteps(
       )
       await assertCenteredAuthCard(page, `register-${viewport.label}`)
       await assertNoSocialButtons(page, `register-${viewport.label}`)
+      await waitVisible(
+        page.getByRole('heading', {
+          name: messages.registerHeading,
+          exact: true,
+        }),
+        'register heading at layout check',
+      )
+      await waitVisible(
+        page.getByRole('button', { name: 'Đăng nhập', exact: true }),
+        'register back to login control',
+      )
       await assertEqual(
         await page.locator('input').count(),
         3,

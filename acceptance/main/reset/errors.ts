@@ -7,6 +7,7 @@ import {
 } from '../../assertions'
 import { baseUrl, messages } from '../../config'
 import {
+  assertCenteredAuthCard,
   assertShadcnButton,
   assertShadcnField,
   waitForAlert,
@@ -29,6 +30,7 @@ export async function runErrorSteps({
         'reset password heading',
       )
       assertPath(page, '/reset-password', 'reset password path')
+      await assertCenteredAuthCard(page, `reset-${viewport.label}`)
       await waitVisible(
         page.getByText(messages.resetRequirement, { exact: true }),
         'reset password requirement',

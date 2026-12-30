@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/card'
 import {
   Field,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
@@ -17,7 +18,7 @@ import { createFirstAdmin } from '../api/setup'
 import type { User } from '../api/auth'
 import AuthLayout from '../auth/AuthLayout'
 import PasswordRequirements from '../auth/PasswordRequirements'
-import { AuthFieldError, AuthFormError } from '../auth/auth-ui'
+import { AuthFormError } from '../auth/auth-ui'
 import {
   applyFieldError,
   PASSWORD_CONFIRMATION_MISMATCH,
@@ -116,9 +117,9 @@ export default function SetupScreen({
                   onChange={(event) => setEmail(event.target.value)}
                 />
                 {errors.email && (
-                  <AuthFieldError id="email-error">
+                  <FieldError id="email-error">
                     {errors.email}
-                  </AuthFieldError>
+                  </FieldError>
                 )}
               </Field>
               <Field data-invalid={errors.password ? true : undefined}>
@@ -135,9 +136,9 @@ export default function SetupScreen({
                   onChange={(event) => setPassword(event.target.value)}
                 />
                 {errors.password && (
-                  <AuthFieldError id="password-error">
+                  <FieldError id="password-error">
                     {errors.password}
-                  </AuthFieldError>
+                  </FieldError>
                 )}
                 <PasswordRequirements id="setup-password-requirements" />
               </Field>
@@ -163,9 +164,9 @@ export default function SetupScreen({
                   }
                 />
                 {errors.confirmPassword && (
-                  <AuthFieldError id="confirm-password-error">
+                  <FieldError id="confirm-password-error">
                     {errors.confirmPassword}
-                  </AuthFieldError>
+                  </FieldError>
                 )}
               </Field>
               <Field>

@@ -7,6 +7,8 @@ export {
   adminSignOut,
 } from './admin'
 export {
+  assertCenteredAuthCard,
+  assertNoSocialButtons,
   fillLoginForm,
   fillRegisterForm,
   fillSetupForm,
@@ -24,7 +26,6 @@ export {
   registerAndWait,
 } from './auth'
 export {
-  assertCenteredAuthCard,
   assertDescribedByText,
   assertDesignButton,
   assertDesignCheckboxLabel,
@@ -33,7 +34,6 @@ export {
   assertDesignFieldError,
   assertDesignRoot,
   assertLoadingButton,
-  assertNoSocialButtons,
   assertShadcnButton,
   assertShadcnField,
   assertShadcnFieldError,

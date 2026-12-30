@@ -11,13 +11,14 @@ import {
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { resetPassword } from '../api/auth'
 import AuthLayout from './AuthLayout'
-import { AuthFieldError, AuthFormError } from './auth-ui'
+import { AuthFormError } from './auth-ui'
 import {
   applyFieldError,
   PASSWORD_CONFIRMATION_MISMATCH,
@@ -158,9 +159,9 @@ export default function ResetPasswordScreen({
                       }
                     />
                     {errors.newPassword && (
-                      <AuthFieldError id="new-password-error">
+                      <FieldError id="new-password-error">
                         {errors.newPassword}
-                      </AuthFieldError>
+                      </FieldError>
                     )}
                     <PasswordRequirements id="password-requirements" />
                   </Field>
@@ -192,9 +193,9 @@ export default function ResetPasswordScreen({
                       }
                     />
                     {errors.confirmPassword && (
-                      <AuthFieldError id="confirm-password-error">
+                      <FieldError id="confirm-password-error">
                         {errors.confirmPassword}
-                      </AuthFieldError>
+                      </FieldError>
                     )}
                   </Field>
                   <Field>

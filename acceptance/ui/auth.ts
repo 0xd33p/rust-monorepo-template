@@ -1,5 +1,9 @@
 import type { Page, Response } from 'playwright'
-import { assertPath, waitVisible } from '../assertions'
+import {
+  assertEqual,
+  assertPath,
+  waitVisible,
+} from '../assertions'
 import { baseUrl, messages } from '../config'
 
 export async function openApp(page: Page): Promise<void> {
@@ -145,4 +149,35 @@ export async function fillLoginForm(
 
 export async function submitLogin(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+}
+
+export async function assertCenteredAuthCard(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const card = page.locator('[data-slot="card"]')
+  await waitVisible(card, `${label} auth card`)
+  const box = await card.boundingBox()
+  const viewport = page.viewportSize()
+  if (box === null || viewport === null) {
+    throw new Error(`${label} auth card did not have a layout box`)
+  }
+  const centerOffset = Math.abs(box.x + box.width / 2 - viewport.width / 2)
+  assertEqual(centerOffset <= 1, true, `${label} auth card horizontal center`)
+  assertEqual(box.x >= 0, true, `${label} auth card inside viewport`)
+  assertEqual(box.width <= 384, true, `${label} auth card max width`)
+}
+
+export async function assertNoSocialButtons(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const socialButtons = page.getByRole('button', {
+    name: /google|github|facebook/i,
+  })
+  assertEqual(
+    await socialButtons.count(),
+    0,
+    `${label} social login button count`,
+  )
 }
