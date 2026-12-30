@@ -6,6 +6,9 @@ export interface OptionalToolInput {
   chromium: Probe
 }
 
+export const sqlxInstallCommand =
+  'cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls'
+
 function optionalCheck(
   name: string,
   probe: Probe,
@@ -29,12 +32,7 @@ function optionalCheck(
 
 export function evaluateOptionalTools(input: OptionalToolInput): ToolCheck[] {
   return [
-    optionalCheck(
-      'sqlx-cli',
-      input.sqlx,
-      'sqlx',
-      'cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls',
-    ),
+    optionalCheck('sqlx-cli', input.sqlx, 'sqlx', sqlxInstallCommand),
     optionalCheck(
       'Playwright Chromium',
       input.chromium,

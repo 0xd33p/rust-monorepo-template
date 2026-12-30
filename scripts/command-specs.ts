@@ -5,6 +5,7 @@ export interface CommandSpec {
   command: string
   args: string[]
   cwd: string
+  env?: NodeJS.ProcessEnv
 }
 
 export const frontendHost = '127.0.0.1'

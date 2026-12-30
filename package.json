@@ -7,6 +7,9 @@
   "scripts": {
     "setup": "bun run scripts/setup.ts",
     "dev": "bun run scripts/dev.ts",
+    "db:migrate": "bun run scripts/db.ts migrate",
+    "db:prepare": "bun run scripts/db.ts prepare",
+    "db:check": "bun run scripts/db.ts check",
     "acceptance": "bun run acceptance/run.ts",
     "sample-product": "bun run acceptance/sample-product/run.ts",
     "test": "bun test acceptance scripts"

@@ -11,7 +11,7 @@ export function runCommand(spec: CommandSpec): Promise<CommandResult> {
   return new Promise((resolve) => {
     const child = spawn(spec.command, spec.args, {
       cwd: spec.cwd,
-      env: process.env,
+      env: spec.env ?? process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''

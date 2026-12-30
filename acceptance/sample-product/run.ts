@@ -80,7 +80,7 @@ async function main(): Promise<void> {
     const cargoEnv = {
       ...process.env,
       DATABASE_URL: databaseUrl,
-      SQLX_OFFLINE: process.env.SQLX_OFFLINE ?? 'true',
+      SQLX_OFFLINE: 'true',
     }
     const sharedTarget = cargoEnv.CARGO_TARGET_DIR
     const freshRoot = join(tempRoot, 'fresh')
