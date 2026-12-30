@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { FieldError } from '@/components/ui/field'
 
 export function AuthNotice({ children }: { children: ReactNode }) {
   return (
@@ -16,14 +15,4 @@ export function AuthFormError({ children }: { children: ReactNode }) {
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   )
-}
-
-export function AuthFieldError({
-  id,
-  children,
-}: {
-  id: string
-  children: ReactNode
-}) {
-  return <FieldError id={id}>{children}</FieldError>
 }

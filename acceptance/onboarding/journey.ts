@@ -11,6 +11,7 @@ import {
 } from '../assertions'
 import { acceptancePassword, messages } from '../config'
 import {
+  assertCenteredAuthCard,
   assertShadcnButton,
   assertShadcnField,
   assertShadcnFieldError,
@@ -97,6 +98,7 @@ export async function runOnboardingJourney(
           'setup-password-requirements',
           'setup password describedby',
         )
+        await assertCenteredAuthCard(page, `setup-${label}`)
       }
       await scenario.screenshot(mobilePage, 'onboarding-390')
       await scenario.screenshot(desktopPage, 'onboarding-1440')

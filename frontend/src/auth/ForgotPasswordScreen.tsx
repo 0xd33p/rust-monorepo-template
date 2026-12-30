@@ -11,13 +11,14 @@ import {
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { forgotPassword } from '../api/auth'
 import AuthLayout from './AuthLayout'
-import { AuthFieldError, AuthFormError, AuthNotice } from './auth-ui'
+import { AuthFormError, AuthNotice } from './auth-ui'
 import { isValidEmail } from './email'
 import { applyFieldError } from './form-errors'
 import { forgotPasswordErrorMessage } from './messages'
@@ -106,9 +107,9 @@ export default function ForgotPasswordScreen() {
                     onChange={(event) => setEmail(event.target.value)}
                   />
                   {errors.email && (
-                    <AuthFieldError id="email-error">
+                    <FieldError id="email-error">
                       {errors.email}
-                    </AuthFieldError>
+                    </FieldError>
                   )}
                 </Field>
                 <Field>

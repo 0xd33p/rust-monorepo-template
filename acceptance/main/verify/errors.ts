@@ -4,7 +4,7 @@ import {
   waitVisible,
 } from '../../assertions'
 import { baseUrl, messages } from '../../config'
-import { waitForAlert } from '../../ui'
+import { assertCenteredAuthCard, waitForAlert } from '../../ui'
 import type { VerifyContext } from './context'
 
 export async function runErrorSteps({
@@ -31,6 +31,7 @@ export async function runErrorSteps({
           }),
           `verify heading for ${label} token`,
         )
+        await assertCenteredAuthCard(page, `verify-${viewport.label}`)
         await waitForAlert(
           page,
           messages.verifyInvalidLink,
