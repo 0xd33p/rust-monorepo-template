@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
-import { requireSuccess, runCommand } from './command'
-import { installCommands } from './commands'
+import { requireSuccess, runCommand } from './command-runner'
+import { installCommands } from './command-specs'
 import { startCompose } from './compose'
 import { ensureEnvFile } from './env'
 import { errorMessage } from './errors'

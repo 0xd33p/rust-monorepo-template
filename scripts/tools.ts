@@ -36,6 +36,9 @@ const bunInstallCommand = (version: string) =>
 const rustupInstallCommand =
   "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
 
+export const dockerPermissionRemedy =
+  "Docker permission denied for the current user. Add your user to the docker group: sudo usermod -aG docker $USER, then sign out and back in. Once your user is in the group, you can run the command in that group without signing out, for example: sg docker -c 'bun run setup'."
+
 export function isDockerPermissionError(text: string): boolean {
   const lower = text.toLowerCase()
   return (
@@ -49,7 +52,7 @@ function firstLine(text: string | undefined): string {
   return (text ?? '').split('\n').find((line) => line.trim())?.trim() ?? ''
 }
 
-function probeDetail(probe: Probe, label: string): string {
+export function probeDetail(probe: Probe, label: string): string {
   if (!probe.available) {
     return firstLine(probe.error) || `${label} not found`
   }
@@ -186,7 +189,7 @@ export function evaluateRequiredTools(
           false,
           firstLine(error) || 'Docker daemon is not reachable',
           isDockerPermissionError(error)
-            ? "Docker permission denied for the current user. Add your user to the docker group: sudo usermod -aG docker $USER, then sign out and back in. Once your user is in the group, you can run the command in that group without signing out, for example: sg docker -c 'bun run setup'."
+            ? dockerPermissionRemedy
             : 'Start the Docker daemon (for example: sudo systemctl start docker) and rerun the command.',
         )
       } else {

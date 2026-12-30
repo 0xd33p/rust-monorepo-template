@@ -1,16 +1,9 @@
-import type { Probe, ToolCheck } from './tools'
+import { probeDetail, type Probe, type ToolCheck } from './tools'
 
 export interface OptionalToolInput {
   sqlx: Probe
   cargoWatch: Probe
   chromium: Probe
-}
-
-function probeDetail(probe: Probe, label: string): string {
-  if (!probe.available) {
-    return probe.error?.trim() || `${label} not found`
-  }
-  return probe.version ? `${label} ${probe.version}` : `${label} available`
 }
 
 function optionalCheck(
