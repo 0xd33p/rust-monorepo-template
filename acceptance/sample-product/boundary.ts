@@ -1,20 +1,23 @@
+import { isMigrationPath } from '../../scripts/product/migrations'
+import {
+  generatedPrefixes,
+  isGeneratedPath,
+  isProductOwnedPath,
+  productOwnedPrefixes,
+} from '../../scripts/product/paths'
+
 export interface ChangedFile {
   status: string
   path: string
   previousPath?: string
 }
 
-export const productOwnedPrefixes = [
-  'backend/src/product/',
-  'backend/tests/product/',
-  'frontend/src/product/',
-  'frontend/public/',
-  'acceptance/product/',
-] as const
-
-export const generatedPrefixes = ['backend/.sqlx/'] as const
-
-const migrationPath = /^backend\/migrations\/\d{14}_[a-z0-9_]+\.sql$/
+export {
+  generatedPrefixes,
+  isGeneratedPath,
+  isProductOwnedPath,
+  productOwnedPrefixes,
+}
 
 export function parsePorcelain(output: string): ChangedFile[] {
   const tokens = output.split('\0').filter(Boolean)
@@ -37,17 +40,9 @@ function isNewMigration(change: ChangedFile, path: string): boolean {
   return (
     path === change.path &&
     change.previousPath === undefined &&
-    migrationPath.test(path) &&
+    isMigrationPath(path) &&
     (change.status === '??' || change.status.startsWith('A'))
   )
-}
-
-export function isProductOwnedPath(path: string): boolean {
-  return productOwnedPrefixes.some((prefix) => path.startsWith(prefix))
-}
-
-export function isGeneratedPath(path: string): boolean {
-  return generatedPrefixes.some((prefix) => path.startsWith(prefix))
 }
 
 export function conflictResolution(
