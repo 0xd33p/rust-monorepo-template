@@ -40,7 +40,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, merge-based update pull requests, and `bun run init` to remove the Notes sample, add a working Vietnamese starter feature, and regenerate the SQLx cache (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
 | 🧩 Feature scaffold | `bun run feature:new <slug> [--label <label>]` scaffolds a complete product slice across the backend module, append-only permission migration, backend test, frontend page and route labels, and acceptance config without touching template-owned files |
-| ✅ Quality gates | Root `bun run check:fast` inner loop and `bun run check` CI-equivalent pre-merge checks, backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
+| ✅ Quality gates | Root `bun run check:fast` inner loop and `bun run check` full pre-merge checks, backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
 
@@ -125,7 +125,7 @@ bun run db:migrate
 bun run check:fast
 ```
 
-`bun run check:fast` runs backend formatting and the product test target plus frontend lint, typecheck, and unit tests; run `bun run check` for the full pre-merge suite including the frontend build, Clippy, all backend tests, the SQLx prepare check, and root tests.
+`bun run check:fast` runs the fast inner loop; `bun run check` adds the frontend build, Clippy, all backend tests, the SQLx prepare check, and root tests. See [Checks](docs/ARCHITECTURE.md#checks).
 
 Authentication, RBAC with built-in and custom roles, the `/admin` portal, monitoring, and request security are template-owned and included without product setup; a product feature only owns the slice above. See [Downstream products](docs/ARCHITECTURE.md#downstream-products) for ownership, migrations, and update rules.
 
@@ -202,7 +202,7 @@ bun run check:fast
 bun run check
 ```
 
-`bun run check:fast` runs backend formatting (`cargo fmt --all -- --check`), the backend product test target (`cargo test --all-features --test product`), and frontend lint, typecheck, and unit tests. `bun run check` runs the CI-equivalent checks without browser acceptance or the sample product check: backend formatting, Clippy with warnings denied, all backend tests, the SQLx prepare check (`cargo sqlx prepare --check -- --all-features` against `DATABASE_URL` from the environment or `backend/.env`; on a fresh database run `bun run db:migrate` first), frontend lint, typecheck, unit tests, and build, and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands (`bun run acceptance`, `bun run sample-product`).
+`bun run check:fast` runs the product-developer inner loop: backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs the full local pre-merge checks: the CI backend and frontend checks plus the SQLx prepare check (needs `sqlx-cli` and a migrated database; on a fresh database run `bun run db:migrate` first), and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands (`bun run acceptance`, `bun run sample-product`). See [Checks](docs/ARCHITECTURE.md#checks) for every step and environment detail.
 
 Individual backend checks, from `backend/`:
 

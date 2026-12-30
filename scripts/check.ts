@@ -6,12 +6,15 @@ import { errorMessage } from './errors'
 import { probeSqlx } from './probes'
 import { repoPaths, repoRoot } from './repo'
 
+const labels = {
+  fast: { start: 'Running fast checks...', done: 'Fast checks passed.' },
+  full: { start: 'Running full checks...', done: 'Full checks passed.' },
+}
+
 async function main(): Promise<number> {
   const mode = parseCheckMode(process.argv[2])
   const paths = repoPaths(repoRoot)
-  console.log(
-    mode === 'fast' ? 'Running fast checks...' : 'Running full checks...',
-  )
+  console.log(labels[mode].start)
   await runChecks({
     mode,
     root: repoRoot,
@@ -21,7 +24,7 @@ async function main(): Promise<number> {
     runCommand,
     log: (line) => console.log(line),
   })
-  console.log(mode === 'fast' ? 'Fast checks passed.' : 'Full checks passed.')
+  console.log(labels[mode].done)
   return 0
 }
 

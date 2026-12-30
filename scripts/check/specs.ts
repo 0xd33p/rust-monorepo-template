@@ -16,55 +16,17 @@ export function parseCheckMode(value: string | undefined): CheckMode {
   )
 }
 
-function backendStep(
+function commandStep(
   name: string,
+  command: string,
   args: string[],
-  root: string,
+  cwd: string,
   env: NodeJS.ProcessEnv,
 ): CheckStep {
   return {
     kind: 'command',
     name,
-    spec: {
-      name,
-      command: 'cargo',
-      args,
-      cwd: repoPaths(root).backendDir,
-      env,
-    },
-  }
-}
-
-function frontendStep(
-  name: string,
-  script: string,
-  root: string,
-  env: NodeJS.ProcessEnv,
-): CheckStep {
-  return {
-    kind: 'command',
-    name,
-    spec: {
-      name,
-      command: 'bun',
-      args: ['run', script],
-      cwd: repoPaths(root).frontendDir,
-      env,
-    },
-  }
-}
-
-function rootTestStep(root: string, env: NodeJS.ProcessEnv): CheckStep {
-  return {
-    kind: 'command',
-    name: 'root tests',
-    spec: {
-      name: 'root tests',
-      command: 'bun',
-      args: ['run', 'test'],
-      cwd: repoPaths(root).root,
-      env,
-    },
+    spec: { name, command, args, cwd, env },
   }
 }
 
@@ -73,45 +35,49 @@ export function checkSteps(
   root: string,
   processEnv: NodeJS.ProcessEnv,
 ): CheckStep[] {
-  const format = backendStep(
-    'backend format',
-    ['fmt', '--all', '--', '--check'],
-    root,
-    processEnv,
-  )
+  const paths = repoPaths(root)
+  const backend = (name: string, args: string[]) =>
+    commandStep(name, 'cargo', args, paths.backendDir, processEnv)
+  const frontend = (name: string, script: string) =>
+    commandStep(name, 'bun', ['run', script], paths.frontendDir, processEnv)
+  const frontendChecks = [
+    frontend('frontend lint', 'lint'),
+    frontend('frontend typecheck', 'typecheck'),
+    frontend('frontend unit tests', 'test'),
+  ]
+  const format = backend('backend format', ['fmt', '--all', '--', '--check'])
   if (mode === 'fast') {
     return [
       format,
-      backendStep(
-        'backend product tests',
-        ['test', '--all-features', '--test', 'product'],
-        root,
-        processEnv,
-      ),
-      frontendStep('frontend lint', 'lint', root, processEnv),
-      frontendStep('frontend typecheck', 'typecheck', root, processEnv),
-      frontendStep('frontend unit tests', 'test', root, processEnv),
+      backend('backend product tests', [
+        'test',
+        '--all-features',
+        '--test',
+        'product',
+      ]),
+      ...frontendChecks,
     ]
   }
   return [
     format,
-    backendStep(
-      'backend clippy',
-      ['clippy', '--all-targets', '--all-features', '--', '-D', 'warnings'],
-      root,
-      processEnv,
-    ),
-    backendStep(
-      'backend tests',
-      ['test', '--all-features'],
-      root,
-      processEnv,
-    ),
+    backend('backend clippy', [
+      'clippy',
+      '--all-targets',
+      '--all-features',
+      '--',
+      '-D',
+      'warnings',
+    ]),
+    backend('backend tests', ['test', '--all-features']),
     { kind: 'sqlx-check', name: 'sqlx prepare check' },
-    frontendStep('frontend lint', 'lint', root, processEnv),
-    frontendStep('frontend typecheck', 'typecheck', root, processEnv),
-    frontendStep('frontend unit tests', 'test', root, processEnv),
-    frontendStep('frontend build', 'build', root, processEnv),
-    rootTestStep(root, processEnv),
+    ...frontendChecks,
+    frontend('frontend build', 'build'),
+    commandStep(
+      'root tests',
+      'bun',
+      ['run', 'test'],
+      paths.root,
+      processEnv,
+    ),
   ]
 }
