@@ -69,14 +69,14 @@ This section maps the repository by architectural layer and major functional are
 │   ├── journey.ts, main/, ui/
 │   ├── product/              # Product-owned acceptance config and sample Notes journeys
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
-├── scripts/                  # Template-owned root tooling: setup/dev entry points, shared helpers, product generator and Notes removal (product/), colocated unit tests
+├── scripts/                  # Template-owned root tooling: setup/dev/check entry points, shared helpers, product generator and Notes removal (product/), colocated unit tests
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, and domain workflow docs
 ├── compose.yaml              # PostgreSQL 19 and Mailpit development services
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
-├── package.json, bun.lock    # Root scripts (setup, dev, acceptance, sample-product, test), Bun pin, and commit tooling
+├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, acceptance, sample-product, test), Bun pin, and commit tooling
 ├── lefthook.yml, commitlint.config.ts
 ├── renovate.json             # Automated Cargo, Bun, and GitHub Actions updates
 ├── .cargo/audit.toml         # RustSec audit configuration and explicit exceptions
@@ -328,7 +328,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | --- | --- |
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
 | Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
-| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, typecheck, unit tests, production build, root harness checks, sample product check, dependency audit, and commitlint; Lefthook validates commit messages locally |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, typecheck, unit tests, production build, root harness checks, sample product check, dependency audit, and commitlint; `bun run check` mirrors the backend and frontend checks locally; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
@@ -546,7 +546,7 @@ bun run db:prepare
 bun run db:check
 ```
 
-`bun run db:migrate` runs `cargo sqlx migrate run` from `backend/`; `bun run db:prepare` runs migrate then `cargo sqlx prepare -- --all-features` to regenerate `backend/.sqlx/`; `bun run db:check` runs `cargo sqlx prepare --check -- --all-features` to verify the committed cache matches checked queries. The commands read `DATABASE_URL` from the process environment or `backend/.env`, run against the live database, and fail with actionable output when `sqlx-cli` is missing, `DATABASE_URL` is missing or invalid, or PostgreSQL is unavailable. `bun run init` applies the new removal and permission migrations, regenerates `backend/.sqlx/` with `SQLX_OFFLINE=false` against the migrated database, and verifies a clean `SQLX_OFFLINE=true` build. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache with `bun run db:prepare` instead of editing or hand-merging generated files, and commit the regenerated `backend/.sqlx/` files.
+`bun run db:migrate` runs `cargo sqlx migrate run` from `backend/`; `bun run db:prepare` runs migrate then `cargo sqlx prepare -- --all-features` to regenerate `backend/.sqlx/`; `bun run db:check` runs `cargo sqlx prepare --check -- --all-features` to verify the committed cache matches checked queries. `bun run check` runs the same prepare check as part of its full local checks. The commands read `DATABASE_URL` from the process environment or `backend/.env`, run against the live database, and fail with actionable output when `sqlx-cli` is missing, `DATABASE_URL` is missing or invalid, or PostgreSQL is unavailable. `bun run init` applies the new removal and permission migrations, regenerates `backend/.sqlx/` with `SQLX_OFFLINE=false` against the migrated database, and verifies a clean `SQLX_OFFLINE=true` build. After changing schema or checked SQL, including after a Template update or Notes removal, regenerate the cache with `bun run db:prepare` instead of editing or hand-merging generated files, and commit the regenerated `backend/.sqlx/` files.
 
 ### Browser acceptance
 
@@ -641,6 +641,15 @@ Measure backend changes repeatedly with the same release build, real PostgreSQL,
 
 The feature-by-feature acceptance checklist lives in [FEATURES.md](FEATURES.md).
 
+**Root check commands** — from the repository root after `bun run setup`. Backend steps need PostgreSQL running and `backend/.env`; `bun run check` also needs `sqlx-cli` and a reachable database for its SQLx prepare check.
+
+```sh
+bun run check:fast
+bun run check
+```
+
+`bun run check:fast` is the product-developer inner loop: backend formatting (`cargo fmt --all -- --check`), the backend product test target (`cargo test --all-features --test product`), and frontend lint, typecheck, and unit tests. `bun run check` is the CI-equivalent pre-merge check: backend formatting, Clippy with warnings denied, all backend tests, the SQLx prepare check (`cargo sqlx prepare --check -- --all-features` using `DATABASE_URL` from the environment or `backend/.env` with `SQLX_OFFLINE=false`), frontend lint, typecheck, unit tests, and build, and root tests. Both run their steps sequentially from `scripts/check.ts` (plan and the step runner live under `scripts/check/`), stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands outside `bun run check`. Regular backend steps inherit the process environment and `backend/.env`, so local development compiles checked queries against the live database while CI keeps `SQLX_OFFLINE=true`.
+
 **Backend** — needs PostgreSQL running and `backend/.env` (both prepared by `bun run setup`; `DATABASE_URL` is loaded automatically). Each test creates an isolated database.
 
 ```sh
@@ -668,7 +677,7 @@ bun run build
 bun run test
 ```
 
-The command runs the root harness checks under `acceptance/` and the setup/dev/SQLx helper, shared product generator/Notes-removal, and `bun run init` flag/refusal/contract/change-scope tooling unit tests under `scripts/`.
+The command runs the root harness checks under `acceptance/` and the setup/dev/SQLx helper, `bun run check:fast`/`bun run check` step-order/failure/environment, shared product generator/Notes-removal, `bun run init` flag/refusal/contract/change-scope, and `bun run feature:new` flag/refusal/duplicate/generated-slice/change-scope tooling unit tests under `scripts/`.
 
 **Sample product check:**
 
