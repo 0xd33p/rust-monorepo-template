@@ -8,6 +8,8 @@ use std::{
 use thiserror::Error;
 use url::Url;
 
+use crate::proxy::TrustedProxies;
+
 pub const DEFAULT_SESSION_IDLE_TIMEOUT_SECS: u64 = 7 * 24 * 60 * 60;
 pub const DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECS: u64 = 30 * 24 * 60 * 60;
 pub const DEFAULT_AUTH_IP_MAX_REQUESTS: u32 = 10;
@@ -112,6 +114,7 @@ pub struct Config {
     pub session_idle_timeout: Duration,
     pub session_absolute_timeout: Duration,
     pub throttle: ThrottleConfig,
+    pub trusted_proxies: TrustedProxies,
     pub password_reset: PasswordResetConfig,
     pub email_verification: EmailVerificationConfig,
     pub smtp: Option<SmtpConfig>,
@@ -209,6 +212,8 @@ impl Config {
             )?,
         };
 
+        let trusted_proxies = parse_trusted_proxies(&lookup)?;
+
         let password_reset = PasswordResetConfig {
             token_ttl: parse_timeout(
                 &lookup,
@@ -246,6 +251,7 @@ impl Config {
             session_idle_timeout,
             session_absolute_timeout,
             throttle,
+            trusted_proxies,
             password_reset,
             email_verification,
             smtp,
@@ -313,6 +319,19 @@ where
     value.parse().map(Some).map_err(|_| ConfigError::Invalid {
         name: "METRICS_BIND_ADDR",
         value,
+    })
+}
+
+fn parse_trusted_proxies<F>(lookup: &F) -> Result<TrustedProxies, ConfigError>
+where
+    F: Fn(&str) -> Result<String, VarError>,
+{
+    let Some(raw) = optional_string(lookup, "TRUSTED_PROXIES")? else {
+        return Ok(TrustedProxies::default());
+    };
+    raw.parse().map_err(|_| ConfigError::Invalid {
+        name: "TRUSTED_PROXIES",
+        value: raw,
     })
 }
 

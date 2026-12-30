@@ -31,6 +31,7 @@ This section maps the repository by architectural layer and major functional are
 │   ├── src/
 │   │   ├── main.rs, lib.rs, app.rs, config.rs, db.rs, state.rs
 │   │   ├── error.rs, extract.rs, csrf.rs, shutdown.rs, background.rs
+│   │   ├── proxy.rs          # Trusted-proxy client IP resolution
 │   │   ├── mail.rs           # Mail sending abstraction and SMTP implementation
 │   │   ├── cli/              # Operator CLI (`admin grant <email>`)
 │   │   ├── features/         # Template features: auth, health, monitoring, rbac, setup
@@ -334,7 +335,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 
 ### Configuration
 
-Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), email verification TTL/cooldown (`EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`; defaults 86400 and 60 seconds), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning, forgot-password and resend-verification return `503`; registration still returns `201` and logs the skipped verification email), while reset with an existing link, verification with an existing link, and signed-in password change remain available; partial or invalid SMTP configuration fails startup; username and password must be set together. The full table lives in [README.md](../README.md#-configuration).
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, trusted proxy addresses (`TRUSTED_PROXIES`; comma-separated IPv4/IPv6 addresses and CIDR ranges with whitespace trimmed, empty by default so forwarding headers are ignored, and any empty or invalid entry fails startup naming the setting), password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), email verification TTL/cooldown (`EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`; defaults 86400 and 60 seconds), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning, forgot-password and resend-verification return `503`; registration still returns `201` and logs the skipped verification email), while reset with an existing link, verification with an existing link, and signed-in password change remain available; partial or invalid SMTP configuration fails startup; username and password must be set together. The full table lives in [README.md](../README.md#-configuration).
 
 ### Dependencies
 
@@ -443,7 +444,7 @@ commit;
 - [ ] Terminate TLS before public exposure.
 - [ ] Keep `COOKIE_SECURE=true`.
 - [ ] Set `APP_ORIGIN` to the public HTTPS origin.
-- [ ] Review throttling limits when running behind a reverse proxy.
+- [ ] Set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges; leave it unset when clients connect directly.
 
 ## 7. Security Considerations
 
@@ -452,7 +453,7 @@ commit;
 | Authentication | Local email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL; `HttpOnly` cookie; session rotation on registration and sign-in; 7-day idle and 30-day absolute expiry |
 | Authorization | Flat Core RBAC with built-in `admin`/`member` roles and custom roles; `notes:*` permissions gate Note verbs; `roles:manage` gates admin endpoints; `monitoring:read` gates the monitoring overview and computed alerts independently of `roles:manage`; owner-scoped Note queries; protected-owner and last-admin guards |
 | Data Encryption | TLS in transit, terminated at the reverse proxy in production; Argon2id password hashing and SHA-256 reset and verification token hashing at rest; no application-level database encryption is configured |
-| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling and per-User lockout; generic sign-in, forgot-password, resend-verification, and invalid verification-link responses; signed-in change requires the current password and counts failures toward the persisted lockout; reset and verification tokens stored only as SHA-256 hashes and delivered in URL fragments; database triggers and row-lock guards; secret-free structured logs; monitoring alerts and database-operation labels expose only fixed codes, severity, task labels, and operation names with no PII, passwords, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
+| Key Security Practices | Same-origin CSRF checks with `X-CSRF: 1`; no cross-origin CORS; per-IP throttling keyed on the TCP peer address or a client IP resolved only through configured trusted proxies, and per-User lockout; generic sign-in, forgot-password, resend-verification, and invalid verification-link responses; signed-in change requires the current password and counts failures toward the persisted lockout; reset and verification tokens stored only as SHA-256 hashes and delivered in URL fragments; database triggers and row-lock guards; secret-free structured logs; monitoring alerts and database-operation labels expose only fixed codes, severity, task labels, and operation names with no PII, passwords, tokens, cookies, session identifiers, or Note content; no internal details in error responses |
 
 ### Authentication scope
 
@@ -496,14 +497,13 @@ commit;
 
 | Control | Default | Behavior |
 | --- | --- | --- |
-| Per-IP throttle | 10 requests / 60 seconds | Covers all `/api/auth/*`; over the limit returns `429 rate_limited` |
+| Per-IP throttle | 10 requests / 60 seconds | Covers all `/api/auth/*` and `/api/setup/*`; over the limit returns `429 rate_limited` |
 | Per-User lockout | 5 failures / 15 minutes | Persisted in PostgreSQL (`login_throttle`); failed sign-ins and wrong current-password attempts count toward the same counter; while locked, even the correct password returns `429 rate_limited` and password change returns `429 rate_limited`; another User is unaffected; successful sign-in, reset, or change clears failures |
 
 **Per-IP throttle limits:**
 
-- Process-local fixed-window limiter for the single-instance MVP; resets when the process restarts.
-- Keyed on the TCP peer address.
-- Behind a reverse proxy all clients share the proxy address unless trusted client-IP forwarding is added (out of MVP scope).
+- Process-local fixed-window limiter for a single instance; resets when the process restarts.
+- Keyed on the resolved client IP. The TCP peer address remains the source of truth: when the peer is not in `TRUSTED_PROXIES` (or the setting is empty), `X-Forwarded-For` is ignored entirely. When the peer is trusted, `X-Forwarded-For` is parsed right-to-left skipping trusted addresses and the first untrusted address is the client; if every entry is trusted the leftmost entry is used, and a missing, empty, or malformed header falls back to the peer address. A direct client cannot spoof its address with forwarding headers.
 - Horizontal scaling needs a shared per-IP store.
 
 ### Roles and permissions
@@ -820,7 +820,7 @@ Notes is a disposable sample proving the path from React through Axum and SQLx t
 - The monitoring screen shows the live HTTP snapshot, computed critical/warning alerts, bounded history charts and window selector, process and database pool telemetry, database operation telemetry, auth outcome counters, session cleanup status, and endpoint breakdown; alert thresholds remain code constants until a follow-up makes them configurable.
 - Out of MVP auth scope: MFA, passkeys, OIDC, and social login.
 - Ownership transfer stays an operator CLI/SQL action; no API endpoint.
-- Per-IP throttling is process-local; horizontal scaling needs a shared store, and trusted client-IP forwarding behind a proxy is out of scope.
+- Per-IP throttling is process-local; horizontal scaling needs a shared store.
 - Setup has no API reset; recovery uses the operator CLI, SQL, or database access.
 
 ## 10. Project Identification
@@ -869,7 +869,7 @@ _Avoid_: account activation, email confirmation.
 - **Foundation packaging**: the foundation is not split into published crates or npm packages. Authentication, RBAC, setup, monitoring, migrations, and the admin portal share application state and one PostgreSQL schema, so package extraction would add versioning and release overhead before a second Downstream product proves the interfaces; Downstream products share Git history and merge tagged Template releases instead.
 - **Auth**: local email and password with opaque server-side sessions in PostgreSQL (`axum-login`, `tower-sessions`, `tower-sessions-sqlx-store`); the SPA never holds tokens. Logout revokes only the current session. Sessions store the User's `password_version`; password reset increments it and revokes every pre-existing session on its next request, while signed-in password change increments it, updates only the current session's version (keeping its admin scope), and revokes every other session on its next request. Sessions expire after 7 days idle and 30 days absolute, both configurable. Email-based password reset, email verification (verified state, 24-hour single-use fragment link, verify endpoint, `/verify-email` screen, signed-in unverified notice, resend with a 60-second cooldown, and 24-hour housekeeping deletion of unverified Users while verified Users are preserved), and signed-in password change are built. OIDC, MFA, and passkeys are out of MVP scope.
 - **Request security**: cookies are `HttpOnly`, `Secure` outside local HTTP, `SameSite=Lax`, `Path=/`, with no `Domain`. Unsafe methods require same-origin `Origin` or `Sec-Fetch-Site` checks plus a custom header; no cross-origin CORS is enabled.
-- **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per IP (process-local) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
+- **Password and login**: Argon2id; passwords are 15-128 characters with a common-password blocklist and no composition or rotation rules. Sign-in failures are generic (a dummy Argon2id verification equalizes unknown emails) and throttled per resolved client IP (process-local; forced to the TCP peer unless the peer matches `TRUSTED_PROXIES`) and per User (persisted temporary lockout); locked attempts return `429 rate_limited`.
 - **Ownership**: every Note belongs to one User. Every query is scoped to the signed-in User, and another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
 - **RBAC**: flat Core RBAC only—no role hierarchy, constraints, wildcard permissions, or external policy engine. `roles:manage` is a normal permission grantable to custom roles and `admin`, never `member`; built-in roles are protected in the database, and role and user-role mutations lock `instance_setup` to preserve at least one `roles:manage` holder. The protected owner cannot be demoted below `roles:manage` or deleted through the API; ownership transfer is an operator CLI/SQL action only.
 - **First-run setup**: one durable singleton setup state, no API reset, and no default credentials. Onboarding is available only while setup is pending and creates the first admin directly through the UI. Setup is permanently disabled after completion even if all admins disappear, and records the first admin as the protected owner.

@@ -22,6 +22,7 @@ use app_backend::{
     db,
     features::{auth::throttle::AuthIpLimiter, monitoring::Monitoring},
     mail::MailSender,
+    proxy::TrustedProxies,
     state::AppState,
 };
 use axum::{
@@ -119,6 +120,7 @@ fn state_with_settings(
         session_idle_timeout,
         session_absolute_timeout,
         throttle,
+        trusted_proxies: TrustedProxies::default(),
         password_reset: PasswordResetConfig::default(),
         email_verification: EmailVerificationConfig::default(),
         mail: None,
@@ -279,6 +281,16 @@ pub async fn setup_with_lifetimes(
 
 pub async fn setup_with_throttle(pool: PgPool, throttle: ThrottleConfig) -> Router {
     setup_router(state_with_throttle(pool, throttle)).await
+}
+
+pub async fn setup_with_throttle_and_proxies(
+    pool: PgPool,
+    throttle: ThrottleConfig,
+    trusted_proxies: TrustedProxies,
+) -> Router {
+    let mut state = state_with_throttle(pool, throttle);
+    state.trusted_proxies = trusted_proxies;
+    setup_router(state).await
 }
 
 pub async fn send(app: &Router, request: Request<Body>) -> TestResponse {

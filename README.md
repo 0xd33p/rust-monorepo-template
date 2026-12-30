@@ -175,6 +175,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `SESSION_ABSOLUTE_TIMEOUT_SECS` | Maximum session lifetime | `2592000` (30 days) |
 | `AUTH_IP_MAX_REQUESTS` | Auth requests per client IP per window | `10` |
 | `AUTH_IP_WINDOW_SECS` | Per-IP throttling window | `60` |
+| `TRUSTED_PROXIES` | Comma-separated IPv4/IPv6 addresses and CIDR ranges trusted to supply the client IP through `X-Forwarded-For`; unset or empty ignores forwarding headers | unset |
 | `LOGIN_MAX_FAILURES` | Failed sign-ins before per-user lockout | `5` |
 | `LOGIN_LOCKOUT_SECS` | Per-user lockout duration | `900` (15 minutes) |
 | `PASSWORD_RESET_TTL_SECS` | Password reset token lifetime | `1800` (30 minutes) |
@@ -189,7 +190,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `SMTP_FROM` | Sender mailbox for password reset and email verification emails | required when SMTP is configured |
 | `SQLX_OFFLINE` | Build from the committed SQLx query cache (`true`) or compile checked queries against the live database (`false`); `.env.example` sets `false` for local development, while CI, acceptance, and sample-product builds set `true` | `false` |
 
-`backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, and configure SMTP for password reset and email verification delivery. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup.
+`backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, configure SMTP for password reset and email verification delivery, and set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges when a proxy forwards client traffic (leave it unset when clients connect directly). Invalid or empty `TRUSTED_PROXIES` entries fail startup naming the setting. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup.
 
 ### Monitoring overview
 

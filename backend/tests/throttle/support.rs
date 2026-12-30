@@ -5,7 +5,7 @@ use axum::{
     Router,
     body::Body,
     extract::ConnectInfo,
-    http::{Method, Request, header::CONTENT_TYPE},
+    http::{HeaderValue, Method, Request, header::CONTENT_TYPE},
 };
 
 use crate::common;
@@ -35,6 +35,14 @@ pub fn malformed_login_from(ip: IpAddr) -> Request<Body> {
         .extension(ConnectInfo(std::net::SocketAddr::new(ip, 5000)))
         .body(Body::from("{\"email\":"))
         .expect("valid request")
+}
+
+pub fn with_forwarded_for(mut request: Request<Body>, value: &str) -> Request<Body> {
+    request.headers_mut().insert(
+        "x-forwarded-for",
+        HeaderValue::from_str(value).expect("valid header value"),
+    );
+    request
 }
 
 pub async fn register_and_sign_out(app: &Router, ip: IpAddr, email: &str) {
