@@ -120,6 +120,13 @@ test('init succeeds with defaults and changes only allowed files', async () => {
     expect(migrationTest).toContain("'starter:read'")
     expect(migrationTest).toContain(`run_to(${versions.templateVersion}, &pool)`)
 
+    const pageSource = await readFile(
+      join(root, 'frontend', 'src', 'product', 'StarterPage.tsx'),
+      'utf8',
+    )
+    expect(pageSource).toContain('export default function StarterPage(')
+    expect(pageSource).toContain('const product = useProduct()')
+    expect(pageSource).toContain('Đăng xuất')
     const indexSource = await readFile(
       join(root, 'frontend', 'src', 'product', 'index.ts'),
       'utf8',
@@ -183,6 +190,7 @@ test('init succeeds with defaults and changes only allowed files', async () => {
       'cargo sqlx migrate info',
       'cargo sqlx migrate run',
       'cargo sqlx prepare -- --all-features',
+      'cargo clean -p app-backend',
       'cargo check --all-targets --all-features',
     ])
     for (const spec of runner.specs) {
@@ -192,7 +200,7 @@ test('init succeeds with defaults and changes only allowed files', async () => {
       expect(spec.env?.DATABASE_URL).toBe(
         'postgres://starter:starter@127.0.0.1:5432/starter',
       )
-      if (spec.args[0] === 'check') {
+      if (spec.args[0] === 'check' || spec.args[0] === 'clean') {
         expect(spec.env?.SQLX_OFFLINE).toBe('true')
       } else {
         expect(spec.env?.SQLX_OFFLINE).toBe('false')

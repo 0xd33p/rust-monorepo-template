@@ -28,7 +28,6 @@ async function expectRefusal(
   expected: string[],
 ): Promise<{ root: string; lines: string[]; message: string }> {
   const root = await createFixture({ withNotes: options.withNotes })
-  const before = await snapshot(root)
   if (options.prepare) {
     await options.prepare(root)
   }
@@ -56,7 +55,7 @@ async function expectRefusal(
   }
   const after = await snapshot(root)
   expect([...after]).toEqual([...beforeRefusal])
-  expect(before.size).toBeGreaterThan(0)
+  expect(beforeRefusal.size).toBeGreaterThan(0)
   expect(message).toBeTruthy()
   for (const text of expected) {
     expect(message).toContain(text)

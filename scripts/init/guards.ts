@@ -7,17 +7,13 @@ import {
   formatDatabaseFailure,
   type ResolvedDatabase,
 } from '../sqlx'
+import { gitStatusSpec } from './git-status'
 
 export async function assertCleanWorktree(
   root: string,
   runCommand: (spec: CommandSpec) => Promise<CommandResult>,
 ): Promise<void> {
-  const spec: CommandSpec = {
-    name: 'git status',
-    command: 'git',
-    args: ['status', '--porcelain=v1', '--untracked-files=all', '--no-renames'],
-    cwd: root,
-  }
+  const spec = gitStatusSpec(root, false)
   const result = await runCommand(spec)
   requireSuccess(spec, result)
   const lines = result.stdout
