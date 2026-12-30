@@ -136,13 +136,14 @@ test('contract scans all import forms, ignores comments, and skips test files', 
     {
       'src/product/index.ts': 'export const product = 1\n',
       'src/product/notes/internal.ts': 'export const internal = 1\n',
-      'src/App.ts': `// import { ignored } from './product/notes/commented'
+      'src/App.tsx': `// import { ignored } from './product/notes/commented'
 /* export * from './product/notes/blocked' */
 import { internal } from './product/notes/internal'
 import './product/notes/internal'
 export { internal } from './product/notes/internal'
 export * from './product/notes/internal'
 export * as namespace from './product/notes/internal'
+export const view = <p>Don't panic</p>
 const lazy = () => import('./product/notes/internal')
 const loaded = require('./product/notes/internal')
 export const app = { internal, lazy, loaded }
@@ -154,7 +155,7 @@ export const test = internal
     (root) => {
       const violations = checkFrontendImports(root)
       const appViolations = violations.filter(
-        (violation) => violation.file === 'src/App.ts',
+        (violation) => violation.file === 'src/App.tsx',
       )
       expect(appViolations).toHaveLength(7)
       expect(
