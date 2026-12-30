@@ -1,6 +1,5 @@
-import { requireSuccess, type CommandResult } from '../command-runner'
+import { requireSuccess, runCommand } from '../command-runner'
 import type { CommandSpec } from '../command-specs'
-import { runCommand } from '../command-runner'
 import { startDevAndWaitReady } from './onboarding-dev'
 import { prepareOnboardingWorkspace } from './onboarding-copy'
 import { measureOnboarding, type OnboardingDeps } from './onboarding'

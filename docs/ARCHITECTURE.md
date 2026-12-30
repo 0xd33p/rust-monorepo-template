@@ -70,14 +70,14 @@ This section maps the repository by architectural layer and major functional are
 │   ├── journey.ts, main/, ui/
 │   ├── product/              # Product-owned acceptance config and sample Notes journeys
 │   └── artifacts/            # Ignored result.json, screenshots, traces, videos, logs
-├── scripts/                  # Template-owned root tooling: setup/dev/check entry points, shared helpers, product generator and Notes removal (product/), colocated unit tests
+├── scripts/                  # Template-owned root tooling: setup/dev/check/benchmark entry points, benchmark modules under benchmark/, shared helpers, product generator and Notes removal (product/), colocated unit tests
 ├── docs/
 │   ├── ARCHITECTURE.md       # This file
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, domain, and quality-bar workflow docs
 ├── compose.yaml              # PostgreSQL 19 and Mailpit development services
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
-├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, acceptance, sample-product, test), Bun pin, and commit tooling
+├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, benchmark, acceptance, sample-product, test), Bun pin, and commit tooling
 ├── lefthook.yml, commitlint.config.ts
 ├── renovate.json             # Automated Cargo, Bun, and GitHub Actions updates
 ├── .cargo/audit.toml         # RustSec audit configuration and explicit exceptions
@@ -595,6 +595,8 @@ Artifacts are ignored in `.gitignore`. Set `ACCEPTANCE_HEADED=1` to watch the br
 
 ### Measuring performance
 
+For repeatable onboarding and inner-loop measurements, run `bun run benchmark` from the repository root after `bun run setup`, with ports 3000 and 5173 free, Docker available, and `sqlx-cli` installed (needed by the onboarding migration phase). It measures warm `bun run check:fast` total and per-step durations (including frontend unit tests) and onboarding wall-clock on a fresh temporary `git archive` copy of HEAD (setup, `bun run db:migrate`, and `bun run dev` readiness at `/api/health` and the frontend), records machine/date metadata and cold/warm conditions, remaps the temporary Compose project to allocated free ports, refuses busy ports or existing Compose project resources without touching other projects, and cleans up temporary copies, containers, volumes, networks, processes, and ports even on failure. `--only inner-loop` or `--only onboarding` runs one section. The plan, measurement, metadata, formatting, port, Docker-project, and cleanup modules live under `scripts/benchmark/` with colocated tests; the first baseline is recorded in [quality-bar.md](agents/quality-bar.md#recorded-baseline).
+
 Measure backend changes repeatedly with the same release build, real PostgreSQL, representative endpoints, and the monitoring dashboard:
 
 1. **Start real PostgreSQL and provision a disposable database.** Use Docker Compose and a dedicated database so benchmark data does not touch development rows:
@@ -678,7 +680,7 @@ bun run build
 bun run test
 ```
 
-The command runs the root harness checks under `acceptance/` (including the frontend import ownership contract and its violating fixtures) and the setup/dev/SQLx helper, `bun run check:fast`/`bun run check` step-order/failure/environment, shared product generator/Notes-removal, `bun run init` flag/refusal/contract/change-scope, and `bun run feature:new` flag/refusal/duplicate/generated-slice/change-scope tooling unit tests under `scripts/`.
+The command runs the root harness checks under `acceptance/` (including the frontend import ownership contract and its violating fixtures) and the setup/dev/SQLx helper, `bun run check:fast`/`bun run check` step-order/failure/environment, `bun run benchmark` option/measurement/metadata/formatting/readiness/port/Docker-project/cleanup, shared product generator/Notes-removal, `bun run init` flag/refusal/contract/change-scope, and `bun run feature:new` flag/refusal/duplicate/generated-slice/change-scope tooling unit tests under `scripts/`.
 
 **Sample product check:**
 
