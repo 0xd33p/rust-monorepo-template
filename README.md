@@ -35,7 +35,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, shadcn Chart (Recharts) history charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, and merge-based update pull requests (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
-| ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
+| ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
 
@@ -45,7 +45,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Frontend | React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4, shadcn/ui (Base UI, Nova preset, Geist, Lucide), Recharts charts, Oxlint, Vietnamese UI |
 | Database | PostgreSQL 19 via Docker Compose |
 | Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
-| Testing | Cargo tests, Bun test harness, Playwright browser acceptance |
+| Testing | Cargo tests, frontend Bun unit tests, root Bun harness, Playwright browser acceptance |
 | Tooling | Bun, Lefthook, Commitlint, GitHub Actions |
 
 ## 🚀 Quick start
@@ -169,8 +169,12 @@ Frontend checks:
 ```sh
 cd frontend
 bun run lint
+bun run typecheck
+bun run test
 bun run build
 ```
+
+`bun run test` runs colocated `*.test.ts` unit tests beside pure-logic frontend modules with Bun's built-in runner; `bun run typecheck` runs `tsc -b`.
 
 Dependency audit (from the repository root, after installing `cargo-audit`):
 
