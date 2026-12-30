@@ -693,7 +693,7 @@ A **Template** is this upstream repository. A **Downstream product** shares its 
 | Configuration variables and required upgrade steps | Template | Yes: changes to required setup or upgrade steps |
 | Everything else | Template | No: shared code, published migrations, `backend/.sqlx/`, template tests, acceptance harness, docs, CI, and tooling |
 
-Template code depends on product-owned modules only through the extension surface: the backend product module exports (`routes`, `ProductDatabaseOperation`, `ProductPermission`, and permission wrapper types implementing the Template `RequiredPermission` trait, re-exported from `backend/src/product/`) and the frontend `defineProductModule` contract (`name`, `pageTitle`, `logo`, `homePath`, `permissionLabels`, `authCopy`, and `routes`, each route with a required non-empty navigation `label`). While the version is below 1.0, a breaking change to the extension surface, configuration, or required upgrade steps raises the minor version; compatible changes and fixes raise the patch version. Template and product migrations share one history: template migrations must never assume a product migration has not run and must not reference product tables.
+Template code depends on product-owned modules only through the extension surface: the backend product module exports (`routes`, `ProductDatabaseOperation`, `ProductPermission`, and permission wrapper types implementing the Template `RequiredPermission` trait, re-exported from `backend/src/product/`) and the frontend `defineProductModule` contract (`name`, `pageTitle`, `logo`, `homePath`, `permissionLabels`, `authCopy`, and `routes`, each route with a required non-empty navigation `label`). Product features add modules, permissions, database operations, routes, and labels through these exports; `bun run feature:new <slug> [--label <label>]` scaffolds one complete slice in the product-owned areas described under [Create a product](#create-a-product). While the version is below 1.0, a breaking change to the extension surface, configuration, or required upgrade steps raises the minor version; compatible changes and fixes raise the patch version. Template and product migrations share one history: template migrations must never assume a product migration has not run and must not reference product tables.
 
 #### Create a product
 
@@ -719,6 +719,15 @@ bun run init --name "Công ty Hòa Bình" --route /invoices --label "Hóa đơn"
 ```
 
 `bun run init` accepts optional `--name`, `--route`, and `--label` flags with working Vietnamese defaults (`Sản phẩm của tôi`, `/starter`, `Trang chính`, `starter:read`, `Xem trang chính`, default Vietnamese auth copy, and `/logo-square-light.svg`). It refuses a dirty worktree, an already initialized product whose Notes sample is gone, a missing `sqlx-cli`, malformed flags or invalid/reserved routes, and missing, invalid, or unreachable `DATABASE_URL` before changing any file. Using the shared product modules it removes the Notes sample forward-only, adds timestamped removal and `starter:read` permission migrations (granted to `admin` and `member`), installs one working starter feature with a runtime query, backend route/guard/permission/database operation, product tests, frontend page and product module registration, and acceptance product config and index, then applies migrations, regenerates `backend/.sqlx/` against the live database with `SQLX_OFFLINE=false`, verifies a clean `SQLX_OFFLINE=true` build (`cargo check --all-targets --all-features`), reports the product-owned and new files changed, and leaves them uncommitted for review. It changes no template-owned files.
+
+Add features to a clean template checkout or an initialized product with the same shared generator:
+
+```sh
+bun run feature:new invoices
+bun run feature:new invoices --label "Hóa đơn"
+```
+
+`bun run feature:new <slug> [--label <label>]` validates a lowercase slug, derives the route `/<slug>` (underscores become hyphens) and permission `<slug>:read`, derives Vietnamese labels from the slug when `--label` is omitted, and refuses invalid, reserved, or duplicate permission, route, module, frontend-page, test-module, or permission-migration registrations before changing any file. It writes only product-owned areas and one new UTC second-precision timestamped permission migration granting `admin` and `member`; adds the permission-guarded backend route module that records its database operation in monitoring with a runtime query (so `backend/.sqlx/` is unchanged), the backend product test wired into the product test target, the frontend page using `ProductRouteProps` and `useProduct` registered with its navigation and Vietnamese permission labels, and the acceptance product config entries; preserves existing routes, labels, auth copy, permissions, and features; prints the changed files and next steps; and leaves the changes uncommitted for review.
 
 #### Take a Template update
 

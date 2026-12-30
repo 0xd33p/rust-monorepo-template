@@ -34,6 +34,17 @@ pub fn routes() -> Router<AppState> {
 `
 }
 
+export function productPermissionGuardSource(spec: ProductSpec): string {
+  const identifiers = productIdentifiers(spec)
+  return `pub struct ${identifiers.permissionType};
+
+impl RequiredPermission for ${identifiers.permissionType} {
+    const PERMISSION: CombinedPermission =
+        CombinedPermission::Product(ProductPermission::${identifiers.permissionType});
+}
+`
+}
+
 function productPermissionSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
   return `use crate::features::rbac::{Permission as CombinedPermission, RequiredPermission};
@@ -53,13 +64,7 @@ impl ProductPermission {
     }
 }
 
-pub struct ${identifiers.permissionType};
-
-impl RequiredPermission for ${identifiers.permissionType} {
-    const PERMISSION: CombinedPermission =
-        CombinedPermission::Product(ProductPermission::${identifiers.permissionType});
-}
-`
+${productPermissionGuardSource(spec)}`
 }
 
 function productDatabaseOperationSource(spec: ProductSpec): string {
@@ -81,15 +86,16 @@ impl ProductDatabaseOperation {
 `
 }
 
-function productRoutesSource(spec: ProductSpec): string {
+export function productRoutesSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
+  const productImports = [identifiers.permissionType, 'ProductDatabaseOperation'].sort()
   return `use axum::{Json, Router, extract::State, routing::get};
 use serde_json::{Value, json};
 
 use crate::{
     error::AppError,
     features::rbac::PermissionUser,
-    product::{ProductDatabaseOperation, ${identifiers.permissionType}},
+    product::{${productImports.join(', ')}},
     state::AppState,
 };
 
@@ -117,7 +123,11 @@ async fn ${identifiers.handlerName}(
 `
 }
 
-function productPermissionMigrationSql(spec: ProductSpec): string {
+export function productPermissionMigrationDescription(spec: ProductSpec): string {
+  return `add_${spec.slug}_permission`
+}
+
+export function productPermissionMigrationSql(spec: ProductSpec): string {
   const code = singleQuoted(spec.permissionCode)
   const description = singleQuoted(spec.permissionDescription)
   return `insert into permissions (code, description)
@@ -168,7 +178,7 @@ export async function writeBackendMigrations(
   )
   const permissionPath = migrationRelativePath(
     versions.featureVersion,
-    `add_${spec.slug}_permission`,
+    productPermissionMigrationDescription(spec),
   )
   await writeFile(
     join(root, permissionPath),
