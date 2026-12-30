@@ -8,6 +8,7 @@
   "scripts": {
     "setup": "bun run scripts/setup.ts",
     "dev": "bun run scripts/dev.ts",
+    "adopt": "bun run scripts/adopt.ts",
     "init": "bun run scripts/init.ts",
     "feature:new": "bun run scripts/feature.ts",
     "check:fast": "bun run scripts/check.ts fast",
