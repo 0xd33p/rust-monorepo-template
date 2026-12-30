@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import type { CommandSpec } from './commands'
+import type { CommandSpec } from './command-specs'
 
 export interface ProcessExit {
   name: string
@@ -18,12 +18,12 @@ export interface StoppableProcess {
   child: ChildProcess
 }
 
-export interface LinePrefixer {
+interface LinePrefixer {
   push(chunk: string): void
   flush(): void
 }
 
-export function createLinePrefixer(
+function createLinePrefixer(
   prefix: string,
   write: (line: string) => void,
 ): LinePrefixer {
@@ -101,6 +101,38 @@ export async function stopProcesses(
   }
 }
 
+function groupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function childRunning(child: ChildProcess): boolean {
+  return child.exitCode === null && child.signalCode === null
+}
+
+function stillRunning(child: ChildProcess, pid: number): boolean {
+  return childRunning(child) || groupAlive(pid)
+}
+
+async function waitUntilGone(
+  child: ChildProcess,
+  pid: number,
+  timeoutMs: number,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (!stillRunning(child, pid)) {
+      return true
+    }
+    await sleep(25)
+  }
+  return !stillRunning(child, pid)
+}
+
 async function stopProcess(
   entry: StoppableProcess,
   signal: NodeJS.Signals,
@@ -110,35 +142,22 @@ async function stopProcess(
   if (!child.pid) {
     return
   }
-  const running = child.exitCode === null && child.signalCode === null
-  if (!running) {
-    try {
-      process.kill(-child.pid, 'SIGTERM')
-    } catch {
-      void 0
-    }
+  const pid = child.pid
+  signalProcess(child, pid, signal)
+  if (await waitUntilGone(child, pid, graceMs)) {
     return
   }
-  signalGroup(child, signal)
-  const deadline = Date.now() + graceMs
-  while (
-    child.exitCode === null &&
-    child.signalCode === null &&
-    Date.now() < deadline
-  ) {
-    await sleep(50)
-  }
-  if (child.exitCode === null && child.signalCode === null) {
-    signalGroup(child, 'SIGKILL')
-  }
+  signalProcess(child, pid, 'SIGKILL')
+  await waitUntilGone(child, pid, 1_000)
 }
 
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (!child.pid) {
-    return
-  }
+function signalProcess(
+  child: ChildProcess,
+  pid: number,
+  signal: NodeJS.Signals,
+): void {
   try {
-    process.kill(-child.pid, signal)
+    process.kill(-pid, signal)
   } catch {
     try {
       child.kill(signal)

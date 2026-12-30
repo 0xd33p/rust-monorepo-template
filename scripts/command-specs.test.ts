@@ -4,7 +4,7 @@ import {
   composeUpCommand,
   frontendCommand,
   installCommands,
-} from './commands'
+} from './command-specs'
 
 test('compose command waits for postgres and mailpit health', () => {
   const spec = composeUpCommand('/tmp/example')

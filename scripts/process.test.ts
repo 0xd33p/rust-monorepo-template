@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'bun:test'
-import { createLinePrefixer, sleep, stopProcesses } from './process'
+import { sleep, stopProcesses } from './process'
 
 function isAlive(pid: number): boolean {
   try {
@@ -14,18 +14,15 @@ function isAlive(pid: number): boolean {
   }
 }
 
-test('line prefixer prefixes complete lines across chunks and flushes the last line', () => {
-  const lines: string[] = []
-  const prefixer = createLinePrefixer('[backend] ', (line) => lines.push(line))
-  prefixer.push('first line\nsec')
-  prefixer.push('ond line\r\nthird')
-  prefixer.flush()
-  expect(lines).toEqual([
-    '[backend] first line\n',
-    '[backend] second line\n',
-    '[backend] third\n',
-  ])
-})
+async function waitForDead(pid: number): Promise<boolean> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (!isAlive(pid)) {
+      return true
+    }
+    await sleep(20)
+  }
+  return !isAlive(pid)
+}
 
 test('stopProcesses terminates the process group and its children', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scripts-process-'))
@@ -48,16 +45,53 @@ test('stopProcesses terminates the process group and its children', async () => 
     expect(nestedPid).toBeDefined()
 
     await stopProcesses([{ name: 'test', child }])
-    let alive = true
+    expect(await waitForDead(nestedPid!)).toBe(true)
+    expect(child.exitCode !== null || child.signalCode !== null).toBe(true)
+  } finally {
+    if (child.pid) {
+      try {
+        process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        void 0
+      }
+    }
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('stopProcesses kills surviving descendants after the managed parent exits', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'scripts-process-'))
+  const pidFile = join(dir, 'descendant.pid')
+  const child = spawn(
+    'sh',
+    [
+      '-c',
+      `(trap "" TERM; exec sleep 60) & echo $! > "${pidFile}"; exit 0`,
+    ],
+    { detached: true, stdio: 'ignore' },
+  )
+  try {
+    let descendantPid: number | undefined
     for (let attempt = 0; attempt < 100; attempt += 1) {
-      alive = isAlive(nestedPid!)
-      if (!alive) {
+      const text = await readFile(pidFile, 'utf8').catch(() => '')
+      if (text.trim()) {
+        descendantPid = Number(text.trim())
         break
       }
       await sleep(20)
     }
-    expect(alive).toBe(false)
-    expect(child.exitCode !== null || child.signalCode !== null).toBe(true)
+    expect(descendantPid).toBeDefined()
+    await new Promise<void>((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        resolve()
+        return
+      }
+      child.once('exit', () => resolve())
+    })
+    expect(isAlive(descendantPid!)).toBe(true)
+
+    await stopProcesses([{ name: 'test', child }], 'SIGTERM', 100)
+    expect(await waitForDead(descendantPid!)).toBe(true)
   } finally {
     if (child.pid) {
       try {

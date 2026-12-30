@@ -7,11 +7,8 @@ export interface CommandSpec {
   cwd: string
 }
 
-export const backendHost = '127.0.0.1'
-export const backendPort = 3000
 export const frontendHost = '127.0.0.1'
 export const frontendPort = 5173
-export const backendHealthUrl = `http://${backendHost}:${backendPort}/api/health`
 export const frontendUrl = `http://${frontendHost}:${frontendPort}`
 
 export function commandLine(spec: Pick<CommandSpec, 'command' | 'args'>): string {

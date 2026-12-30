@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { commandLine, type CommandSpec } from './commands'
+import { commandLine, type CommandSpec } from './command-specs'
 
 export interface CommandResult {
   status: number
@@ -7,14 +7,11 @@ export interface CommandResult {
   stderr: string
 }
 
-export function runCommand(
-  spec: CommandSpec,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<CommandResult> {
+export function runCommand(spec: CommandSpec): Promise<CommandResult> {
   return new Promise((resolve) => {
     const child = spawn(spec.command, spec.args, {
       cwd: spec.cwd,
-      env,
+      env: process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''

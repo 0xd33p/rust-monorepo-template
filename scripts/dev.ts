@@ -8,7 +8,7 @@ import {
   frontendPort,
   frontendUrl,
   type CommandSpec,
-} from './commands'
+} from './command-specs'
 import { startCompose } from './compose'
 import { parseEnvValue } from './env'
 import { errorMessage } from './errors'
@@ -25,6 +25,8 @@ import { checkRequiredTools, printToolChecks } from './toolcheck'
 
 const BACKEND_HEALTH_TIMEOUT_MS = 300_000
 const FRONTEND_TIMEOUT_MS = 60_000
+const SIGINT_EXIT_CODE = 130
+const SIGTERM_EXIT_CODE = 143
 
 function urlHost(host: string): string {
   return host.includes(':') ? `[${host}]` : host
@@ -125,10 +127,10 @@ async function main(): Promise<number> {
   }
 
   process.on('SIGINT', () => {
-    void finish(130, 'SIGINT')
+    void finish(SIGINT_EXIT_CODE, 'SIGINT')
   })
   process.on('SIGTERM', () => {
-    void finish(143, 'SIGTERM')
+    void finish(SIGTERM_EXIT_CODE, 'SIGTERM')
   })
 
   const start = (spec: CommandSpec): ManagedProcess => {
