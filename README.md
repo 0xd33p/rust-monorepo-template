@@ -203,3 +203,7 @@ bun run sample-product
 | --- | --- |
 | [docs/FEATURES.md](docs/FEATURES.md) | Feature-by-feature acceptance checklist |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, API contract, operations, security, and domain language |
+
+## 📄 License
+
+This template is licensed under the [Apache License, Version 2.0](LICENSE).
