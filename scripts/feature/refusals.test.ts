@@ -80,6 +80,12 @@ test('feature:new refuses a duplicate slug before changing files', async () => {
     expect(message).toContain('frontend/src/product/InvoicesPage.tsx already exists')
     expect(message).toContain('feature_invoices already exists')
     expect(message).toContain('_add_invoices_permission.sql already exists')
+    expect(message).toContain(
+      'is already configured in acceptance/product/config.ts',
+    )
+    expect(message).toContain(
+      'database operation invoices_list is already registered',
+    )
   } finally {
     await removeFixture(root)
   }
@@ -139,6 +145,40 @@ test('feature:new refuses an existing backend module file even when the slug is 
     ['backend module ledger already exists in backend/src/product'],
     async (root) => {
       await writeText(root, 'backend/src/product/ledger.rs', 'pub fn routes() {}\n')
+    },
+  )
+})
+
+test('feature:new refuses existing acceptance config registrations', async () => {
+  await expectRefusal(
+    ['ledger'],
+    [
+      'route /ledger is already configured in acceptance/product/config.ts',
+      'permission ledger:read is already configured in acceptance/product/config.ts',
+    ],
+    async (root) => {
+      const path = 'acceptance/product/config.ts'
+      const source = await readText(root, path)
+      const updated = source
+        .replace("'/notes': 'Ghi chú',", "'/notes': 'Ghi chú',\n    '/ledger': 'Ledger',")
+        .replace("'notes:update',", "'notes:update',\n    'ledger:read',")
+      await writeText(root, path, updated)
+    },
+  )
+})
+
+test('feature:new refuses an existing database operation registration', async () => {
+  await expectRefusal(
+    ['ledger'],
+    [
+      'database operation ledger_list is already registered in backend/src/product/database_operation.rs',
+    ],
+    async (root) => {
+      await writeText(
+        root,
+        'backend/src/product/database_operation.rs',
+        `${await readText(root, 'backend/src/product/database_operation.rs')}\nconst LEDGER: &str = "ledger_list";\n`,
+      )
     },
   )
 })

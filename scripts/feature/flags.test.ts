@@ -6,7 +6,7 @@ import {
   parseFeatureCommand,
 } from './flags'
 
-test('feature flags derive Vietnamese defaults from the slug', () => {
+test('feature flags derive slug defaults with a Vietnamese permission prefix', () => {
   const spec = parseFeatureCommand(['team_billing'])
   expect(spec).toMatchObject({
     slug: 'team_billing',

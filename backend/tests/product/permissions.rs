@@ -1,3 +1,4 @@
+use app_backend::product::ProductPermission;
 use sqlx::PgPool;
 
 #[sqlx::test]
@@ -21,10 +22,11 @@ async fn seeded_member_role_grants_the_notes_permissions(pool: PgPool) {
             "member should receive {permission}"
         );
     }
-    for denied in ["roles:manage", "monitoring:read"] {
+    let product_codes: Vec<&str> = ProductPermission::ALL.iter().map(|p| p.code()).collect();
+    for code in &member {
         assert!(
-            !member.contains(&denied.to_owned()),
-            "member must not receive {denied}"
+            product_codes.contains(&code.as_str()),
+            "member grant {code} is outside product permissions"
         );
     }
 }

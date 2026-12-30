@@ -36,11 +36,15 @@ pub fn routes() -> Router<AppState> {
 
 export function productPermissionGuardSource(spec: ProductSpec): string {
   const identifiers = productIdentifiers(spec)
+  const inline = `    const PERMISSION: CombinedPermission = CombinedPermission::Product(ProductPermission::${identifiers.permissionType});`
+  const permission =
+    inline.length <= 100
+      ? inline
+      : `    const PERMISSION: CombinedPermission =\n        CombinedPermission::Product(ProductPermission::${identifiers.permissionType});`
   return `pub struct ${identifiers.permissionType};
 
 impl RequiredPermission for ${identifiers.permissionType} {
-    const PERMISSION: CombinedPermission =
-        CombinedPermission::Product(ProductPermission::${identifiers.permissionType});
+${permission}
 }
 `
 }
