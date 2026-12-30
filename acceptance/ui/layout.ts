@@ -18,6 +18,7 @@ import {
   sidebarTrigger,
   userMenu,
   userMenuAction,
+  withAdminSidebar,
 } from './sidebar'
 
 export function productNavLabels(): string[] {
@@ -74,6 +75,9 @@ export interface SharedLayoutOptions {
   navLabel?: string
   brandName?: string
   brandLogo?: string
+  expectChangePasswordNav?: boolean
+  expectAdminNavigation?: boolean
+  activeNavLabel?: string
 }
 
 async function assertSidebarContents(
@@ -98,19 +102,34 @@ async function assertSidebarContents(
   })
   await waitVisible(nav, 'sidebar navigation landmark')
   for (const label of options.navLabels) {
-    await waitVisible(
-      nav.getByRole('link', { name: label, exact: true }),
-      `sidebar navigation link ${label}`,
+    const link = nav.getByRole('link', { name: label, exact: true })
+    await waitVisible(link, `sidebar navigation link ${label}`)
+    if (options.activeNavLabel !== undefined) {
+      assertEqual(
+        (await link.getAttribute('data-active')) !== null,
+        label === options.activeNavLabel,
+        `sidebar navigation active ${label}`,
+      )
+    }
+  }
+  if (options.expectChangePasswordNav !== false) {
+    assertEqual(
+      await nav
+        .getByRole('link', { name: messages.changeLink, exact: true })
+        .getAttribute('href'),
+      CHANGE_PASSWORD_PATH,
+      'sidebar change password href',
+    )
+  } else {
+    await assertCount(
+      nav.getByRole('link', { name: messages.changeLink, exact: true }),
+      0,
+      'sidebar change password link',
     )
   }
-  assertEqual(
-    await nav
-      .getByRole('link', { name: messages.changeLink, exact: true })
-      .getAttribute('href'),
-    CHANGE_PASSWORD_PATH,
-    'sidebar change password href',
-  )
-  await assertNoAdminNavigation(page)
+  if (options.expectAdminNavigation !== true) {
+    await assertNoAdminNavigation(page)
+  }
 }
 
 async function assertUserMenu(
@@ -168,4 +187,39 @@ export async function assertSharedSignedInLayout(
   await assertUserMenu(page, options)
   await closeUserMenu(page)
   await closeSidebar(page)
+}
+
+export interface AdminNavigationExpectation {
+  roles: boolean
+  users: boolean
+  monitoring: boolean
+  active?: string
+}
+
+export async function assertAdminNavigation(
+  page: Page,
+  expected: AdminNavigationExpectation,
+): Promise<void> {
+  await withAdminSidebar(page, async (nav) => {
+    const labels: Array<[string, boolean]> = [
+      [messages.adminNavRoles, expected.roles],
+      [messages.adminNavUsers, expected.users],
+      [messages.monitoringNav, expected.monitoring],
+    ]
+    for (const [label, present] of labels) {
+      const link = nav.getByRole('link', { name: label, exact: true })
+      if (present) {
+        await waitVisible(link, `admin navigation link ${label}`)
+        if (expected.active !== undefined) {
+          assertEqual(
+            (await link.getAttribute('data-active')) !== null,
+            label === expected.active,
+            `admin navigation active ${label}`,
+          )
+        }
+      } else {
+        await assertCount(link, 0, `admin navigation link ${label}`)
+      }
+    }
+  })
 }

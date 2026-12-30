@@ -3,8 +3,6 @@ import type { PermissionEntry, Role } from '../api/admin'
 import PermissionList from './PermissionList'
 import RoleForm from './RoleForm'
 import RoleList from './RoleList'
-import './styles/layout.css'
-import './styles/roles.css'
 
 interface RolesScreenProps {
   permissions: PermissionEntry[]
@@ -34,16 +32,20 @@ export default function RolesScreen({
   }
 
   return (
-    <main className="admin-main">
-      <div className="admin-page">
-        <div className="panel-heading admin-page-heading">
-          <p className="eyebrow">Quản trị phân quyền</p>
-          <h1>Vai trò &amp; quyền</h1>
-          <p className="lede">
-            Tạo vai trò tùy chỉnh và chọn các quyền được phép sử dụng.
-          </p>
-        </div>
-        <div className="admin-layout">
+    <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Quản trị phân quyền
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Vai trò &amp; quyền
+        </h1>
+        <p className="max-w-[52ch] text-base text-muted-foreground">
+          Tạo vai trò tùy chỉnh và chọn các quyền được phép sử dụng.
+        </p>
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(290px,390px)_minmax(0,1fr)]">
+        <div className="lg:sticky lg:top-4">
           <RoleForm
             key={editingRole?.id ?? 'create'}
             permissions={permissions}
@@ -52,19 +54,19 @@ export default function RolesScreen({
             onCancelEdit={() => setEditingRole(null)}
             onSessionExpired={onSessionExpired}
           />
-          <div className="admin-stack">
-            <RoleList
-              permissions={permissions}
-              roles={roles}
-              editingRoleId={editingRole?.id ?? null}
-              onEdit={setEditingRole}
-              onDeleted={handleDeleted}
-              onSessionExpired={onSessionExpired}
-            />
-            <PermissionList permissions={permissions} />
-          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <RoleList
+            permissions={permissions}
+            roles={roles}
+            editingRoleId={editingRole?.id ?? null}
+            onEdit={setEditingRole}
+            onDeleted={handleDeleted}
+            onSessionExpired={onSessionExpired}
+          />
+          <PermissionList permissions={permissions} />
         </div>
       </div>
-    </main>
+    </div>
   )
 }

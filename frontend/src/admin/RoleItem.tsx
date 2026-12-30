@@ -1,11 +1,13 @@
-import { Button } from '@0xd33p/ui'
 import { useState } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { deleteRole, type PermissionEntry, type Role } from '../api/admin'
 import { isUnauthorized } from '../api/client'
 import { useProduct } from '../productContext'
 import { adminErrorMessage } from './messages'
 import { permissionLabel } from './permissionLabels'
-import './styles/badges.css'
 
 interface RoleItemProps {
   permissions: PermissionEntry[]
@@ -50,91 +52,115 @@ export default function RoleItem({
   }
 
   return (
-    <li className={isEditing ? 'role-item role-item-editing' : 'role-item'}>
-      <div className="role-item-header">
-        <div className="role-title">
-          <h3>{role.name}</h3>
-          <span className="admin-badge role-badge">
-            {builtIn ? 'Hệ thống' : 'Tùy chỉnh'}
-          </span>
-        </div>
-        {!builtIn && !confirming && (
-          <div className="role-actions">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onEdit(role)}
-              disabled={deleting}
-            >
-              Sửa
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setConfirming(true)
-                setError(null)
-              }}
-              disabled={deleting}
-            >
-              Xóa
-            </Button>
+    <li>
+      <Card
+        size="sm"
+        className={
+          isEditing ? 'border border-primary/40 bg-muted/30' : undefined
+        }
+      >
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h3 className="text-base font-medium break-words">
+                {role.name}
+              </h3>
+              <Badge variant={builtIn ? 'secondary' : 'outline'}>
+                {builtIn ? 'Hệ thống' : 'Tùy chỉnh'}
+              </Badge>
+            </div>
+            {!builtIn && !confirming && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onEdit(role)}
+                  disabled={deleting}
+                >
+                  Sửa
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setConfirming(true)
+                    setError(null)
+                  }}
+                  disabled={deleting}
+                >
+                  Xóa
+                </Button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {role.permissions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Không có quyền nào.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {role.permissions.map((code) => {
+                const description =
+                  permissions.find((permission) => permission.code === code)
+                    ?.description ?? code
+                return (
+                  <li key={code}>
+                    <Badge
+                      variant="outline"
+                      className="h-auto max-w-full flex-wrap justify-start gap-1.5 px-2.5 py-1 font-normal whitespace-normal"
+                    >
+                      <span>
+                        {permissionLabel(code, description, permissionLabels)}
+                      </span>
+                      <code className="text-xs text-muted-foreground">
+                        {code}
+                      </code>
+                    </Badge>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
 
-      {role.permissions.length === 0 ? (
-        <p className="role-empty">Không có quyền nào.</p>
-      ) : (
-        <ul className="role-permission-list">
-          {role.permissions.map((code) => {
-            const description =
-              permissions.find((permission) => permission.code === code)
-                ?.description ?? code
-            return (
-              <li key={code} className="permission-chip">
-                {permissionLabel(code, description, permissionLabels)}
-                <code>{code}</code>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {confirming && (
-        <div className="role-actions">
-          <span className="confirm-label">Xóa vai trò này?</span>
-          <Button
-            type="button"
-            variant="danger"
-            size="sm"
-            onClick={handleDelete}
-            loading={deleting}
-          >
-            {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setConfirming(false)
-              setError(null)
-            }}
-            disabled={deleting}
-          >
-            Hủy
-          </Button>
-        </div>
-      )}
+          {confirming && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-destructive">
+                Xóa vai trò này?
+              </span>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={handleDelete}
+                disabled={deleting}
+                aria-busy={deleting ? true : undefined}
+              >
+                {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setConfirming(false)
+                  setError(null)
+                }}
+                disabled={deleting}
+              >
+                Hủy
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </li>
   )
 }

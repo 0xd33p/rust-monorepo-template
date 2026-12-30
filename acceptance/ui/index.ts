@@ -34,23 +34,30 @@ export {
   assertDesignFieldError,
   assertDesignRoot,
   assertLoadingButton,
+  assertShadcnBadge,
   assertShadcnButton,
+  assertShadcnCheckboxLabel,
   assertShadcnDescription,
   assertShadcnField,
   assertShadcnFieldError,
 } from './design-system'
 export { waitForAlert } from './feedback'
 export {
+  assertAdminNavigation,
   assertNoAdminNavigation,
   assertSharedSignedInLayout,
   assertSignedInEmail,
   productNavLabels,
 } from './layout'
 export {
+  adminNavigation,
+  clickAdminNavLink,
   closeSidebar,
+  closeUserMenu,
   openSidebar,
   openUserMenu,
   productNavigation,
   signOutFromUserMenu,
   userMenuAction,
+  withAdminSidebar,
 } from './sidebar'

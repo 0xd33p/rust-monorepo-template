@@ -22,7 +22,11 @@ import {
   waitForAlert,
   waitForSignedIn,
 } from '../../ui'
-import { signOutAdminWithLoading } from '../shell'
+import {
+  failAdminSignOutWithLoading,
+  failLeaveAdminWithLoading,
+  signOutAdminWithLoading,
+} from '../shell'
 
 export async function runMemberGatingStep(
   scenario: Scenario,
@@ -31,6 +35,14 @@ export async function runMemberGatingStep(
   runId: string,
 ): Promise<void> {
   const memberEmail = `admin-member-${viewport.label}-${runId}@example.com`
+
+  await scenario.step(
+    'keeps admin error states for leave-admin and sign-out',
+    async () => {
+      await failLeaveAdminWithLoading(page)
+      await failAdminSignOutWithLoading(page)
+    },
+  )
 
   await scenario.step(
     'hides admin controls from a member and keeps the server authoritative',

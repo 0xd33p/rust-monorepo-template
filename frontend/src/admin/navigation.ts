@@ -1,0 +1,7 @@
+export const ADMIN_NAV_LABEL = 'Khu vực quản trị'
+export const ADMIN_GROUP_LABEL = 'Quản trị'
+export const ADMIN_SYSTEM_GROUP_LABEL = 'Hệ thống'
+export const ADMIN_ROLES_LABEL = 'Vai trò & quyền'
+export const ADMIN_USERS_LABEL = 'Người dùng'
+export const ADMIN_MONITORING_LABEL = 'Giám sát'
+export const LEAVE_ADMIN_LOADING_LABEL = 'Đang rời…'

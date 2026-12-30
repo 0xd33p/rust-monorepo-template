@@ -1,7 +1,6 @@
 import type { Page } from 'playwright'
 import {
   assertCount,
-  assertFontSize,
   assertPath,
   assertText,
   waitVisible,
@@ -15,9 +14,13 @@ import {
 import { productConfig } from '../../../product/config'
 import {
   assertDescribedByText,
-  assertDesignButton,
-  assertDesignCheckboxLabel,
-  assertDesignField,
+  assertShadcnBadge,
+  assertShadcnButton,
+  assertShadcnCheckboxLabel,
+  assertShadcnDescription,
+  assertShadcnField,
+  assertSharedSignedInLayout,
+  clickAdminNavLink,
 } from '../../../ui'
 import { roleItem } from './items'
 
@@ -25,33 +28,46 @@ export async function openAdminScreen(
   scenario: Scenario,
   page: Page,
   viewport: Viewport,
+  adminEmail: string,
 ): Promise<void> {
   await scenario.step(
     'opens the admin roles screen with permissions and built-in roles',
     async () => {
-      await openAdminPanel(page)
-      await assertDesignButton(
+      await assertSharedSignedInLayout(page, {
+        email: adminEmail,
+        navLabel: messages.adminNavLabel,
+        navLabels: [
+          messages.adminNavRoles,
+          messages.adminNavUsers,
+          messages.monitoringNav,
+        ],
+        expectChangePasswordNav: false,
+        expectAdminNavigation: true,
+        activeNavLabel: messages.adminNavRoles,
+      })
+      await assertShadcnButton(
         page.getByRole('button', {
           name: productConfig.homeLinkLabel,
           exact: true,
         }),
         'leave admin button',
       )
-      await assertDesignButton(
-        page.getByRole('button', { name: 'Đăng xuất', exact: true }),
-        'admin sign out button',
-      )
+      await openAdminPanel(page)
       const roleNameInput = page.getByLabel(messages.adminRoleNameLabel, {
         exact: true,
       })
       const roleNameLabel = page
         .getByText(messages.adminRoleNameLabel, { exact: true })
         .first()
-      await assertDesignField(roleNameInput, roleNameLabel, 'role name input')
-      await assertFontSize(
+      await assertShadcnField(
+        roleNameInput,
+        roleNameLabel,
+        'role name input',
+        viewport.label,
+      )
+      await assertShadcnDescription(
         page.getByText(messages.adminRoleNameHint, { exact: true }),
-        '13px',
-        'role name description design-system size',
+        'role name description',
       )
       await assertDescribedByText(
         roleNameInput,
@@ -68,16 +84,25 @@ export async function openAdminScreen(
         }),
         'monitoring permission checkbox accessible name',
       )
-      await assertDesignCheckboxLabel(
+      await assertShadcnCheckboxLabel(
         permissionGroup.getByText('Xem giám sát', { exact: true }),
         'permission checkbox label',
       )
-      await assertDesignButton(
+      await assertShadcnButton(
         page.getByRole('button', {
           name: messages.adminCreateSubmit,
           exact: true,
         }),
         'role submit',
+      )
+      await waitVisible(
+        page.locator('[data-slot="table"]'),
+        'permissions table',
+      )
+      const builtInRole = roleItem(page, 'Admin')
+      await assertShadcnBadge(
+        builtInRole.getByText(messages.adminBuiltinBadge, { exact: true }),
+        'built-in role badge',
       )
       await scenario.screenshot(page, `admin-${viewport.label}-overview`)
     },
@@ -85,9 +110,7 @@ export async function openAdminScreen(
 }
 
 export async function openAdminPanel(page: Page): Promise<void> {
-  await page
-    .getByRole('link', { name: messages.adminNavRoles, exact: true })
-    .click()
+  await clickAdminNavLink(page, messages.adminNavRoles)
   await page.waitForURL('**/admin/roles')
   await assertPath(page, '/admin/roles', 'admin roles path')
   await waitVisible(
@@ -158,9 +181,7 @@ export async function openAdminPanel(page: Page): Promise<void> {
 }
 
 export async function openAdminUsers(page: Page): Promise<void> {
-  await page
-    .getByRole('link', { name: messages.adminNavUsers, exact: true })
-    .click()
+  await clickAdminNavLink(page, messages.adminNavUsers)
   await page.waitForURL('**/admin/users')
   await assertPath(page, '/admin/users', 'admin users path')
   await waitVisible(

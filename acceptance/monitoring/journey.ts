@@ -1,11 +1,11 @@
 import type { Page } from 'playwright'
-import { waitVisible, type Scenario } from '../assertions'
+import type { Scenario } from '../assertions'
 import {
   acceptancePassword,
   messages,
   type Viewport,
 } from '../config'
-import { signInAtAdminPortal } from '../ui'
+import { assertAdminNavigation, signInAtAdminPortal } from '../ui'
 import { runAccessMatrix } from './access'
 import { runAlertStates } from './alerts'
 import { assertMonitoringControlsDesignSystem } from './design-system'
@@ -23,10 +23,12 @@ export async function runMonitoringJourney(
   await scenario.step('signs in at the admin portal', async () => {
     await signInAtAdminPortal(page, adminEmail, acceptancePassword)
     await page.waitForURL('**/admin/roles')
-    await waitVisible(
-      page.getByRole('link', { name: messages.monitoringNav, exact: true }),
-      'monitoring nav link',
-    )
+    await assertAdminNavigation(page, {
+      roles: true,
+      users: true,
+      monitoring: true,
+      active: messages.adminNavRoles,
+    })
   })
   await openMonitoringForAdmin(scenario, page, viewport, adminEmail, runId)
   await scenario.step(

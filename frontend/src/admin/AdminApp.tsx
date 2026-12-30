@@ -114,6 +114,7 @@ export default function AdminApp({ initial }: AdminAppProps) {
           <AdminLayout
             user={state.user}
             onSignedOut={() => setState({ status: 'signed_out' })}
+            onSessionExpired={handleSessionExpired}
           />
         }
       >
@@ -156,7 +157,7 @@ export default function AdminApp({ initial }: AdminAppProps) {
             canMonitorArea ? (
               <Suspense
                 fallback={
-                  <p className="shell-loading" role="status">
+                  <p className="text-sm text-muted-foreground" role="status">
                     Đang tải màn hình giám sát…
                   </p>
                 }

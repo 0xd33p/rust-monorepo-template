@@ -76,6 +76,22 @@ export async function assertShadcnDescription(
   )
 }
 
+export async function assertShadcnCheckboxLabel(
+  label: Locator,
+  name: string,
+): Promise<void> {
+  await assertFontSize(label, '14px', `${name} shadcn size`)
+  await assertFontWeight(label, '500', `${name} shadcn weight`)
+}
+
+export async function assertShadcnBadge(
+  badge: Locator,
+  name: string,
+): Promise<void> {
+  await assertFontSize(badge, '12px', `${name} shadcn badge size`)
+  await assertFontWeight(badge, '500', `${name} shadcn badge weight`)
+}
+
 export async function assertDesignFieldError(
   error: Locator,
   name: string,

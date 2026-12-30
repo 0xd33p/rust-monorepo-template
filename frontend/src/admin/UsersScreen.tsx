@@ -1,7 +1,5 @@
 import type { Role } from '../api/admin'
 import UserAssignment from './UserAssignment'
-import './styles/layout.css'
-import './styles/users.css'
 
 interface UsersScreenProps {
   roles: Role[]
@@ -13,17 +11,17 @@ export default function UsersScreen({
   onSessionExpired,
 }: UsersScreenProps) {
   return (
-    <main className="admin-main">
-      <div className="admin-page admin-page-users">
-        <div className="panel-heading admin-page-heading">
-          <p className="eyebrow">Quản trị người dùng</p>
-          <h1>Người dùng</h1>
-          <p className="lede">
-            Tìm người dùng theo email và gán vai trò phù hợp.
-          </p>
-        </div>
-        <UserAssignment roles={roles} onSessionExpired={onSessionExpired} />
+    <div className="mx-auto flex w-full max-w-[920px] flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Quản trị người dùng
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Người dùng</h1>
+        <p className="max-w-[52ch] text-base text-muted-foreground">
+          Tìm người dùng theo email và gán vai trò phù hợp.
+        </p>
       </div>
-    </main>
+      <UserAssignment roles={roles} onSessionExpired={onSessionExpired} />
+    </div>
   )
 }

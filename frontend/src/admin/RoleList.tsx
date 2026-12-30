@@ -1,3 +1,9 @@
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import type { PermissionEntry, Role } from '../api/admin'
 import RoleItem from './RoleItem'
 
@@ -19,24 +25,37 @@ export default function RoleList({
   onSessionExpired,
 }: RoleListProps) {
   return (
-    <section className="admin-panel" aria-labelledby="roles-title">
-      <div className="panel-heading">
-        <p className="eyebrow">Vai trò</p>
-        <h2 id="roles-title">Danh sách vai trò</h2>
-      </div>
-      <ul className="role-list">
-        {roles.map((role) => (
-          <RoleItem
-            key={role.id}
-            permissions={permissions}
-            role={role}
-            isEditing={role.id === editingRoleId}
-            onEdit={onEdit}
-            onDeleted={onDeleted}
-            onSessionExpired={onSessionExpired}
-          />
-        ))}
-      </ul>
+    <section aria-labelledby="roles-title">
+      <Card>
+        <CardHeader>
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Vai trò
+          </p>
+          <CardTitle
+            id="roles-title"
+            role="heading"
+            aria-level={2}
+            className="text-xl font-semibold"
+          >
+            Danh sách vai trò
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="flex flex-col gap-4">
+            {roles.map((role) => (
+              <RoleItem
+                key={role.id}
+                permissions={permissions}
+                role={role}
+                isEditing={role.id === editingRoleId}
+                onEdit={onEdit}
+                onDeleted={onDeleted}
+                onSessionExpired={onSessionExpired}
+              />
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
     </section>
   )
 }

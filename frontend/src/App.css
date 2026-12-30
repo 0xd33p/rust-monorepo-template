@@ -18,36 +18,4 @@
     letter-spacing: -0.03em;
   }
 
-  .lede {
-    max-width: 52ch;
-    color: #516057;
-    font-size: clamp(1rem, 2vw, 1.08rem);
-    line-height: 1.55;
-  }
-
-  .field-hint {
-    color: #66766c;
-    font-size: 0.82rem;
-    line-height: 1.45;
-  }
-
-  .field-error,
-  .form-error {
-    color: #9b1c1c;
-    font-size: 0.88rem;
-    line-height: 1.45;
-  }
-
-  .form-error {
-    padding: 11px 13px;
-    border: 1px solid #f2c7c7;
-    border-radius: 12px;
-    background: #fdf1f1;
-  }
-
-  .confirm-label {
-    color: #7a2a1a;
-    font-size: 0.9rem;
-    font-weight: 700;
-  }
 }
