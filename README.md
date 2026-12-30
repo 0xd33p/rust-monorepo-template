@@ -28,11 +28,11 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screens for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
-| 🎨 UI foundation | Tailwind CSS v4 and shadcn/ui Base UI components (Nova preset, neutral CSS variables, Geist font, Lucide icons) with CLI-installed card layouts for auth, onboarding, admin login, and session-error screens plus a shared sidebar-08 signed-in layout (mobile sheet, site header, user menu) for product routes, `/change-password`, and the admin workspace with permission-gated admin navigation; Notes, change-password, the verification notice, and admin roles/users/denial screens use shadcn primitives and Tailwind; `@0xd33p/ui@0.3.0` from public npm still styles the monitoring screens until their migration slice; current coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
+| 🎨 UI foundation | Tailwind CSS v4 and shadcn/ui Base UI components (Nova preset, neutral CSS variables, Geist font, Lucide icons) with CLI-installed card layouts for auth, onboarding, admin login, and session-error screens plus a shared sidebar-08 signed-in layout (mobile sheet, site header, user menu) for product routes, `/change-password`, and the admin workspace with permission-gated admin navigation; Notes, change-password, the verification notice, admin roles/users/denial screens, and monitoring panels and charts use shadcn primitives and Tailwind with `frontend/src/index.css` as the single stylesheet; current coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
 | 🧰 Operator tools | `app-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
-| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, SVG charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
+| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, shadcn Chart (Recharts) history charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, and merge-based update pull requests (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
 | ✅ Quality gates | Backend unit/integration tests against real PostgreSQL, frontend lint/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
@@ -42,7 +42,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Layer | Stack |
 | --- | --- |
 | Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, lettre SMTP, tracing |
-| Frontend | React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4, shadcn/ui (Base UI, Nova preset, Geist, Lucide), legacy `@0xd33p/ui` 0.3.0 for monitoring screens, Oxlint, Vietnamese UI |
+| Frontend | React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4, shadcn/ui (Base UI, Nova preset, Geist, Lucide), Recharts charts, Oxlint, Vietnamese UI |
 | Database | PostgreSQL 19 via Docker Compose |
 | Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
 | Testing | Cargo tests, Bun test harness, Playwright browser acceptance |
@@ -65,7 +65,7 @@ bun install
 (cd frontend && bun install)
 ```
 
-Frontend dependencies install from public npm, including `@0xd33p/ui`; no package-registry token is required.
+Frontend dependencies install from public npm; no package-registry token is required.
 
 ### 2. Start PostgreSQL and Mailpit, and create the backend env file
 

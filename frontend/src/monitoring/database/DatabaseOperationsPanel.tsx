@@ -1,3 +1,4 @@
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import type { MonitoringOverview } from '../../api/monitoring'
 import TablePanel from '../table/TablePanel'
 
@@ -13,33 +14,33 @@ export default function DatabaseOperationsPanel({
   return (
     <TablePanel
       id="monitoring-database-operations-title"
-      className="monitoring-database-operations"
+      table="database-operations"
       eyebrow="Cơ sở dữ liệu"
       title="Thao tác cơ sở dữ liệu"
       emptyMessage="Chưa có dữ liệu thao tác cơ sở dữ liệu."
       isEmpty={operations.length === 0}
       headers={
         <>
-          <th scope="col">Thao tác</th>
-          <th scope="col">Số yêu cầu</th>
-          <th scope="col">Độ trễ p50</th>
-          <th scope="col">Độ trễ p95</th>
-          <th scope="col">Độ trễ p99</th>
-          <th scope="col">Số lỗi</th>
+          <TableHead scope="col">Thao tác</TableHead>
+          <TableHead scope="col">Số yêu cầu</TableHead>
+          <TableHead scope="col">Độ trễ p50</TableHead>
+          <TableHead scope="col">Độ trễ p95</TableHead>
+          <TableHead scope="col">Độ trễ p99</TableHead>
+          <TableHead scope="col">Số lỗi</TableHead>
         </>
       }
     >
       {operations.map((entry) => (
-        <tr key={entry.operation} data-database-operation={entry.operation}>
-          <td>
-            <code>{entry.operation}</code>
-          </td>
-          <td>{entry.requests}</td>
-          <td>{entry.latency_ms.p50.toFixed(1)} ms</td>
-          <td>{entry.latency_ms.p95.toFixed(1)} ms</td>
-          <td>{entry.latency_ms.p99.toFixed(1)} ms</td>
-          <td>{entry.errors}</td>
-        </tr>
+        <TableRow key={entry.operation} data-database-operation={entry.operation}>
+          <TableCell>
+            <code className="text-xs">{entry.operation}</code>
+          </TableCell>
+          <TableCell>{entry.requests}</TableCell>
+          <TableCell>{entry.latency_ms.p50.toFixed(1)} ms</TableCell>
+          <TableCell>{entry.latency_ms.p95.toFixed(1)} ms</TableCell>
+          <TableCell>{entry.latency_ms.p99.toFixed(1)} ms</TableCell>
+          <TableCell>{entry.errors}</TableCell>
+        </TableRow>
       ))}
     </TablePanel>
   )

@@ -1,3 +1,4 @@
+import { Card, CardContent } from '@/components/ui/card'
 import type { MonitoringOverview } from '../../api/monitoring'
 import { formatWindow } from '../format'
 
@@ -39,16 +40,25 @@ export default function KpiCards({ overview }: KpiCardsProps) {
   ]
 
   return (
-    <div className="monitoring-kpi-block">
-      <p className="monitoring-kpi-window">
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium text-muted-foreground">
         Cửa sổ: {formatWindow(overview.window)}
       </p>
-      <section className="monitoring-kpi-grid" aria-label="Chỉ số hiệu năng">
+      <section
+        aria-label="Chỉ số hiệu năng"
+        className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3"
+      >
         {cards.map((card) => (
-          <article className="monitoring-kpi" key={card.label}>
-            <p className="monitoring-kpi-label">{card.label}</p>
-            <p className="monitoring-kpi-value">{card.value}</p>
-          </article>
+          <Card key={card.label} size="sm">
+            <CardContent className="flex flex-col gap-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                {card.label}
+              </p>
+              <p className="text-lg font-semibold tracking-tight break-words">
+                {card.value}
+              </p>
+            </CardContent>
+          </Card>
         ))}
       </section>
     </div>

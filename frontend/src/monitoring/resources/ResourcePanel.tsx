@@ -1,6 +1,6 @@
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import type { MonitoringOverview } from '../../api/monitoring'
 import { formatBytes } from '../format'
-import './resources.css'
 
 const UNAVAILABLE = 'Không có dữ liệu'
 
@@ -17,80 +17,149 @@ export default function ResourcePanel({ overview }: ResourcePanelProps) {
 
   return (
     <section
-      className="monitoring-panel monitoring-resources"
       aria-labelledby="monitoring-resources-title"
+      className="flex flex-col gap-3"
     >
-      <div className="monitoring-section-heading">
-        <p className="eyebrow">Tài nguyên hệ thống</p>
-        <h2 id="monitoring-resources-title">Tiến trình và cơ sở dữ liệu</h2>
+      <div className="flex flex-col gap-1">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Tài nguyên hệ thống
+        </p>
+        <h2
+          id="monitoring-resources-title"
+          className="text-xl font-semibold tracking-tight"
+        >
+          Tiến trình và cơ sở dữ liệu
+        </h2>
       </div>
-      <div className="monitoring-resource-grid">
-        <article className="monitoring-resource-card">
-          <h3>Tiến trình máy chủ</h3>
-          <dl className="monitoring-resource-list">
-            <div>
-              <dt>CPU tiến trình</dt>
-              <dd>
-                {formatOptional(process.cpu_percent, (value) =>
-                  `${value.toFixed(1)}%`,
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Bộ nhớ thường trú</dt>
-              <dd>
-                {formatOptional(process.resident_memory_bytes, formatBytes)}
-              </dd>
-            </div>
-            <div>
-              <dt>Số luồng</dt>
-              <dd>{formatOptional(process.threads, String)}</dd>
-            </div>
-            <div>
-              <dt>Tệp đang mở</dt>
-              <dd>{formatOptional(process.open_fds, String)}</dd>
-            </div>
-          </dl>
-        </article>
-        <article className="monitoring-resource-card">
-          <h3>Nhóm kết nối cơ sở dữ liệu</h3>
-          {pool === null ? (
-            <p className="monitoring-empty">{UNAVAILABLE}</p>
-          ) : (
-            <>
-              <dl className="monitoring-resource-list">
-                <div>
-                  <dt>Tỷ lệ sử dụng nhóm kết nối</dt>
-                  <dd>
-                    {formatOptional(poolUsage, (value) => `${value.toFixed(1)}%`)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Kết nối đang hoạt động</dt>
-                  <dd>{pool.active}</dd>
-                </div>
-                <div>
-                  <dt>Kết nối đang rảnh</dt>
-                  <dd>{pool.idle}</dd>
-                </div>
-                <div>
-                  <dt>Kết nối tối đa</dt>
-                  <dd>{pool.max}</dd>
-                </div>
-              </dl>
-              <div
-                className="monitoring-pool-meter"
-                role="progressbar"
-                aria-label="Tỷ lệ sử dụng nhóm kết nối"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={meterValue}
-              >
-                <span style={{ width: `${meterValue}%` }} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card size="sm">
+          <CardHeader>
+            <h3 className="text-base font-medium">Tiến trình máy chủ</h3>
+          </CardHeader>
+          <CardContent>
+            <dl className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt className="text-sm text-muted-foreground">
+                  CPU tiến trình
+                </dt>
+                <dd
+                  data-resource-value
+                  className="text-sm font-medium break-words"
+                >
+                  {formatOptional(process.cpu_percent, (value) =>
+                    `${value.toFixed(1)}%`,
+                  )}
+                </dd>
               </div>
-            </>
-          )}
-        </article>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt className="text-sm text-muted-foreground">
+                  Bộ nhớ thường trú
+                </dt>
+                <dd
+                  data-resource-value
+                  className="text-sm font-medium break-words"
+                >
+                  {formatOptional(process.resident_memory_bytes, formatBytes)}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt className="text-sm text-muted-foreground">Số luồng</dt>
+                <dd
+                  data-resource-value
+                  className="text-sm font-medium break-words"
+                >
+                  {formatOptional(process.threads, String)}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt className="text-sm text-muted-foreground">Tệp đang mở</dt>
+                <dd
+                  data-resource-value
+                  className="text-sm font-medium break-words"
+                >
+                  {formatOptional(process.open_fds, String)}
+                </dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <h3 className="text-base font-medium">
+              Nhóm kết nối cơ sở dữ liệu
+            </h3>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {pool === null ? (
+              <p className="text-sm text-muted-foreground">{UNAVAILABLE}</p>
+            ) : (
+              <>
+                <dl className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <dt className="text-sm text-muted-foreground">
+                      Tỷ lệ sử dụng nhóm kết nối
+                    </dt>
+                    <dd
+                      data-resource-value
+                      className="text-sm font-medium break-words"
+                    >
+                      {formatOptional(
+                        poolUsage,
+                        (value) => `${value.toFixed(1)}%`,
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <dt className="text-sm text-muted-foreground">
+                      Kết nối đang hoạt động
+                    </dt>
+                    <dd
+                      data-resource-value
+                      className="text-sm font-medium break-words"
+                    >
+                      {pool.active}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <dt className="text-sm text-muted-foreground">
+                      Kết nối đang rảnh
+                    </dt>
+                    <dd
+                      data-resource-value
+                      className="text-sm font-medium break-words"
+                    >
+                      {pool.idle}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <dt className="text-sm text-muted-foreground">
+                      Kết nối tối đa
+                    </dt>
+                    <dd
+                      data-resource-value
+                      className="text-sm font-medium break-words"
+                    >
+                      {pool.max}
+                    </dd>
+                  </div>
+                </dl>
+                <div
+                  className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                  role="progressbar"
+                  aria-label="Tỷ lệ sử dụng nhóm kết nối"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={meterValue}
+                >
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${meterValue}%` }}
+                  />
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </section>
   )

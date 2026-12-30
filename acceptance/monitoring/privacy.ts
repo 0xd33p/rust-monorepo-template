@@ -32,7 +32,9 @@ export async function runOverviewPrivacyStep(
           `overview leaks ${secret}`,
         )
       }
-      const mainText = await page.locator('.monitoring-main').innerText()
+      const mainText = await page
+        .locator('[data-monitoring-screen]')
+        .innerText()
       for (const secret of [adminEmail, acceptancePassword, secretRoleName]) {
         assertEqual(
           mainText.includes(secret),
@@ -41,7 +43,7 @@ export async function runOverviewPrivacyStep(
         )
       }
       const routes = await page
-        .locator('.monitoring-table-wrap code')
+        .locator('[data-table] code')
         .allTextContents()
       for (const route of routes) {
         assertEqual(

@@ -17,11 +17,11 @@ import { runForgotJourneySteps } from './forgot'
 import { runResetJourneySteps } from './reset'
 import {
   assertCenteredAuthCard,
-  assertDesignRoot,
   assertNoSocialButtons,
   assertShadcnButton,
   assertShadcnField,
   assertShadcnFieldError,
+  assertShadcnRoot,
   fillRegisterForm,
   openApp,
   submitRegister,
@@ -56,7 +56,7 @@ export async function runAuthJourneySteps(
         }),
         'session error heading',
       )
-      await assertDesignRoot(page, `auth-${viewport.label}`)
+      await assertShadcnRoot(page, `auth-${viewport.label}`)
       await assertCenteredAuthCard(page, `session-error-${viewport.label}`)
       const retryButton = page.getByRole('button', {
         name: 'Thử lại',

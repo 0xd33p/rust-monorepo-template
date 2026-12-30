@@ -5,6 +5,36 @@ import { OVERVIEW_PATH, OVERVIEW_ROUTE } from './api'
 import { assertWindowPressed } from './design-system'
 import { windowedOverviewPayload } from './payloads'
 
+const TRAFFIC_CHART_SELECTOR =
+  '[data-chart-card="traffic"] .recharts-line-curve'
+
+async function trafficChartPath(page: Page): Promise<string> {
+  const line = page.locator(TRAFFIC_CHART_SELECTOR).first()
+  await waitVisible(line, 'traffic chart line')
+  return (await line.getAttribute('d')) ?? ''
+}
+
+async function waitForTrafficChartChange(
+  page: Page,
+  previous: string,
+): Promise<string> {
+  await page.waitForFunction(
+    ({
+      selector,
+      previousPath,
+    }: {
+      selector: string
+      previousPath: string
+    }) => {
+      const line = document.querySelector(selector)
+      const d = line?.getAttribute('d') ?? ''
+      return d.length > 0 && d !== previousPath
+    },
+    { selector: TRAFFIC_CHART_SELECTOR, previousPath: previous },
+  )
+  return trafficChartPath(page)
+}
+
 export async function assertWindowSelected(
   page: Page,
   label: string,
@@ -41,9 +71,7 @@ export async function runWindowSwitching(
       })
 
       try {
-        const path5m = await page
-          .locator('[data-chart="traffic"] path')
-          .getAttribute('d')
+        const path5m = await trafficChartPath(page)
         await page
           .getByRole('button', {
             name: messages.monitoringWindow15m,
@@ -69,9 +97,7 @@ export async function runWindowSwitching(
           }),
           'healthy background task after window switch',
         )
-        const path15m = await page
-          .locator('[data-chart="traffic"] path')
-          .getAttribute('d')
+        const path15m = await waitForTrafficChartChange(page, path5m)
         assertEqual(
           path15m !== path5m,
           true,
@@ -90,9 +116,7 @@ export async function runWindowSwitching(
           '1h KPI value',
         )
         assertEqual(requestedWindow, '1h', 'requested 1h window')
-        const path1h = await page
-          .locator('[data-chart="traffic"] path')
-          .getAttribute('d')
+        const path1h = await waitForTrafficChartChange(page, path15m)
         assertEqual(
           path1h !== path15m,
           true,
@@ -115,6 +139,12 @@ export async function runWindowSwitching(
           '5m KPI value',
         )
         assertEqual(requestedWindow, '5m', 'requested 5m window')
+        const pathRestored = await waitForTrafficChartChange(page, path1h)
+        assertEqual(
+          pathRestored !== path1h,
+          true,
+          'traffic chart updates for 5m window',
+        )
       } finally {
         await page.unroute(OVERVIEW_ROUTE)
       }

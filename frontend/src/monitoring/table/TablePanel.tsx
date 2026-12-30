@@ -1,8 +1,20 @@
 import type { ReactNode } from 'react'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 interface TablePanelProps {
   id: string
-  className: string
+  table: string
   eyebrow: string
   title: string
   emptyMessage: string
@@ -13,7 +25,7 @@ interface TablePanelProps {
 
 export default function TablePanel({
   id,
-  className,
+  table,
   eyebrow,
   title,
   emptyMessage,
@@ -22,26 +34,32 @@ export default function TablePanel({
   children,
 }: TablePanelProps) {
   return (
-    <section
-      className={`monitoring-panel ${className}`}
-      aria-labelledby={id}
-    >
-      <div className="monitoring-section-heading">
-        <p className="eyebrow">{eyebrow}</p>
-        <h2 id={id}>{title}</h2>
-      </div>
-      {isEmpty ? (
-        <p className="monitoring-empty">{emptyMessage}</p>
-      ) : (
-        <div className="monitoring-table-wrap">
-          <table>
-            <thead>
-              <tr>{headers}</tr>
-            </thead>
-            <tbody>{children}</tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <Card data-table-panel={table}>
+      <CardHeader>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {eyebrow}
+        </p>
+        <CardTitle
+          id={id}
+          role="heading"
+          aria-level={2}
+          className="text-xl font-semibold"
+        >
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {isEmpty ? (
+          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+        ) : (
+          <Table data-table={table} className="min-w-[720px]">
+            <TableHeader>
+              <TableRow>{headers}</TableRow>
+            </TableHeader>
+            <TableBody>{children}</TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   )
 }

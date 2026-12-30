@@ -72,7 +72,7 @@ export async function openMonitoringForAdmin(
         'monitoring alerts heading',
       )
       await waitVisible(
-        page.locator('.monitoring-alerts[data-alert-state]'),
+        page.locator('[data-alert-state]'),
         'monitoring alert panel',
       )
       await waitVisible(
@@ -110,14 +110,19 @@ export async function openMonitoringForAdmin(
         )
       }
       await assertCount(
-        page.locator('.monitoring-chart-card'),
+        page.locator('[data-chart-card]'),
         messages.monitoringChartTitles.length,
         'chart card count',
       )
       await assertCount(
-        page.locator('.monitoring-chart-svg'),
+        page.locator('[data-slot="chart"]'),
         messages.monitoringChartTitles.length,
-        'chart svg count',
+        'shadcn chart container count',
+      )
+      await assertCount(
+        page.locator('.recharts-surface'),
+        messages.monitoringChartTitles.length,
+        'recharts surface count',
       )
       await assertText(
         page.getByRole('heading', {
@@ -142,7 +147,7 @@ export async function openMonitoringForAdmin(
         await waitVisible(page.getByText(label, { exact: true }), label)
       }
       const resourceValues = await page
-        .locator('.monitoring-resource-list dd')
+        .locator('[data-resource-value]')
         .allTextContents()
       assertEqual(resourceValues.length, 8, 'resource telemetry value count')
       for (const value of resourceValues) {
@@ -221,7 +226,7 @@ export async function openMonitoringForAdmin(
         'monitoring endpoint heading',
       )
       await waitVisible(
-        page.locator('.monitoring-table-wrap tbody tr').first(),
+        page.locator('[data-table="endpoints"] tbody tr').first(),
         'endpoint table row',
       )
       await scenario.screenshot(

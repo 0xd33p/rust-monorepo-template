@@ -5,7 +5,6 @@ import type { AppState } from './bootstrap'
 import { product } from './product'
 import ProductProvider from './ProductProvider'
 import SessionApp from './SessionApp'
-import './App.css'
 
 interface AppProps {
   adminInitial: AdminState | null
