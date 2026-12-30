@@ -21,37 +21,31 @@ Everything in this repository is measured against that goal: safe defaults, clea
 
 ## ✨ Features
 
-| Area | What you get |
-| --- | --- |
-| 🔐 Auth & sessions | Register, sign in and sign out with email/password; Argon2id hashing; opaque server-side sessions in PostgreSQL with the User's password version; 7-day idle and 30-day absolute expiry; background cleanup; signed-in password change keeps the current session (including admin scope) and revokes other sessions |
-| ✉️ Email verification | Registration creates an unverified User (`email_verified: false`), signs them in, and, when SMTP is configured, emails a Vietnamese 24-hour `/verify-email#token=...` link stored only as a SHA-256 hash; while unverified, the signed-in layout shows a persistent Vietnamese notice above product routes and the signed-in `/change-password` route with a resend button backed by `POST /api/auth/resend-verification` (uniform `204`, 60-second cooldown, `503` when SMTP is unset, session expiry on `401`); `POST /api/auth/verify-email` consumes the single-use token and sets the verified state in one transaction, and `/verify-email` confirms the link whether signed out or signed in, refreshing a signed-in User while leaving the session usable and removing the notice; register, login, me, and admin session payloads expose `email_verified`; setup creates the first admin verified and the migration backfills existing Users as verified; housekeeping deletes Users still unverified 24 hours after registration with cascading roles, notes, throttle rows, and tokens, while verified Users are never deleted |
-| 📧 Password reset and change | "Quên mật khẩu?" on `/login` opens the Vietnamese `/forgot-password` screen; `POST /api/auth/password/forgot` always confirms generically, stores a single SHA-256 token hash per User with a cooldown, and sends a Vietnamese fragment link by optional SMTP; the emailed link opens `/reset-password` whether signed out or signed in, validates the new password and confirmation, consumes the token once, updates the Argon2id hash, increments `password_version` to revoke every existing Notes and admin-scoped session on its next request, clears lockout and reset tokens, and returns to sign-in to use the new password; Mailpit is provided locally. The shared signed-in sidebar and user menu link "Đổi mật khẩu" to `/change-password`, where a signed-in User confirms their current password and sets a new one; `POST /api/auth/password/change` is CSRF-protected and rate-limited, wrong current attempts count toward the persisted lockout, success keeps the current session (with admin scope) signed in and revokes every other session on its next request, clears lockout and reset tokens, and returns `204` |
-| 🛡️ Abuse protection | Per-IP throttling on `/api/auth/*`, persisted per-user lockout after repeated failed sign-ins, and generic sign-in errors that do not reveal registered emails |
-| 👑 First-run onboarding | Durable setup state, first admin creation through the UI, protected owner, and no default credentials |
-| 🔐 Admin portal | Separate `/admin` area with fresh admin sign-in and server-enforced admin session scope; the product area has no admin navigation |
-| 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screens for roles and user role assignment |
-| 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
-| 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
-| 🎨 UI foundation | Tailwind CSS v4 and shadcn/ui Base UI components (Nova preset, neutral CSS variables, Geist font, Lucide icons) with CLI-installed card layouts for auth, onboarding, admin login, and session-error screens plus a shared sidebar-08 signed-in layout (mobile sheet, site header, user menu) for product routes, `/change-password`, and the admin workspace with permission-gated admin navigation; Notes, change-password, the verification notice, admin roles/users/denial screens, and monitoring panels and charts use shadcn primitives and Tailwind with `frontend/src/index.css` as the single stylesheet; current coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
-| 🧰 Operator tools | `app-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
-| 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
-| 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
-| 📈 Monitoring | Authenticated `GET /api/monitoring/overview` live and windowed HTTP KPIs, bounded 1-hour history, endpoint breakdown, process resources, database pool, database operation latency and error telemetry, auth outcome counters, background session cleanup telemetry, and computed critical/warning alerts plus the lazy-loaded Vietnamese "Giám sát" screen inside `/admin/monitoring` with green/warning/critical alert panel, 5m/15m/1h window selector, shadcn Chart (Recharts) history charts, database operations table, auth and background task panels, 5-second polling, pause/resume, and stale/error states for `monitoring:read` Users |
-| 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
-| 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, merge-based update pull requests, and `bun run init` to remove the Notes sample, add a working Vietnamese starter feature, and regenerate the SQLx cache (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
-| 🧩 Feature scaffold | `bun run feature:new <slug> [--label <label>]` scaffolds a complete product slice across the backend module, append-only permission migration, backend test, frontend page and route labels, and acceptance config without touching template-owned files |
-| ✅ Quality gates | Root `bun run check:fast` inner loop, `bun run check` full pre-merge checks, and `bun run benchmark` onboarding and inner-loop baseline, backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
+- 🔐 **Auth & accounts** — email/password sign-up, sign-in, and sign-out with Argon2id hashing and server-side sessions.
+- ✉️ **Email lifecycle** — email verification, resend, and password reset over SMTP or local Mailpit, plus signed-in password change.
+- 🛡️ **Abuse protection** — per-IP throttling, per-user sign-in lockout, and generic auth errors.
+- 👑 **First-run admin** — UI setup creates the protected owner on a fresh database with no default credentials.
+- 🧩 **RBAC & admin portal** — built-in and custom roles, fixed permissions, user role assignment, and a separate re-authenticated `/admin` area.
+- 🚧 **Safety guards** — protected owner, last `roles:manage` guard, immutable built-in roles, and in-use role deletion protection.
+- 📝 **Notes sample** — owner-scoped create, list, and delete feature demonstrating the product boundary.
+- 🔒 **Request security** — same-origin and `X-CSRF: 1` checks, `HttpOnly`/`SameSite=Lax` cookies, uniform error envelope, and secret-free structured logs.
+- 🚀 **Operations** — health and readiness endpoints, startup migrations, graceful shutdown, SQLx offline cache, optional internal Prometheus metrics, and an `app-backend admin grant <email>` recovery command.
+- 📈 **Monitoring** — admin "Giám sát" dashboard with live and windowed HTTP, database, auth, and background-task telemetry plus computed alerts.
+- 📦 **Dependency security** — Renovate updates and weekly CI RustSec audits (see [Dependencies](docs/ARCHITECTURE.md#dependencies)).
+- 🧬 **Downstream products** — shared-history adoption, `bun run init` to replace the Notes sample, and merge-based Template updates (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)).
+- 🧩 **Feature scaffold** — `bun run feature:new <slug>` generates a complete product slice across backend, migration, test, frontend, and acceptance.
+- ✅ **Quality gates** — `bun run check:fast`, `bun run check`, and `bun run benchmark`, plus backend, frontend, root, Playwright browser acceptance, and GitHub Actions CI checks.
+
+Full acceptance checklist in [docs/FEATURES.md](docs/FEATURES.md); architecture, security, monitoring, and API details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 🧱 Tech stack
 
-| Layer | Stack |
-| --- | --- |
-| Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, lettre SMTP, tracing |
-| Frontend | React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4, shadcn/ui (Base UI, Nova preset, Geist, Lucide), Recharts charts, Oxlint, Vietnamese UI |
-| Database | PostgreSQL 19 via Docker Compose |
-| Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
-| Testing | Cargo tests, frontend Bun unit tests, root Bun harness, Playwright browser acceptance |
-| Tooling | Bun, Lefthook, Commitlint, GitHub Actions |
+- **Backend** — Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, lettre, tracing.
+- **Frontend** — React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4, shadcn/ui (Base UI, Nova preset, Geist, Lucide), Recharts, Oxlint.
+- **Database** — PostgreSQL 19 via Docker Compose.
+- **Auth & security** — local email/password, server-side sessions, CSRF middleware, permission-aware extractor.
+- **Testing** — Cargo tests, frontend Bun unit tests, root Bun harness, Playwright browser acceptance.
+- **Tooling** — Bun 1.5.0 (pinned in `package.json`), Lefthook, Commitlint, GitHub Actions.
 
 ## 🚀 Quick start
 
