@@ -1,3 +1,4 @@
+import { sqlxInstallCommand } from './sqlx'
 import { probeDetail, type Probe, type ToolCheck } from './tools'
 
 export interface OptionalToolInput {
@@ -5,9 +6,6 @@ export interface OptionalToolInput {
   cargoWatch: Probe
   chromium: Probe
 }
-
-export const sqlxInstallCommand =
-  'cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls'
 
 function optionalCheck(
   name: string,

@@ -5,11 +5,13 @@ import {
 } from './command-runner'
 import type { CommandSpec } from './command-specs'
 import { parseEnvValue } from './env'
-import { sqlxInstallCommand } from './optional-tools'
 import { repoPaths, repoRoot } from './repo'
 import type { Probe } from './tools'
 
 export type DbTask = 'migrate' | 'prepare' | 'check'
+
+export const sqlxInstallCommand =
+  'cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls'
 
 export interface ResolvedDatabase {
   url: string
@@ -78,23 +80,28 @@ export function databaseTarget(url: URL): string {
   return `${host}${path}`
 }
 
+function resolveUrlValue(value: string | null | undefined): ResolvedDatabase | null {
+  const trimmed = value?.trim()
+  if (!trimmed) {
+    return null
+  }
+  const url = validateDatabaseUrl(trimmed)
+  return { url: trimmed, target: databaseTarget(url) }
+}
+
 export function resolveDatabaseUrl(
   processEnv: NodeJS.ProcessEnv,
   envContent: string | null,
 ): ResolvedDatabase {
-  const fromEnvironment = processEnv.DATABASE_URL?.trim()
-  if (fromEnvironment) {
-    const url = validateDatabaseUrl(fromEnvironment)
-    return { url: fromEnvironment, target: databaseTarget(url) }
+  const resolved =
+    resolveUrlValue(processEnv.DATABASE_URL) ??
+    resolveUrlValue(
+      envContent ? parseEnvValue(envContent, 'DATABASE_URL') : null,
+    )
+  if (!resolved) {
+    throw new Error(missingDatabaseUrlMessage)
   }
-  const fromFile = envContent
-    ? parseEnvValue(envContent, 'DATABASE_URL')?.trim()
-    : null
-  if (fromFile) {
-    const url = validateDatabaseUrl(fromFile)
-    return { url: fromFile, target: databaseTarget(url) }
-  }
-  throw new Error(missingDatabaseUrlMessage)
+  return resolved
 }
 
 export function databaseCommandEnv(
@@ -116,33 +123,39 @@ export function assertSqlxAvailable(probe: Probe): void {
   }
 }
 
+function sqlxCommand(
+  name: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): CommandSpec {
+  return { name, command: 'cargo', args, cwd, env }
+}
+
 export function sqlxCommands(
   root: string,
   task: DbTask,
   env: NodeJS.ProcessEnv,
 ): CommandSpec[] {
   const backendDir = repoPaths(root).backendDir
-  const migrate: CommandSpec = {
-    name: 'migrate',
-    command: 'cargo',
-    args: ['sqlx', 'migrate', 'run'],
-    cwd: backendDir,
+  const migrate = sqlxCommand(
+    'migrate',
+    ['sqlx', 'migrate', 'run'],
+    backendDir,
     env,
-  }
-  const prepare: CommandSpec = {
-    name: 'prepare',
-    command: 'cargo',
-    args: ['sqlx', 'prepare', '--', '--all-features'],
-    cwd: backendDir,
+  )
+  const prepare = sqlxCommand(
+    'prepare',
+    ['sqlx', 'prepare', '--', '--all-features'],
+    backendDir,
     env,
-  }
-  const check: CommandSpec = {
-    name: 'check',
-    command: 'cargo',
-    args: ['sqlx', 'prepare', '--check', '--', '--all-features'],
-    cwd: backendDir,
+  )
+  const check = sqlxCommand(
+    'check',
+    ['sqlx', 'prepare', '--check', '--', '--all-features'],
+    backendDir,
     env,
-  }
+  )
   if (task === 'migrate') {
     return [migrate]
   }
