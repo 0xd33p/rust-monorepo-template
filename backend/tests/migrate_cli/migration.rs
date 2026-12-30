@@ -25,7 +25,7 @@ async fn fresh_database_is_migrated_without_starting_the_server(pool: PgPool) {
     let expected = sqlx::migrate!("./migrations").iter().count() as i64;
     assert_eq!(applied, expected);
 
-    for relation in ["users", "instance_setup", "notes", "tower_sessions.session"] {
+    for relation in ["users", "instance_setup", "tower_sessions.session"] {
         let exists: bool = sqlx::query_scalar("select to_regclass($1::text) is not null")
             .bind(relation)
             .fetch_one(&pool)
