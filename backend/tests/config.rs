@@ -264,6 +264,30 @@ fn trusted_proxies_default_empty_and_parse_addresses_and_cidrs() {
         all.trusted_proxies
             .contains("2001:db8::9".parse().expect("ip address"))
     );
+
+    let mapped = config_with(&[("TRUSTED_PROXIES", "::ffff:10.0.0.0/104")]).expect("mapped CIDR");
+    assert!(
+        mapped
+            .trusted_proxies
+            .contains("10.0.0.5".parse().expect("ip address"))
+    );
+    assert!(
+        mapped
+            .trusted_proxies
+            .contains("::ffff:10.0.0.5".parse().expect("ip address"))
+    );
+    assert!(
+        !mapped
+            .trusted_proxies
+            .contains("11.0.0.1".parse().expect("ip address"))
+    );
+
+    let mapped_peer = config_with(&[("TRUSTED_PROXIES", "10.0.0.1")]).expect("mapped peer");
+    assert!(
+        mapped_peer
+            .trusted_proxies
+            .contains("::ffff:10.0.0.1".parse().expect("ip address"))
+    );
 }
 
 #[test]

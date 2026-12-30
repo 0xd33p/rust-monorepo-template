@@ -10,7 +10,7 @@ pub struct TrustedProxies {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct IpNetwork {
+struct IpNetwork {
     address: IpAddr,
     prefix: u8,
 }
@@ -48,12 +48,12 @@ impl FromStr for IpNetwork {
     fn from_str(raw: &str) -> Result<Self, Self::Err> {
         let (address, prefix) = match raw.split_once('/') {
             Some((address, prefix)) => {
-                let address = parse_ip(address)?;
+                let address: IpAddr = address.parse().map_err(|_| InvalidProxyEntry)?;
                 let prefix: u8 = prefix.parse().map_err(|_| InvalidProxyEntry)?;
                 (address, prefix)
             }
             None => {
-                let address = parse_ip(raw)?;
+                let address: IpAddr = raw.parse().map_err(|_| InvalidProxyEntry)?;
                 (address, max_prefix(address))
             }
         };
@@ -66,16 +66,22 @@ impl FromStr for IpNetwork {
 
 impl IpNetwork {
     fn contains(&self, ip: IpAddr) -> bool {
-        match (self.address, normalize(ip)) {
-            (IpAddr::V4(network), IpAddr::V4(ip)) => {
+        match self.address {
+            IpAddr::V4(network) => {
                 let mask = prefix_mask_v4(self.prefix);
-                (u32::from(network) & mask) == (u32::from(ip) & mask)
+                let IpAddr::V4(candidate) = normalize(ip) else {
+                    return false;
+                };
+                (u32::from(network) & mask) == (u32::from(candidate) & mask)
             }
-            (IpAddr::V6(network), IpAddr::V6(ip)) => {
+            IpAddr::V6(network) => {
                 let mask = prefix_mask_v6(self.prefix);
-                (u128::from(network) & mask) == (u128::from(ip) & mask)
+                let candidate = match ip {
+                    IpAddr::V6(candidate) => candidate,
+                    IpAddr::V4(candidate) => candidate.to_ipv6_mapped(),
+                };
+                (u128::from(network) & mask) == (u128::from(candidate) & mask)
             }
-            _ => false,
         }
     }
 }
