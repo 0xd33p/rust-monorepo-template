@@ -153,6 +153,22 @@ export function registerBackendTestMain(
   if (new RegExp(`\\bmod ${moduleName};`).test(mainSource)) {
     throw new Error(`Test module ${moduleName} is already registered`)
   }
-  const base = mainSource.endsWith('\n') ? mainSource : `${mainSource}\n`
-  return `${base}mod ${moduleName};\n`
+  const lines = mainSource.split('\n')
+  const modLineIndexes: number[] = []
+  for (let index = 0; index < lines.length; index += 1) {
+    if (/^mod [a-z0-9_]+;$/.test(lines[index].trim())) {
+      modLineIndexes.push(index)
+    }
+  }
+  let insertAt =
+    modLineIndexes.length > 0 ? modLineIndexes.at(-1)! + 1 : lines.length
+  for (const index of modLineIndexes) {
+    const existing = lines[index].trim().slice(4, -1)
+    if (existing > moduleName) {
+      insertAt = index
+      break
+    }
+  }
+  lines.splice(insertAt, 0, `mod ${moduleName};`)
+  return lines.join('\n')
 }

@@ -1,12 +1,4 @@
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect } from 'bun:test'
@@ -16,14 +8,7 @@ import { isMigrationPath } from '../product/migrations'
 import { readRemovalMigrationSql } from '../product/notes-removal'
 import { isProductOwnedPath } from '../product/paths'
 import { defineProductSpec, type ProductSpec } from '../product/spec'
-
-const copiedPaths = [
-  'backend/src/product',
-  'backend/tests/product',
-  'backend/migrations',
-  'acceptance/config.ts',
-  'frontend/src/routing.ts',
-]
+import { templateFixtureFiles } from './fixture-files'
 
 export const starterSpec = defineProductSpec({
   slug: 'starter',
@@ -47,22 +32,12 @@ export async function writeText(
 
 export async function createTemplateFixture(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'feature-new-'))
-  for (const path of copiedPaths) {
+  for (const path of ['frontend/src/routing.ts']) {
     await cp(join(repoRoot, path), join(root, path), { recursive: true })
   }
-  await cp(
-    join(repoRoot, 'frontend', 'src', 'product', 'index.ts'),
-    join(root, 'frontend', 'src', 'product', 'index.ts'),
-  )
-  await cp(
-    join(repoRoot, 'acceptance', 'product', 'config.ts'),
-    join(root, 'acceptance', 'product', 'config.ts'),
-  )
-  await writeText(
-    root,
-    'frontend/src/product/notes/NotesPage.tsx',
-    'export default function NotesPage() { return null }\n',
-  )
+  for (const [path, content] of Object.entries(templateFixtureFiles)) {
+    await writeText(root, path, content)
+  }
   return root
 }
 
