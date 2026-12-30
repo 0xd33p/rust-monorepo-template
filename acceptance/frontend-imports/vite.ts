@@ -144,10 +144,7 @@ function prefixRule(key: string, replacement: string): AliasRule {
   }
 }
 
-function readArrayEntry(
-  entry: string,
-  frontendDir: string,
-): AliasRule | undefined {
+function readArrayEntry(entry: string, frontendDir: string): AliasRule {
   const trimmed = entry.trim()
   if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
     throw new Error(`Unable to parse vite alias entry "${entry}"`)
@@ -207,10 +204,7 @@ export function readViteAliases(frontendDir: string): AliasRule[] {
   const rules: AliasRule[] = []
   for (const entry of splitTopLevel(body, ',')) {
     if (open === '[') {
-      const rule = readArrayEntry(entry, frontendDir)
-      if (rule !== undefined) {
-        rules.push(rule)
-      }
+      rules.push(readArrayEntry(entry, frontendDir))
       continue
     }
     const colon = findTopLevelColon(entry)

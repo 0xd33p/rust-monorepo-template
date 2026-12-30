@@ -41,3 +41,24 @@ const member = object.require('./member')
     { kind: 'require', specifier: null },
   ])
 })
+
+test('parses imports after JSX text containing apostrophes', () => {
+  const source = `import { useState } from 'react'
+export function App() {
+  const [value] = useState(0)
+  return <p>Don't panic {value}</p>
+}
+const lazy = () => import('./product/notes/internal')
+`
+  expect(parseImportSpecifiers(source)).toEqual([
+    { kind: 'static', specifier: 'react' },
+    { kind: 'dynamic', specifier: './product/notes/internal' },
+  ])
+})
+
+test('marks template dynamic imports with interpolation as non-literal', () => {
+  const source = 'const lazy = (name: string) => import(`./notes/${name}`)\n'
+  expect(parseImportSpecifiers(source)).toEqual([
+    { kind: 'dynamic', specifier: null },
+  ])
+})

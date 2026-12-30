@@ -1,3 +1,5 @@
+import { tokenize, type Token } from './lexer'
+
 export type ImportKind = 'static' | 'dynamic' | 'require'
 
 export interface ParsedImport {
@@ -5,126 +7,10 @@ export interface ParsedImport {
   specifier: string | null
 }
 
-interface Token {
-  kind: 'ident' | 'string' | 'punct'
-  value: string
-}
-
-const regexKeywords = new Set([
-  'return',
-  'case',
-  'throw',
-  'typeof',
-  'void',
-  'delete',
-  'in',
-  'of',
-  'yield',
-  'await',
-  'else',
-  'do',
-  'new',
-])
-
-const regexStartPunctuation = '([{,;:=!?&|+-*%^~'
-
-function canStartRegex(previous: Token | undefined): boolean {
-  if (previous === undefined) {
-    return true
-  }
-  if (previous.kind === 'string') {
-    return false
-  }
-  if (previous.kind === 'ident') {
-    return regexKeywords.has(previous.value)
-  }
-  return regexStartPunctuation.includes(previous.value)
-}
-
-function tokenize(source: string): Token[] {
-  const tokens: Token[] = []
-  let index = 0
-  while (index < source.length) {
-    const character = source[index]
-    if (/\s/.test(character)) {
-      index++
-      continue
-    }
-    if (character === '/' && source[index + 1] === '/') {
-      index += 2
-      while (index < source.length && source[index] !== '\n') {
-        index++
-      }
-      continue
-    }
-    if (character === '/' && source[index + 1] === '*') {
-      index += 2
-      while (
-        index < source.length &&
-        !(source[index] === '*' && source[index + 1] === '/')
-      ) {
-        index++
-      }
-      index += 2
-      continue
-    }
-    if (character === '/' && canStartRegex(tokens[tokens.length - 1])) {
-      index++
-      let inClass = false
-      while (index < source.length) {
-        const current = source[index]
-        if (current === '\\') {
-          index += 2
-          continue
-        }
-        if (current === '[') {
-          inClass = true
-        } else if (current === ']') {
-          inClass = false
-        } else if (current === '/' && !inClass) {
-          index++
-          break
-        } else if (current === '\n') {
-          break
-        }
-        index++
-      }
-      while (index < source.length && /[a-z]/i.test(source[index])) {
-        index++
-      }
-      tokens.push({ kind: 'punct', value: '/' })
-      continue
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      const quote = character
-      index++
-      let value = ''
-      while (index < source.length && source[index] !== quote) {
-        if (source[index] === '\\' && index + 1 < source.length) {
-          value += source[index + 1]
-          index += 2
-          continue
-        }
-        value += source[index]
-        index++
-      }
-      index++
-      tokens.push({ kind: 'string', value })
-      continue
-    }
-    if (/[A-Za-z_$]/.test(character)) {
-      const start = index
-      index++
-      while (index < source.length && /[\w$]/.test(source[index])) {
-        index++
-      }
-      tokens.push({ kind: 'ident', value: source.slice(start, index) })
-      continue
-    }
-    tokens.push({ kind: 'punct', value: character })
-    index++
-  }
-  return tokens
+function dynamicSpecifier(token: Token | undefined): string | null {
+  return token?.kind === 'string' && token.literal !== false
+    ? token.value
+    : null
 }
 
 export function parseImportSpecifiers(source: string): ParsedImport[] {
@@ -144,10 +30,9 @@ export function parseImportSpecifiers(source: string): ParsedImport[] {
         continue
       }
       if (next?.value === '(') {
-        const argument = tokens[index + 2]
         imports.push({
           kind: 'dynamic',
-          specifier: argument?.kind === 'string' ? argument.value : null,
+          specifier: dynamicSpecifier(tokens[index + 2]),
         })
         index += 2
         continue
@@ -230,10 +115,9 @@ export function parseImportSpecifiers(source: string): ParsedImport[] {
       previous?.value !== '.' &&
       tokens[index + 1]?.value === '('
     ) {
-      const argument = tokens[index + 2]
       imports.push({
         kind: 'require',
-        specifier: argument?.kind === 'string' ? argument.value : null,
+        specifier: dynamicSpecifier(tokens[index + 2]),
       })
       index += 2
     }
