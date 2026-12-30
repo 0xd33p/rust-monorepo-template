@@ -119,6 +119,7 @@ export default function AdminLayout({
           </Alert>
         ) : null
       }
+      changePasswordFullPage
       onSignedOut={onSignedOut}
       onSessionExpired={onSessionExpired}
     >

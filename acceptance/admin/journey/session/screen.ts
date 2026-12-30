@@ -1,12 +1,14 @@
 import type { Page } from 'playwright'
 import {
   assertCount,
+  assertEqual,
   assertPath,
   assertText,
   waitVisible,
   type Scenario,
 } from '../../../assertions'
 import {
+  baseUrl,
   messages,
   templatePermissionCodes,
   type Viewport,
@@ -21,6 +23,9 @@ import {
   assertShadcnField,
   assertSharedSignedInLayout,
   clickAdminNavLink,
+  openUserMenu,
+  userMenuAction,
+  waitForAdminArea,
 } from '../../../ui'
 import { roleItem } from './items'
 
@@ -178,6 +183,41 @@ export async function openAdminPanel(page: Page): Promise<void> {
       `${name} delete controls`,
     )
   }
+}
+
+export async function openChangePasswordFromAdminMenu(
+  scenario: Scenario,
+  page: Page,
+): Promise<void> {
+  await scenario.step(
+    'opens change password from the admin user menu',
+    async () => {
+      await openUserMenu(page)
+      const changePassword = userMenuAction(page, messages.changeLink)
+      await waitVisible(changePassword, 'admin user menu change password')
+      assertEqual(
+        await changePassword.getAttribute('href'),
+        '/change-password',
+        'admin user menu change password href',
+      )
+      await changePassword.click()
+      await waitVisible(
+        page.getByRole('heading', {
+          name: messages.changeHeading,
+          exact: true,
+        }),
+        'change password heading from admin user menu',
+      )
+      await assertPath(
+        page,
+        '/change-password',
+        'change password path from admin user menu',
+      )
+      await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded' })
+      await waitForAdminArea(page)
+      await page.waitForURL('**/admin/roles')
+    },
+  )
 }
 
 export async function openAdminUsers(page: Page): Promise<void> {

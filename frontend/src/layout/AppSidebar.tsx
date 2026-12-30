@@ -20,6 +20,7 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   navSections: readonly LayoutNavSection[]
   userEmail: string
   signOutState: SignOutState
+  changePasswordFullPage?: boolean
 }
 
 export function AppSidebar({
@@ -28,6 +29,7 @@ export function AppSidebar({
   navSections,
   userEmail,
   signOutState,
+  changePasswordFullPage = false,
   ...props
 }: AppSidebarProps) {
   return (
@@ -52,7 +54,11 @@ export function AppSidebar({
         <NavMain ariaLabel={navLabel} sections={navSections} />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser email={userEmail} signOutState={signOutState} />
+        <NavUser
+          email={userEmail}
+          signOutState={signOutState}
+          changePasswordFullPage={changePasswordFullPage}
+        />
       </SidebarFooter>
     </Sidebar>
   )
