@@ -8,16 +8,19 @@ import {
   defineProductModule,
   isRegisteredProductPath,
   type ProductModule,
+  type ProductModuleInput,
   type ProductRouteDefinition,
 } from '../frontend/src/routing'
 
 const origin = 'http://localhost:5173'
 
-function route(path: string): ProductRouteDefinition {
-  return { path, component: () => null }
+function route(path: string, label = 'Sample'): ProductRouteDefinition {
+  return { path, label, component: () => null }
 }
 
-function productModule(overrides: Partial<ProductModule> = {}): ProductModule {
+function productModule(
+  overrides: Partial<ProductModuleInput> = {},
+): ProductModule {
   return defineProductModule({
     name: 'Sample',
     pageTitle: 'Sample',
@@ -44,6 +47,7 @@ test('product routes and home path register through the product module', () => {
   expect(product.pageTitle).toBe('Sample')
   expect(product.logo).toBe('/logo.svg')
   expect(product.homePath).toBe('/sample')
+  expect(product.routes[0].label).toBe('Sample')
   expect(isRegisteredProductPath('/sample', product)).toBe(true)
   expect(isRegisteredProductPath('/sample/missing', product)).toBe(false)
   expect(isRegisteredProductPath('/admin', product)).toBe(false)
@@ -89,6 +93,21 @@ test('product module validation freezes routes and rejects reserved or malformed
       homePath: '/missing',
     }),
   ).toThrow()
+  expect(() =>
+    productModule({
+      routes: [{ path: '/sample', label: '', component: () => null }],
+    }),
+  ).toThrow()
+  expect(() =>
+    productModule({
+      routes: [{ path: '/sample', label: '   ', component: () => null }],
+    }),
+  ).toThrow()
+  expect(() =>
+    productModule({
+      routes: [{ path: '/sample', component: () => null }],
+    }),
+  ).toThrow()
   for (const overrides of [
     { name: '   ' },
     { pageTitle: '' },
@@ -104,6 +123,7 @@ test('product module validation freezes routes and rejects reserved or malformed
   const product = productModule({ routes })
   routes.push(route('/extra'))
   expect(product.routes).toHaveLength(1)
+  expect(product.routes[0].label).toBe('Sample')
   expect(isRegisteredProductPath('/extra', product)).toBe(false)
   expect(Object.isFrozen(product)).toBe(true)
   expect(Object.isFrozen(product.routes)).toBe(true)

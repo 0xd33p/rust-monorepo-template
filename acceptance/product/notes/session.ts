@@ -15,9 +15,10 @@ import {
 import {
   fillLoginForm,
   submitLogin,
+  userMenuAction,
   waitForAlert,
 } from '../../ui'
-import { waitForNotesSignedIn } from './ui'
+import { assertNoteCount, waitForNotesSignedIn } from './ui'
 
 interface SessionJourneyOptions {
   email: string
@@ -36,18 +37,15 @@ export async function runSessionJourneySteps(
     async () => {
       await failSignOutWithLoading(page)
       await waitForAlert(page, messages.serverError, 'sign out failure error')
-      const signOutButton = page.getByRole('button', {
-        name: messages.signOut,
-        exact: true,
-      })
-      await waitVisible(signOutButton, 'sign out button after failure')
+      const signOutItem = userMenuAction(page, messages.signOut)
+      await waitVisible(signOutItem, 'sign out item after failure')
       assertEqual(
-        await signOutButton.isDisabled(),
+        await signOutItem.isDisabled(),
         false,
         'sign out enabled after failure',
       )
       assertEqual(
-        await signOutButton.getAttribute('aria-busy'),
+        await signOutItem.getAttribute('aria-busy'),
         null,
         'sign out aria-busy cleared after failure',
       )
@@ -148,11 +146,7 @@ export async function runSessionJourneySteps(
       page.getByText(options.survivorBody, { exact: true }),
       'note body after signing in again',
     )
-    await assertCount(
-      page.getByRole('listitem'),
-      1,
-      'note count after signing in again',
-    )
+    await assertNoteCount(page, 1)
     await assertCount(
       page.getByRole('alert').filter({ hasText: messages.invalidCredentials }),
       0,

@@ -13,7 +13,12 @@ import {
   type Viewport,
 } from '../../config'
 import { productConfig } from '../../product/config'
-import { fillLoginForm, submitLogin, waitForSignedIn } from '../../ui'
+import {
+  fillLoginForm,
+  signOutFromUserMenu,
+  submitLogin,
+  waitForSignedIn,
+} from '../../ui'
 
 export async function signInOtherContext(
   scenario: Scenario,
@@ -46,18 +51,7 @@ export async function verifyOtherContextSignedOut(
   await scenario.step(
     'signs the second browser context out after the reset',
     async () => {
-      const signOut = page.getByRole('button', {
-        name: messages.signOut,
-        exact: true,
-      })
-      await waitVisible(signOut, 'second context sign-out button')
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/auth/logout',
-      )
-      await signOut.click()
-      const response = await responsePromise
+      const response = await signOutFromUserMenu(page)
       assertEqual(response.status(), 401, 'stale second context logout status')
       const body = (await response.json()) as {
         error?: { code?: string }

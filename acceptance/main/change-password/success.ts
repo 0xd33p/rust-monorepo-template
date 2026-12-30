@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
   assertPath,
   assertText,
   waitVisible,
@@ -11,7 +10,7 @@ import {
 import { logsDir, messages } from '../../config'
 import { sleep } from '../../process'
 import { productConfig } from '../../product/config'
-import { assertLoadingButton } from '../../ui'
+import { assertLoadingButton, assertShadcnButton } from '../../ui'
 import {
   newPassword,
   oldPassword,
@@ -54,11 +53,7 @@ export async function runChangeSuccessStep({
           exact: true,
         })
         await assertLoadingButton(loadingButton, 'change submit loading button')
-        await assertFontSize(
-          loadingButton,
-          '17px',
-          'change loading design-system size',
-        )
+        await assertShadcnButton(loadingButton, 'change loading button')
         release()
         const response = await responsePromise
         assertEqual(response.status(), 204, 'change password response status')

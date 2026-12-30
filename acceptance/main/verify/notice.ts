@@ -9,7 +9,7 @@ import {
   messages,
   productConfig,
 } from '../../product/config'
-import { waitForAlert } from '../../ui'
+import { assertShadcnButton, waitForAlert } from '../../ui'
 import type { VerifyContext } from './context'
 
 function resendButtonFor(page: Page): Locator {
@@ -63,6 +63,10 @@ export async function runNoticeSteps({
       const noticeBox = await page
         .getByText(messages.verificationNotice, { exact: true })
         .boundingBox()
+      await waitVisible(
+        page.getByRole('heading', { name: messages.notesHeading, exact: true }),
+        'product heading below verification notice',
+      )
       const headingBox = await page
         .getByRole('heading', { name: messages.notesHeading, exact: true })
         .boundingBox()
@@ -75,6 +79,7 @@ export async function runNoticeSteps({
       )
       const resendButton = resendButtonFor(page)
       await waitVisible(resendButton, 'resend verification button')
+      await assertShadcnButton(resendButton, 'resend verification button', 'sm')
       await scenario.screenshot(
         page,
         `auth-${viewport.label}-verify-notice`,

@@ -104,7 +104,7 @@ async function runNotesScenario(
     await assertEmptyNotes(page)
   })
 
-  await runProductEntryStep(scenario, page)
+  await runProductEntryStep(scenario, page, viewport, email)
   await runNotesDataJourneySteps(scenario, page, viewport, email)
   await runNoteComposerSteps(scenario, page, viewport, noteTitle, noteBody)
   await runNotesJourneySteps(scenario, page, viewport, {

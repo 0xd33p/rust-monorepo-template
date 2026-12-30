@@ -4,7 +4,7 @@ import { join } from 'node:path'
 export async function writeFrontendProduct(root: string): Promise<void> {
   await writeFile(
     join(root, 'frontend/src/product/ProjectsPage.tsx'),
-    `import { Button } from '@0xd33p/ui'
+    `import { Button } from '@/components/ui/button'
 import { logout } from '../api/auth'
 import { isUnauthorized } from '../api/client'
 import { useProduct } from '../productContext'
@@ -57,7 +57,7 @@ export const product = defineProductModule({
     loginDescription: 'Đăng nhập để tiếp tục sử dụng ứng dụng.',
     registerDescription: 'Đăng ký để bắt đầu sử dụng ứng dụng.',
   },
-  routes: [{ path: '/projects', component: ProjectsPage }],
+  routes: [{ path: '/projects', label: 'Dự án', component: ProjectsPage }],
 })
 `,
   )
@@ -80,6 +80,9 @@ export const productConfig = {
   logo: '/logo-square-light.svg',
   homePath: '/projects',
   homeLinkLabel: 'Về Sample Product',
+  routeLabels: {
+    '/projects': 'Dự án',
+  },
   permissionCodes: ['projects:read'],
   permissionLabels: {
     'projects:read': 'Xem dự án',

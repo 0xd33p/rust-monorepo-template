@@ -1,8 +1,14 @@
 import { useState } from 'react'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import type { Note } from './api'
 import NoteComposer from './NoteComposer'
 import NoteList from './NoteList'
-import './notes.css'
 
 interface NotesScreenProps {
   initialNotes: Note[]
@@ -24,36 +30,61 @@ export default function NotesScreen({
   }
 
   return (
-    <main className="notes-main">
-      <div className="notes-layout">
-        <section className="composer-panel" aria-labelledby="composer-title">
-          <div className="panel-heading">
-            <p className="eyebrow">Ghi chú mới</p>
-            <h1 id="composer-title">Tạo ghi chú</h1>
-          </div>
-          <NoteComposer
-            onCreated={handleCreated}
-            onSessionExpired={onSessionExpired}
-          />
-        </section>
+    <div className="mx-auto w-full max-w-[1180px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
+        <Card className="lg:sticky lg:top-20">
+          <CardHeader>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Ghi chú mới
+            </p>
+            <CardTitle
+              id="composer-title"
+              role="heading"
+              aria-level={1}
+              className="text-2xl font-semibold"
+            >
+              Tạo ghi chú
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <NoteComposer
+              onCreated={handleCreated}
+              onSessionExpired={onSessionExpired}
+            />
+          </CardContent>
+        </Card>
 
-        <section className="notes-panel" aria-labelledby="notes-title">
-          <div className="panel-heading notes-heading">
-            <div>
-              <p className="eyebrow">Đã lưu</p>
-              <h2 id="notes-title">Danh sách ghi chú</h2>
-            </div>
-            <span className="note-count" aria-label={`${notes.length} ghi chú`}>
-              {notes.length}
-            </span>
-          </div>
-          <NoteList
-            notes={notes}
-            onDeleted={handleDeleted}
-            onSessionExpired={onSessionExpired}
-          />
-        </section>
+        <Card>
+          <CardHeader>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Đã lưu
+            </p>
+            <CardTitle
+              id="notes-title"
+              role="heading"
+              aria-level={2}
+              className="text-xl font-semibold"
+            >
+              Danh sách ghi chú
+            </CardTitle>
+            <CardAction>
+              <span
+                className="grid min-w-9 place-items-center rounded-full bg-muted px-2.5 py-1 text-sm font-medium text-muted-foreground"
+                aria-label={`${notes.length} ghi chú`}
+              >
+                {notes.length}
+              </span>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <NoteList
+              notes={notes}
+              onDeleted={handleDeleted}
+              onSessionExpired={onSessionExpired}
+            />
+          </CardContent>
+        </Card>
       </div>
-    </main>
+    </div>
   )
 }

@@ -2,15 +2,20 @@ import type { Page } from 'playwright'
 import { assertEqual, waitVisible } from '../../assertions'
 import { messages } from '../config'
 import {
-  assertDesignButton,
   assertDescribedByText,
-  assertDesignDescription,
-  assertDesignField,
+  assertLoadingButton,
+  assertShadcnButton,
+  assertShadcnDescription,
+  assertShadcnField,
+  closeSidebar,
+  openSidebar,
+  productNavigation,
 } from '../../ui'
 import { noteItem } from './ui'
 
 export async function assertNotesShellDesignSystem(page: Page): Promise<void> {
-  const changePassword = page.getByRole('link', {
+  await openSidebar(page)
+  const changePassword = productNavigation(page).getByRole('link', {
     name: messages.changeLink,
     exact: true,
   })
@@ -20,24 +25,22 @@ export async function assertNotesShellDesignSystem(page: Page): Promise<void> {
     '/change-password',
     'notes change password link href',
   )
-  await assertDesignButton(
-    page.getByRole('button', { name: messages.signOut, exact: true }),
-    'notes sign out button',
-  )
+  await closeSidebar(page)
 }
 
 export async function assertNoteComposerDesignSystem(
   page: Page,
+  viewportLabel: string,
 ): Promise<void> {
   const titleInput = page.getByLabel(messages.notesTitleLabel, { exact: true })
   const titleLabel = page
     .getByText(messages.notesTitleLabel, { exact: true })
     .first()
-  await assertDesignField(titleInput, titleLabel, 'note title input')
+  await assertShadcnField(titleInput, titleLabel, 'note title input', viewportLabel)
   const titleDescription = page.getByText(messages.notesTitleHint, {
     exact: true,
   })
-  await assertDesignDescription(titleDescription, 'note title hint')
+  await assertShadcnDescription(titleDescription, 'note title hint')
   await assertDescribedByText(
     titleInput,
     messages.notesTitleHint,
@@ -53,18 +56,18 @@ export async function assertNoteComposerDesignSystem(
     'TEXTAREA',
     'note body control tag',
   )
-  await assertDesignField(bodyInput, bodyLabel, 'note body textarea')
+  await assertShadcnField(bodyInput, bodyLabel, 'note body textarea', viewportLabel)
   const bodyDescription = page.getByText(messages.notesBodyHint, {
     exact: true,
   })
-  await assertDesignDescription(bodyDescription, 'note body hint')
+  await assertShadcnDescription(bodyDescription, 'note body hint')
   await assertDescribedByText(
     bodyInput,
     messages.notesBodyHint,
     'note body hint describedby',
   )
 
-  await assertDesignButton(
+  await assertShadcnButton(
     page.getByRole('button', {
       name: messages.notesCreateSubmit,
       exact: true,
@@ -78,7 +81,7 @@ export async function assertNoteItemDesignSystem(
   title: string,
 ): Promise<void> {
   const item = noteItem(page, title)
-  await assertDesignButton(
+  await assertShadcnButton(
     item.getByRole('button', { name: 'Xóa', exact: true }),
     'note delete button',
     'sm',
@@ -90,12 +93,12 @@ export async function assertNoteDeleteConfirmationDesignSystem(
   title: string,
 ): Promise<void> {
   const item = noteItem(page, title)
-  await assertDesignButton(
+  await assertShadcnButton(
     item.getByRole('button', { name: 'Xác nhận xóa', exact: true }),
     'note confirm delete button',
     'sm',
   )
-  await assertDesignButton(
+  await assertShadcnButton(
     item.getByRole('button', { name: 'Hủy', exact: true }),
     'note delete cancel button',
     'sm',

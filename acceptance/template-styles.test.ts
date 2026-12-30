@@ -15,8 +15,10 @@ const sourceDir = join(repoRoot, 'frontend', 'src')
 const legacyDesignSystemImport = "import '@0xd33p/ui/styles.css'"
 const migratedScreens = [
   'auth/AuthScreen.tsx',
+  'auth/ChangePasswordScreen.tsx',
   'auth/ForgotPasswordScreen.tsx',
   'auth/ResetPasswordScreen.tsx',
+  'auth/VerificationNotice.tsx',
   'auth/VerifyEmailScreen.tsx',
   'auth/SessionErrorScreen.tsx',
   'setup/SetupScreen.tsx',
@@ -25,8 +27,6 @@ const migratedScreens = [
   'components/signup-form.tsx',
 ]
 const unMigratedScreens = [
-  'auth/ChangePasswordScreen.tsx',
-  'auth/VerificationNotice.tsx',
   'admin/RoleForm.tsx',
   'admin/UserAssignment.tsx',
   'monitoring/MonitoringScreen.tsx',
@@ -128,13 +128,16 @@ test('migrated screens use shadcn primitives and un-migrated screens keep @0xd33
   expect(main.includes(legacyDesignSystemImport)).toBe(true)
 })
 
-test('login and signup blocks and sidebar block are installed', () => {
+test('login and signup blocks and the shared layout are installed', () => {
   for (const relative of [
-    'components/app-sidebar.tsx',
-    'components/nav-user.tsx',
+    'layout/SignedInLayout.tsx',
+    'layout/SignedInShell.tsx',
+    'layout/AppSidebar.tsx',
+    'layout/NavUser.tsx',
     'components/ui/sidebar.tsx',
     'hooks/use-mobile.ts',
     'components/ui/alert.tsx',
+    'components/ui/textarea.tsx',
   ]) {
     expect(existsSync(join(sourceDir, relative))).toBe(true)
   }
@@ -150,17 +153,27 @@ test('dead migrated-screen selectors and stylesheets are removed', () => {
   expect(
     existsSync(join(sourceDir, 'admin', 'styles', 'login.css')),
   ).toBe(false)
-  const authCss = readFileSync(join(sourceDir, 'auth', 'auth.css'), 'utf8')
+  for (const removed of [
+    'auth/auth.css',
+    'auth/verification-notice.css',
+    'product/notes/notes.css',
+    'product/notes/note-list.css',
+  ]) {
+    expect(existsSync(join(sourceDir, removed))).toBe(false)
+  }
+  const appCss = readFileSync(join(sourceDir, 'App.css'), 'utf8')
+  expect(appCss.includes('.session-error')).toBe(false)
   for (const selector of [
     '.auth-forgot',
     '.session-error',
     '.requirements',
     '.session-error-action',
   ]) {
-    expect(authCss.includes(selector)).toBe(false)
+    expect(appCss.includes(selector)).toBe(false)
   }
-  const appCss = readFileSync(join(sourceDir, 'App.css'), 'utf8')
-  expect(appCss.includes('.session-error')).toBe(false)
+  expect(
+    existsSync(join(sourceDir, 'app-shell.css')),
+  ).toBe(true)
 })
 
 test('entry layer order is declared before legacy design-system styles load', () => {

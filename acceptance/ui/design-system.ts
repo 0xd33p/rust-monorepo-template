@@ -19,8 +19,10 @@ export async function assertDesignButton(
 export async function assertShadcnButton(
   button: Locator,
   label: string,
+  size: 'sm' | 'md' = 'md',
 ): Promise<void> {
-  await assertFontSize(button, '14px', `${label} shadcn size`)
+  const fontSize = size === 'sm' ? '12.8px' : '14px'
+  await assertFontSize(button, fontSize, `${label} shadcn size`)
   await assertFontWeight(button, '500', `${label} shadcn weight`)
 }
 
@@ -60,6 +62,18 @@ export async function assertDesignDescription(
 ): Promise<void> {
   await assertFontSize(description, '13px', `${name} description size`)
   await assertFontWeight(description, '400', `${name} description weight`)
+}
+
+export async function assertShadcnDescription(
+  description: Locator,
+  name: string,
+): Promise<void> {
+  await assertFontSize(description, '14px', `${name} shadcn description size`)
+  await assertFontWeight(
+    description,
+    '400',
+    `${name} shadcn description weight`,
+  )
 }
 
 export async function assertDesignFieldError(

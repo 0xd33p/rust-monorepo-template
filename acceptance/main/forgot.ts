@@ -21,6 +21,7 @@ import {
   assertShadcnButton,
   assertShadcnField,
   assertShadcnFieldError,
+  signOutFromUserMenu,
   waitForAlert,
 } from '../ui'
 
@@ -45,9 +46,8 @@ export async function runForgotJourneySteps(
   await scenario.step(
     'signs out and opens forgot password from the sign-in screen',
     async () => {
-      await page
-        .getByRole('button', { name: messages.signOut, exact: true })
-        .click()
+      const signOut = await signOutFromUserMenu(page)
+      assertEqual(signOut.status(), 204, 'sign out status before forgot')
       await waitVisible(
         page.getByRole('heading', { name: messages.loginHeading, exact: true }),
         'login heading after sign-out',

@@ -8,6 +8,7 @@ import {
 import { acceptancePassword } from '../../config'
 import { messages, productConfig, type Viewport } from '../config'
 import {
+  assertSignedInEmail,
   fillLoginForm,
   submitLogin,
   waitForAlert,
@@ -44,8 +45,9 @@ export async function runNotesDataJourneySteps(
       })
       try {
         const reload = page.reload({ waitUntil: 'domcontentloaded' })
-        await waitVisible(
-          page.getByText(email, { exact: true }),
+        await assertSignedInEmail(
+          page,
+          email,
           'signed-in email while notes load',
         )
         await waitVisible(
