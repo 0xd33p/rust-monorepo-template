@@ -20,9 +20,10 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 - `backend/` is a single Rust package (`app-backend`), edition 2024, minimum Rust 1.94, with `Cargo.lock` committed. Template features live under `backend/src/features/<feature>/`; product-owned routes, permissions, database operation names, the sample Notes feature, and its tests live under `backend/src/product/` and `backend/tests/product/`; shared modules cover the app router, configuration, database, errors, state, background tasks, and shutdown.
 - `frontend/` is a React + TypeScript Vite app with Oxlint configuration. Pure-logic unit tests are colocated as `*.test.ts` beside the modules they test and run with `bun run test` (`bun test src`). The product-owned frontend module lives under `frontend/src/product/` with public branding assets under `frontend/public/` and registers product routes with required navigation labels, home path, product name, page title, logo, auth copy, and permission labels; shared auth, setup, signed-in layout, admin, and monitoring code stays template-owned. Styling is Tailwind CSS v4 with CLI-installed shadcn/ui Base UI components (Nova preset, neutral CSS variables, Geist font, Lucide icons) and the shadcn Chart primitive (Recharts) under `frontend/src/components/`, with the shared signed-in shell adapted from `sidebar-08` under `frontend/src/layout/`, following the design-system boundary in `docs/ARCHITECTURE.md`; every screen, including monitoring, uses shadcn primitives and Tailwind with `frontend/src/index.css` as the single stylesheet, and screen coverage is tracked in `docs/FEATURES.md`. The Vite dev server proxies `/api` to the backend at `http://127.0.0.1:3000`.
 - `acceptance/` is the Playwright browser acceptance driver against the real PostgreSQL, backend, and Vite stack. Template journeys live at its root and product-owned journeys/config live under `acceptance/product/`; `bun run acceptance` starts the stack it needs, writes ignored evidence under `acceptance/artifacts/`, and exits non-zero on failure. `acceptance/sample-product/` copies the repo to a temp directory, applies the documented forward-only Notes removal plus a generic product feature, and runs product checks after verifying only product-owned files, new migrations, and regenerated SQLx cache changed; it also creates a sample product from the previous release tag, merges the candidate with a merge commit, upgrades its existing database, and runs the upgraded checks.
-- `compose.yaml` runs PostgreSQL 19 for development with a health check, loopback-only port, and named volume.
-- `backend/.env.example` is committed; `backend/.env` is local and ignored. Backend configuration comes from environment variables.
-- Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling, the acceptance driver command, and Playwright.
+- `scripts/` is the template-owned root tooling area with Bun TypeScript entry points (`setup.ts`, `dev.ts`), shared helpers for repo paths, tool detection, environment guards, ports, and child processes, and colocated `*.test.ts` tests run by root `bun run test`; it uses only Bun and Node built-ins.
+- `compose.yaml` runs PostgreSQL 19 and Mailpit for development with health checks, loopback-only ports, and a named PostgreSQL volume.
+- `backend/.env.example` is committed; `backend/.env` is local and ignored. Backend configuration comes from environment variables; `bun run setup` copies the example only when `backend/.env` is missing.
+- Root `package.json` pins Bun through `packageManager`, exposes `setup`, `dev`, `acceptance`, `sample-product`, and `test`, and with `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` holds commit-message tooling and Playwright.
 - **Ownership:** this repository is the Template. In a Downstream product, change only product-owned areas (`backend/src/product/`, `backend/tests/product/`, `frontend/src/product/`, `frontend/public/`, `acceptance/product/`, and new append-only `backend/migrations/` files); template code, published migrations, `backend/.sqlx/`, template tests, CI, tooling, configuration, and docs are template-owned. Fix shared defects here first. See [Downstream products](docs/ARCHITECTURE.md#downstream-products).
 - Shared Rust lints apply to the backend package: `unsafe_code = "forbid"` and `clippy::all = deny`.
 
@@ -51,13 +52,16 @@ Draft rules to keep documentation scoped, readable, and free of duplication:
 
 ## Commands
 
-Start PostgreSQL from the repository root:
+Setup and start the local stack, from the repository root:
 
 ```sh
-docker compose up -d
+bun run setup
+bun run dev
 ```
 
-Backend, from `backend/` (with PostgreSQL running and `backend/.env` created from `.env.example`):
+`bun run setup` checks required tools (pinned Bun, Rust toolchain with `clippy` and `rustfmt`, Docker Compose), reports optional tools (`sqlx-cli`, Playwright Chromium, `cargo-watch`), installs root and frontend dependencies, creates `backend/.env` from `backend/.env.example` only when missing, and starts PostgreSQL and Mailpit with health waiting. `bun run dev` starts Compose, the backend (`cargo watch -x run` when available, otherwise `cargo run`), and the Vite dev server, waits for `/api/health`, prefixes logs, and stops the app processes on exit while leaving Compose running. Stop Compose with `docker compose down`.
+
+Backend, from `backend/` (after `bun run setup` has prepared PostgreSQL and `backend/.env`):
 
 ```sh
 cargo fmt --all -- --check
@@ -68,24 +72,24 @@ cargo run
 
 Run the first three in that order; `.github/workflows/backend.yml` enforces the same sequence against a PostgreSQL 19 service.
 
-Frontend, from `frontend/`:
+Frontend, from `frontend/` (dependencies are installed by `bun run setup`):
 
 ```sh
-bun install
 bun run lint
 bun run typecheck
 bun run test
 bun run build
-bun run dev
 ```
 
-Browser acceptance and root harness checks, from the repository root (after root and frontend `bun install` and `bunx playwright install chromium`):
+Browser acceptance, root harness checks, and sample product check, from the repository root (after `bun run setup` and `bunx playwright install chromium`):
 
 ```sh
 bun run test
 bun run acceptance
 bun run sample-product
 ```
+
+`bun run test` runs the root harness tests under `acceptance/` and tooling tests under `scripts/`.
 
 To apply Rust formatting, use `cargo fmt --all` without `--check`. Do not bypass `rust-toolchain.toml`.
 

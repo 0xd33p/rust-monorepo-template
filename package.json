@@ -3,10 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
+    "setup": "bun run scripts/setup.ts",
+    "dev": "bun run scripts/dev.ts",
     "acceptance": "bun run acceptance/run.ts",
     "sample-product": "bun run acceptance/sample-product/run.ts",
-    "test": "bun test acceptance"
+    "test": "bun test acceptance scripts"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
