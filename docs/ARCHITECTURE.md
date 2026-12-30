@@ -40,6 +40,7 @@ This section maps the repository by architectural layer and major functional are
 │   ├── tests/                # HTTP-seam tests against real PostgreSQL; product sample tests under tests/product/
 │   ├── .sqlx/                # Committed SQLx offline query cache
 │   ├── .env.example          # Committed environment template
+│   ├── Dockerfile, .dockerignore # Production backend image (pinned Rust 1.94, SQLx offline cache, non-root runtime)
 │   └── Cargo.toml, Cargo.lock
 ├── frontend/                 # React + TypeScript SPA (Vite, Oxlint, Tailwind CSS 4, shadcn/ui, Recharts)
 │   ├── src/
@@ -59,6 +60,8 @@ This section maps the repository by architectural layer and major functional are
 │   │   ├── documentBranding.ts, main.tsx, index.css
 │   ├── public/, index.html
 │   ├── vite.config.ts        # /api proxy to 127.0.0.1:3000
+│   ├── Dockerfile, .dockerignore # Production web image (pinned Bun 1.5 build, Caddy 2.11 runtime)
+│   ├── Caddyfile             # SPA fallback, /api/* proxy, /metrics 404, security headers, TLS or HTTP-only modes
 │   └── package.json, tsconfig*.json
 ├── acceptance/               # Playwright browser journeys and sample-product check
 │   ├── run.ts, stack.ts, process.ts, process.test.ts, template-styles.test.ts, commitlint.test.ts
@@ -77,6 +80,9 @@ This section maps the repository by architectural layer and major functional are
 │   ├── FEATURES.md           # Feature acceptance checklist
 │   └── agents/               # Issue-tracker, triage, domain, and quality-bar workflow docs
 ├── compose.yaml              # PostgreSQL 19 and Mailpit development services
+├── compose.production.yaml   # Production stack: PostgreSQL, migrate, backend, Caddy web, dedicated network
+├── compose.production.standalone.yaml # Standalone host-port override (80/443)
+├── .env.production.example   # Production environment template (placeholders, committed)
 ├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
 ├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, benchmark, acceptance, sample-product, test), Bun pin, and commit tooling
 ├── lefthook.yml, commitlint.config.ts
@@ -91,7 +97,7 @@ This section maps the repository by architectural layer and major functional are
 ```mermaid
 flowchart LR
     Browser["Browser<br/>React + TypeScript SPA"]
-    Proxy["Vite dev server :5173<br/>or production reverse proxy<br/>same-origin /api"]
+    Proxy["Vite dev server :5173<br/>or production Caddy :443/:8080<br/>same-origin /api"]
     Backend["Axum backend<br/>app-backend :3000"]
     Features["Template features<br/>auth • setup • rbac • health • monitoring"]
     Product["Product module<br/>routes • permissions • notes"]
@@ -129,14 +135,14 @@ In development the browser only calls the Vite origin, and Vite proxies `/api` t
 
 - **Technologies:** React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4 with `@tailwindcss/vite`, shadcn/ui Base UI components (Nova preset, neutral CSS variables, Geist font, Lucide icons), shadcn Chart (Recharts), Oxlint
 - **Design system:** Tailwind CSS v4 with CLI-installed shadcn/ui Base UI components and the shadcn Chart primitive (Recharts), using the upstream CLI defaults. `frontend/components.json` keeps the CLI defaults (`base-nova`, neutral base color, CSS variables, TSX, Lucide, `@/` aliases); `frontend/src/components/` holds the vendored CLI primitives and auth blocks, `frontend/src/hooks/` the sidebar mobile hook, and `frontend/src/layout/` the template-owned shared signed-in shell adapted from `sidebar-08`. `frontend/src/index.css` is the single stylesheet in `frontend/src`: it imports Tailwind, `tw-animate-css`, `shadcn/tailwind.css`, and Geist in CLI default order, then defines the neutral `:root` tokens, dormant `.dark` tokens, and base layer; the root element uses these tokens and the Geist font. `/login` uses the `login-01` card layout, `/register` uses `signup-01`, and forgot-password, reset-password, verify-email, setup, admin login, and session-error share the centered `Card`/`Field`/`Input`/`Button`/`Alert` look. The shared signed-in layout uses the sidebar-08 sidebar, site header, breadcrumb, and user menu; `/change-password`, the verification notice, and the Notes screens use shadcn `Card`/`Field`/`Input`/`Textarea`/`Button`/`Alert`/`Separator` and Tailwind. The admin workspace uses the shared signed-in layout with permission-gated admin navigation and shadcn `Card`/`Table`/`Badge`/`Checkbox`/`Field`/`Input`/`Button`/`Alert` and Tailwind. Monitoring uses shadcn `Card`, `Alert`, `Badge`, `Table`, `Button`, and `Chart` (Recharts) with Tailwind for its panels, tables, controls, and five history charts. Vendored shadcn files (`sidebar.tsx`, `use-mobile.ts`) keep their upstream effects; template-authored React code stays effect-free. The static import contract under `acceptance/frontend-imports/` resolves relative specifiers and `tsconfig`/Vite aliases and enforces that template-owned files outside `frontend/src/product/` import product-owned modules only through `frontend/src/product/index.ts` and `frontend/src/productContext.ts`, and that shadcn primitives under `frontend/src/components/ui/` import only utilities, hooks, other primitives, and packages. Current screen coverage and acceptance criteria live in [FEATURES.md](FEATURES.md).
-- **Deployment:** static production build served same-origin with the API behind a reverse proxy; the proxy must fall back to `index.html` for browser refreshes on `/setup`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/change-password`, `/notes`, `/admin`, and `/admin/*`
+- **Deployment:** static production build served same-origin by the Caddy web image (`frontend/Dockerfile`, `frontend/Caddyfile`) with `/api/*` proxied to the backend; the proxy falls back to `index.html` for browser routes such as `/setup`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/change-password`, `/notes`, `/admin`, and `/admin/*`; supports standalone automatic TLS and HTTP-only external-proxy mode (see [Production deployment](#production-deployment))
 
 ### 3.2 Backend API
 
 - **Name:** `app-backend`
 - **Description:** Axum JSON API under `/api`. Hands requests through CSRF, session/auth, rate limiting, and permission extraction before feature handlers. Unknown routes return the shared error envelope; unsupported methods return `405 method_not_allowed`.
 - **Technologies:** Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, `axum-login`, `tower-sessions`, Argon2id, `lettre` SMTP, SHA-256 reset and verification token hashing, tracing
-- **Deployment:** single backend process with PostgreSQL and optional SMTP; TLS terminated at the reverse proxy
+- **Deployment:** single backend process with PostgreSQL and optional SMTP; production image `backend/Dockerfile` runs non-root with CA certificates and the `app-backend migrate`/`admin grant` CLI, listens on internal port 3000 with no published host port, and leaves TLS termination to Caddy or an external proxy (see [Production deployment](#production-deployment))
 
 | Module | Responsibility |
 | --- | --- |
@@ -329,14 +335,84 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 
 | Field | Value |
 | --- | --- |
-| Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host with reverse proxy and TLS |
-| Key Services Used | Axum backend process, static frontend build behind the same-origin reverse proxy, PostgreSQL 19, GitHub Actions |
+| Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host or platform with Caddy or an external TLS proxy (for example Coolify/Traefik) |
+| Key Services Used | Axum backend process, static frontend build served by the Caddy web image behind the same-origin proxy, PostgreSQL 19, production Compose stack, GitHub Actions |
 | CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, typecheck, unit tests, production build, root harness checks, sample product check, dependency audit, and commitlint; `bun run check` runs those backend and frontend checks locally plus the SQLx prepare check; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
 
-Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, trusted proxy addresses (`TRUSTED_PROXIES`; comma-separated IPv4/IPv6 addresses and CIDR ranges with whitespace trimmed, empty by default so forwarding headers are ignored, and any empty or invalid entry fails startup naming the setting), password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), email verification TTL/cooldown (`EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`; defaults 86400 and 60 seconds), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning, forgot-password and resend-verification return `503`; registration still returns `201` and logs the skipped verification email), while reset with an existing link, verification with an existing link, and signed-in password change remain available; partial or invalid SMTP configuration fails startup; username and password must be set together. The operator CLI commands `app-backend migrate` and `app-backend admin grant <email>` read `DATABASE_URL` from the environment or `backend/.env` and run without starting the HTTP server. The full table lives in [README.md](../README.md#-configuration).
+Backend configuration comes from environment variables (`backend/.env` in development; `backend/.env.example` is committed). Key values: `BIND_ADDR`, `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `LOG_FILTER`, session timeouts, auth throttling/lockout settings, trusted proxy addresses (`TRUSTED_PROXIES`; comma-separated IPv4/IPv6 addresses and CIDR ranges with whitespace trimmed, empty by default so forwarding headers are ignored, and any empty or invalid entry fails startup naming the setting), password reset TTL/cooldown (`PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`), email verification TTL/cooldown (`EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`; defaults 86400 and 60 seconds), optional `SMTP_*` settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`), optional `METRICS_BIND_ADDR`, and `SQLX_OFFLINE`. SMTP is disabled when every `SMTP_*` variable is absent (startup logs a warning, forgot-password and resend-verification return `503`; registration still returns `201` and logs the skipped verification email), while reset with an existing link, verification with an existing link, and signed-in password change remain available; partial or invalid SMTP configuration fails startup; username and password must be set together. The operator CLI commands `app-backend migrate` and `app-backend admin grant <email>` read `DATABASE_URL` from the environment or `backend/.env` and run without starting the HTTP server. The full table lives in [README.md](../README.md#-configuration). Production stack variables, modes, and secrets live under [Production deployment](#production-deployment).
+
+### Production deployment
+
+Reproducible production artifacts live beside the development stack: `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/Caddyfile`, `compose.production.yaml`, `compose.production.standalone.yaml`, and `.env.production.example`. Images never bake secrets, and PostgreSQL and the backend never publish host ports.
+
+| Artifact | Behavior |
+| --- | --- |
+| `backend/Dockerfile` | Multi-stage build on `rust:1.94-slim-bookworm` with `SQLX_OFFLINE=true` against the committed `backend/.sqlx`; runtime `debian:bookworm-slim` with CA certificates (SMTP TLS) and `curl` for healthchecks, non-root user `10001:10001`, `ENTRYPOINT ["app-backend"]`, default `BIND_ADDR=0.0.0.0:3000`, exposing 3000. The same image runs the server, `app-backend migrate`, and `app-backend admin grant`. |
+| `frontend/Dockerfile` | Multi-stage build on `oven/bun:1.5.0-slim` (`bun install --frozen-lockfile`, `bun run build`) and `caddy:2.11.9-alpine` serving the built SPA from `/srv` with `frontend/Caddyfile`. |
+| `frontend/Caddyfile` | Serves the SPA with `index.html` fallback for browser routes, proxies only `/api/*` to `API_UPSTREAM`, returns `404` for `/metrics` and `/metrics/*`, and adds security headers to SPA responses. `SITE_ADDRESS` selects the mode: a hostname runs standalone automatic HTTPS (ACME for a public name, internal CA for `localhost`, HTTP-to-HTTPS redirect, HSTS on HTTPS); `http://:8080` runs HTTP-only external-proxy mode (no ACME, no TLS redirect, no HSTS, no host port assumed). |
+| `compose.production.yaml` | Project `app-production` (`COMPOSE_PROJECT_NAME` override) with PostgreSQL 19 (named volume, healthcheck, no host port), one-shot `migrate` service using the backend image (`app-backend migrate`, depends on healthy PostgreSQL, restart no), backend (depends on healthy PostgreSQL and completed migrate, healthcheck, `restart: unless-stopped`, graceful stop, no host port), web (depends on healthy backend, Caddy `/data` and `/config` volumes, admin-API healthcheck), and a dedicated `app` network with deterministic `${PRODUCTION_SUBNET:-172.31.240.0/24}`. |
+| `compose.production.standalone.yaml` | Override publishing `${HTTP_PORT:-80}:80` and `${HTTPS_PORT:-443}:443` for web in standalone mode; omit it for external-proxy deployments. |
+
+Local builds tag `${BACKEND_IMAGE:-app-backend:local}` and `${WEB_IMAGE:-app-web:local}`. Published images use `ghcr.io/<owner>/<repo>-backend:<tag>` and `ghcr.io/<owner>/<repo>-web:<tag>`; set `BACKEND_IMAGE` and `WEB_IMAGE` to those references to deploy published images, and `migrate` uses the backend image. `docker compose --env-file .env.production -f compose.production.yaml build` builds both images, and `docker compose --env-file .env.production -f compose.production.yaml pull` pulls the configured tags. `.env.production` is gitignored; `.env.production.example` documents placeholders and is committed.
+
+#### Production environment contract
+
+Required values fail fast through Compose `${VAR:?}` interpolation before any container starts. Optional backend tuning variables (`SESSION_IDLE_TIMEOUT_SECS`, `SESSION_ABSOLUTE_TIMEOUT_SECS`, `AUTH_IP_MAX_REQUESTS`, `AUTH_IP_WINDOW_SECS`, `LOGIN_MAX_FAILURES`, `LOGIN_LOCKOUT_SECS`, `PASSWORD_RESET_TTL_SECS`, `PASSWORD_RESET_COOLDOWN_SECS`, `EMAIL_VERIFICATION_TTL_SECS`, `EMAIL_VERIFICATION_COOLDOWN_SECS`) fall back to the defaults in [README.md](../README.md#-configuration).
+
+| Variable | Service | Purpose and default |
+| --- | --- | --- |
+| `SITE_ADDRESS` | web | Required. Standalone hostname (`localhost` uses the internal CA, a public DNS name uses ACME) or `http://:8080` for HTTP-only external-proxy mode. |
+| `APP_ORIGIN` | backend | Required. Public HTTPS origin matching the served browser origin, for example `https://notes.example.com`; used by CSRF checks and email links. |
+| `COOKIE_SECURE` | backend | Defaults to `true`; keep `true` behind TLS. |
+| `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` | postgres/migrate/backend | Required for the Compose PostgreSQL service; Compose builds `DATABASE_URL=postgres://<user>:<password>@postgres:5432/<db>`. Use a URL-safe password (letters, digits, `-`, `_`, `.`, `~`) or percent-encode it. When the backend image runs directly on a platform with an external PostgreSQL, set `DATABASE_URL` in that component instead. |
+| `TRUSTED_PROXIES` | backend | Required. Comma-separated IPv4/IPv6 addresses or CIDRs allowed to supply client IP via `X-Forwarded-For`. Standalone uses the Compose app subnet (`172.31.240.0/24` by default); external-proxy mode adds the platform proxy network CIDR alongside the Compose subnet. |
+| `API_UPSTREAM` | web | Backend upstream for `/api/*`; defaults to `http://backend:3000`. Set the backend internal address when the images run as separate resources. |
+| `WEB_TRUSTED_PROXIES` | web | Defaults to `127.0.0.1/32`. Space-separated CIDRs Caddy trusts for `X-Forwarded-For` (parsed right-to-left with `trusted_proxies_strict`); external proxy mode sets the platform proxy network CIDR. |
+| `HTTP_PORT`, `HTTPS_PORT` | standalone override | Default `80` and `443`; host ports mapped to web in standalone mode only. |
+| `BACKEND_IMAGE`, `WEB_IMAGE` | migrate/backend/web | Default `app-backend:local` and `app-web:local`; set published references such as `ghcr.io/<owner>/<repo>-backend:<tag>` and `ghcr.io/<owner>/<repo>-web:<tag>`. |
+| `PRODUCTION_SUBNET` | network | Default `172.31.240.0/24`; change together with `TRUSTED_PROXIES` if it conflicts with a host or platform network. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | backend | Optional; leave every `SMTP_*` empty to disable email delivery, or configure all per [Configuration](#configuration). |
+| `METRICS_BIND_ADDR` | backend | Optional internal Prometheus listener; leave empty to disable and never expose it through the public proxy. Caddy returns `404` for `/metrics`. |
+| `LOG_FILTER`, `COMPOSE_PROJECT_NAME` | backend/migrate, Compose | Defaults `info` and `app-production`. |
+
+#### Standalone mode
+
+```sh
+cp .env.production.example .env.production
+# replace POSTGRES_PASSWORD and set SITE_ADDRESS, APP_ORIGIN, and optional SMTP
+docker compose --env-file .env.production -f compose.production.yaml -f compose.production.standalone.yaml up -d --build
+```
+
+The `migrate` service runs `app-backend migrate` to completion before the backend starts; backend startup migration remains idempotent. Caddy publishes host ports 80/443, redirects HTTP to HTTPS, obtains a public ACME certificate for a public `SITE_ADDRESS` or an internal-CA certificate for `localhost`, serves the SPA and deep links, proxies `/api/*`, and sets HSTS on HTTPS responses. The backend runs as uid 10001 on the internal network; PostgreSQL has no host port. Reset data with `docker compose --env-file .env.production -f compose.production.yaml -f compose.production.standalone.yaml down -v` after copying the same files used to start the stack.
+
+#### External-proxy mode
+
+Omit `compose.production.standalone.yaml`. Set `SITE_ADDRESS=http://:8080`; the web image serves HTTP-only on internal port 8080 with no host port, no ACME, no TLS redirect, and no HSTS. The platform proxy terminates TLS, owns HSTS, and routes the domain to the web container's internal port (8080). Keep `APP_ORIGIN` at the public HTTPS origin and `COOKIE_SECURE=true`. If the backend image runs as a separate resource, set `API_UPSTREAM` to its internal address; alternatively route `/api` on the platform proxy directly to the backend, though pointing `API_UPSTREAM` at it keeps one origin and the same security header behavior. Set `WEB_TRUSTED_PROXIES` to the platform proxy network CIDR and include that CIDR in `TRUSTED_PROXIES` alongside the Compose app subnet; otherwise Caddy ignores incoming forwarding headers or the backend keys throttling on the proxy address instead of the client.
+
+#### Security header ownership
+
+- Backend responses always carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` from the shared router security middleware; the backend never sets HSTS.
+- Caddy sets `Strict-Transport-Security: max-age=31536000; includeSubDomains` on HTTPS responses, including proxied API responses, and does not set it in HTTP-only external-proxy mode.
+- SPA responses (the built `index.html` and assets, including deep-link fallbacks) carry `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`. `style-src 'unsafe-inline'` matches the production build's shadcn Chart (Recharts) inline styles and injected chart style element; scripts and connections stay same-origin.
+- Caddy does not add or override the CSP on `/api/*`; backend JSON responses keep their own CSP header. `/metrics` and `/metrics/*` return `404` from Caddy even if an internal metrics listener is enabled in the backend.
+
+#### Coolify and external TLS proxies
+
+Coolify terminates TLS with its own proxy (Traefik) and routes a domain to a component's internal port; it does not need Compose `ports:` for domain routing. Two paths work:
+
+1. **Docker Image resources (Coolify PostgreSQL or external database):**
+   - Build and push the images, or use the repository Dockerfiles; keep the published names `ghcr.io/<owner>/<repo>-backend:<tag>` and `ghcr.io/<owner>/<repo>-web:<tag>`. Configure GHCR registry credentials in Coolify when the packages are private.
+   - Create the PostgreSQL resource on Coolify (or use another managed database) and note its internal connection URL. The migration step is a one-shot `app-backend migrate` run with that `DATABASE_URL` before starting the backend (Coolify pre-deployment command or one-off command); backend startup migration remains idempotent.
+   - Add the backend resource from the backend image: internal port `3000`, no host port, env `BIND_ADDR=0.0.0.0:3000`, `DATABASE_URL`, `APP_ORIGIN=https://<domain>`, `COOKIE_SECURE=true`, `TRUSTED_PROXIES`, optional SMTP, and optional internal `METRICS_BIND_ADDR`. `TRUSTED_PROXIES` includes the Coolify proxy network CIDR (and the Compose app subnet when Compose is used).
+   - Add the web resource from the web image: internal port `8080`, env `SITE_ADDRESS=http://:8080`, `API_UPSTREAM=http://<backend-internal-address>:3000`, and `WEB_TRUSTED_PROXIES=<coolify proxy network CIDR>`. Set the Coolify domain to route to port `8080`. If routing `/api` on the Coolify proxy directly to the backend instead, keep `API_UPSTREAM` unset or pointed at the backend as well; the web proxy path is recommended so SPA and API share the same request path.
+   - Find the proxy network subnet with `docker network inspect coolify --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` (Coolify's own network is normally `coolify`); use that CIDR for `WEB_TRUSTED_PROXIES` and add it to `TRUSTED_PROXIES`. If the platform proxy reaches the backend directly, the backend trusts the platform proxy peer; if traffic goes through Caddy, the backend trusts the Caddy peer on the Compose subnet and skips the platform proxy entry in `X-Forwarded-For`.
+2. **Compose resource (Compose PostgreSQL service):**
+   - Deploy `compose.production.yaml` only (no standalone override), with env `SITE_ADDRESS=http://:8080`, `APP_ORIGIN=https://<domain>`, `COOKIE_SECURE=true`, PostgreSQL credentials, `WEB_TRUSTED_PROXIES=<coolify proxy network CIDR>`, and `TRUSTED_PROXIES=<compose subnet>,<coolify proxy network CIDR>`. No host port is published; the migrate service runs before the backend.
+   - Enable Coolify's "Connect To Predefined Network" (or attach the web container to the Coolify proxy network) so the proxy can reach the web container on port `8080`; set the domain and container port `8080`.
+   - After deployment verify `https://<domain>/api/health` and `/api/ready` return `200`, `/` and deep links serve the SPA, `/metrics` returns `404`, and responses carry the expected HSTS/CSP headers. The platform proxy owns HSTS in this mode; Caddy still emits the SPA CSP and other headers.
 
 ### Dependencies
 
@@ -391,11 +467,12 @@ Setup is stored in the singleton `instance_setup` row; `completed_at is null` is
 
 There is no API reset.
 
-- **Fresh deployment with no data:**
+- **Fresh development deployment with no data:**
   ```sh
   docker compose down -v
   docker compose up -d
   ```
+- **Fresh production deployment with no data:** stop the production stack with the same `compose.production.yaml` (and standalone override, when used) plus `down -v`, then start it again; use `.env.production`.
 - **Deployment with existing data:** use the [Operator CLI](#operator-cli) or database access instead of reopening setup.
 
 ### Operator CLI
@@ -466,11 +543,14 @@ commit;
 
 ### Production checklist
 
-- [ ] Run `app-backend migrate` before starting backend processes; startup migration remains idempotent.
-- [ ] Terminate TLS before public exposure.
-- [ ] Keep `COOKIE_SECURE=true`.
-- [ ] Set `APP_ORIGIN` to the public HTTPS origin.
-- [ ] Set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges; leave it unset when clients connect directly.
+- [ ] Build or pull pinned images with `BACKEND_IMAGE` and `WEB_IMAGE`; keep real secrets only in the gitignored `.env.production` or platform secret store, never in the image or repository.
+- [ ] Run `app-backend migrate` before starting backend processes, or use the one-shot Compose `migrate` service; backend startup migration remains idempotent.
+- [ ] Terminate TLS before public exposure: use standalone Caddy (`SITE_ADDRESS=<hostname>` plus `compose.production.standalone.yaml`) or an external proxy routing the domain to web port 8080 with `SITE_ADDRESS=http://:8080`.
+- [ ] Keep `COOKIE_SECURE=true` and set `APP_ORIGIN` to the public HTTPS origin.
+- [ ] Set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges: the Compose app subnet for standalone; the Compose app subnet plus the platform proxy network CIDR for an external proxy. Set `WEB_TRUSTED_PROXIES` to the platform proxy network CIDR in external-proxy mode and leave it loopback-only in standalone mode.
+- [ ] Keep PostgreSQL and the backend without host ports; publish host ports only through `compose.production.standalone.yaml`.
+- [ ] Keep `METRICS_BIND_ADDR` on an internal listener or unset; never expose `/metrics` through Caddy or a platform route.
+- [ ] Use a URL-safe PostgreSQL password or percent-encoded `DATABASE_URL`; back up the PostgreSQL and Caddy volumes.
 
 ## 7. Security Considerations
 
@@ -506,7 +586,8 @@ commit;
 ### Request security
 
 - Router-level middleware adds `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` to every backend response: success responses, validation and auth errors, the shared error envelope, unknown-route `404` and unsupported-method `405` fallbacks, health/readiness, CSRF rejections, authenticated routes, and the internal metrics listener. Headers are not duplicated, a value already set by a handler is not overwritten, and status codes and bodies are unchanged.
-- The backend does not set `Strict-Transport-Security`; HSTS is the responsibility of the TLS-terminating reverse proxy.
+- The backend does not set `Strict-Transport-Security`; HSTS is the responsibility of the TLS-terminating reverse proxy. Caddy emits HSTS on HTTPS responses in standalone mode; in HTTP-only external-proxy mode the platform TLS proxy owns HSTS.
+- The production web image sets `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY` on SPA and static responses, falls back to `index.html`, proxies only `/api/*`, returns `404` for `/metrics`, and preserves the backend's own CSP header on proxied API responses (see [Production deployment](#production-deployment)).
 - Unsafe `/api` methods pass through CSRF middleware before handlers: same-origin `Origin` (or fallback `Referer`), reject cross-site `Sec-Fetch-Site`, and require `X-CSRF: 1`.
 - No cross-origin CORS is enabled; frontend and API share one origin in production.
 - Every Note query is scoped to the signed-in User; another User's Note is reported as `404`. Permissions gate the verb and never bypass ownership.
@@ -905,3 +986,4 @@ _Avoid_: account activation, email confirmation.
 - **Design system adoption**: Tailwind CSS v4 and shadcn/ui Base UI (Nova preset, neutral CSS variables, Geist font, Lucide icons) with the shadcn Chart primitive (Recharts) are the only frontend styling system, installed from public npm with no package-registry token; every screen, including monitoring, uses CLI-installed shadcn primitives and Tailwind, `frontend/src/index.css` is the single CLI-default stylesheet, and no legacy design system, legacy CSS layers, legacy root class, or per-screen CSS files remain. Vendored shadcn files keep their upstream effects; template-authored React code stays effect-free. Current covered screens and acceptance criteria live in [FEATURES.md](FEATURES.md).
 - **API errors**: stable English `code` plus English `message`; the UI maps codes to Vietnamese copy. Permission failures use `forbidden`, distinct from `csrf_failed`, and are checked before input validation. One `{ "error": ... }` envelope is used across all routes instead of `application/problem+json`.
 - **Delete UX**: deletion requires an inline two-step confirmation, with no optimistic removal.
+- **Production deployment**: production artifacts are multi-stage Dockerfiles, a Caddy web image with standalone automatic TLS or HTTP-only external-proxy mode, and a production Compose stack beside the development compose. A dedicated network subnet drives trusted-proxy trust; required env values fail fast; image tags are configurable for published GHCR images; Caddy and the backend each own their response security headers without clobbering the other. Coolify/external proxy deployments route the domain to web port 8080 and trust the platform proxy CIDR in both Caddy and the backend.

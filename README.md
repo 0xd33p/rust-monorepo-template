@@ -30,6 +30,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 - 📝 **Notes sample** — owner-scoped create, list, and delete feature demonstrating the product boundary.
 - 🔒 **Request security** — same-origin and `X-CSRF: 1` checks, `HttpOnly`/`SameSite=Lax` cookies, baseline security response headers, uniform error envelope, and secret-free structured logs.
 - 🚀 **Operations** — health and readiness endpoints, startup migrations, an `app-backend migrate` one-shot migration command, graceful shutdown, SQLx offline cache, optional internal Prometheus metrics, and an `app-backend admin grant <email>` recovery command.
+- 📦 **Production deployment** — multi-stage backend and Caddy web images, a production Compose stack with one-shot migration, standalone ACME/internal-CA TLS or HTTP-only external-proxy mode, security headers with a production CSP, and a Coolify guide (see [Production deployment](docs/ARCHITECTURE.md#production-deployment)).
 - 📈 **Monitoring** — admin "Giám sát" dashboard with live and windowed HTTP, database, auth, and background-task telemetry plus computed alerts.
 - 📦 **Dependency security** — Renovate updates and weekly CI RustSec audits (see [Dependencies](docs/ARCHITECTURE.md#dependencies)).
 - 🧬 **Downstream products** — shared-history adoption, `bun run init` to replace the Notes sample, and merge-based Template updates (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)).
@@ -80,6 +81,20 @@ Local builds compile checked SQLx queries against the running development databa
 ### Stop and clean up
 
 Press Ctrl+C to stop the backend and frontend; `bun run dev` stops the app processes it started and leaves PostgreSQL and Mailpit running. Stop those services with `docker compose down`, or remove the PostgreSQL data volume with `docker compose down -v`.
+
+## 🚢 Production deployment
+
+Build and start the standalone TLS stack from the repository with PostgreSQL 19, a one-shot migration service, the non-root backend, and Caddy serving the built SPA:
+
+```sh
+cp .env.production.example .env.production
+# replace POSTGRES_PASSWORD and set SITE_ADDRESS, APP_ORIGIN, and optional SMTP
+docker compose --env-file .env.production -f compose.production.yaml -f compose.production.standalone.yaml up -d --build
+```
+
+Standalone mode publishes configurable host ports 80/443, obtains ACME certificates for a public `SITE_ADDRESS`, uses Caddy's internal CA for `localhost`, redirects HTTP to HTTPS, and sets HSTS on HTTPS responses. PostgreSQL and the backend publish no host ports; `/api/*` is proxied to the backend, `/metrics` returns `404`, and browser routes fall back to `index.html`.
+
+For an external TLS proxy such as Coolify/Traefik, omit the standalone override and set `SITE_ADDRESS=http://:8080`: the web image serves HTTP-only on internal port 8080 with no host port assumed, with the same SPA, `/api/*`, and security headers (no HSTS; the TLS proxy owns it). Set `API_UPSTREAM` when the backend image runs as a separate resource, and include the platform proxy network CIDR in `WEB_TRUSTED_PROXIES` and `TRUSTED_PROXIES`. Use `BACKEND_IMAGE` and `WEB_IMAGE` to point at published images such as `ghcr.io/<owner>/<repo>-backend:<tag>` and `ghcr.io/<owner>/<repo>-web:<tag>`. Stop the production stack with `docker compose --env-file .env.production -f compose.production.yaml down` (add the standalone file when it was used). [Production deployment](docs/ARCHITECTURE.md#production-deployment) documents the environment contract, image names, both modes, security header ownership, and the Coolify step-by-step path.
 
 ## 🧩 Your first feature
 
@@ -192,7 +207,7 @@ Backend configuration comes from `backend/.env` (see `backend/.env.example`):
 | `SMTP_FROM` | Sender mailbox for password reset and email verification emails | required when SMTP is configured |
 | `SQLX_OFFLINE` | Build from the committed SQLx query cache (`true`) or compile checked queries against the live database (`false`); `.env.example` sets `false` for local development, while CI, acceptance, and sample-product builds set `true` | `false` |
 
-`backend/.env.example` configures Mailpit for local development. In production, terminate TLS, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, configure SMTP for password reset and email verification delivery, and set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges when a proxy forwards client traffic (leave it unset when clients connect directly). An empty entry or invalid value in `TRUSTED_PROXIES` fails startup naming the setting. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup. The operator commands `app-backend migrate` and `app-backend admin grant <email>` read `DATABASE_URL` from the environment or `backend/.env` and run without starting the HTTP server.
+`backend/.env.example` configures Mailpit for local development. In production, terminate TLS with the standalone Caddy stack or an external proxy, set `COOKIE_SECURE=true`, point `APP_ORIGIN` at the public HTTPS origin, configure SMTP for password reset and email verification delivery, and set `TRUSTED_PROXIES` to the reverse proxy addresses or CIDR ranges when a proxy forwards client traffic (leave it unset when clients connect directly). The production stack reads `.env.production` (template in `.env.production.example`: `SITE_ADDRESS`, `APP_ORIGIN`, `API_UPSTREAM`, `WEB_TRUSTED_PROXIES`, host ports, image references, PostgreSQL credentials, `PRODUCTION_SUBNET`, `TRUSTED_PROXIES`, SMTP, and `METRICS_BIND_ADDR`); keep metrics internal-only and never expose `METRICS_BIND_ADDR` through the web proxy. See [Production deployment](docs/ARCHITECTURE.md#production-deployment) for the full contract and Coolify steps. An empty entry or invalid value in `TRUSTED_PROXIES` fails startup naming the setting. Leaving every SMTP variable unset keeps the backend running with a startup warning and `POST /api/auth/password/forgot` and `POST /api/auth/resend-verification` return `503 service_unavailable`; registration still returns `201` and logs the skipped verification email, while password reset with an existing link, email verification with an existing link, and signed-in password change remain available. Partial or invalid SMTP configuration fails startup. The operator commands `app-backend migrate` and `app-backend admin grant <email>` read `DATABASE_URL` from the environment or `backend/.env` and run without starting the HTTP server.
 
 ### Monitoring overview
 

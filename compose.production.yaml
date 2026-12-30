@@ -1,0 +1,119 @@
+name: ${COMPOSE_PROJECT_NAME:-app-production}
+
+x-backend-image: &backend-image
+  image: ${BACKEND_IMAGE:-app-backend:local}
+
+services:
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the production env file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the production env file}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the production env file}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - app
+
+  migrate:
+    <<: *backend-image
+    restart: "no"
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?Set POSTGRES_USER in the production env file}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the production env file}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in the production env file}
+      LOG_FILTER: ${LOG_FILTER:-info}
+    networks:
+      - app
+
+  backend:
+    <<: *backend-image
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      BIND_ADDR: 0.0.0.0:3000
+      DATABASE_URL: postgres://${POSTGRES_USER:?Set POSTGRES_USER in the production env file}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the production env file}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in the production env file}
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to the public HTTPS origin in the production env file}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      LOG_FILTER: ${LOG_FILTER:-info}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?Set TRUSTED_PROXIES to the proxy CIDR ranges in the production env file}
+      METRICS_BIND_ADDR: ${METRICS_BIND_ADDR:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_TLS: ${SMTP_TLS:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SESSION_IDLE_TIMEOUT_SECS: ${SESSION_IDLE_TIMEOUT_SECS:-}
+      SESSION_ABSOLUTE_TIMEOUT_SECS: ${SESSION_ABSOLUTE_TIMEOUT_SECS:-}
+      AUTH_IP_MAX_REQUESTS: ${AUTH_IP_MAX_REQUESTS:-}
+      AUTH_IP_WINDOW_SECS: ${AUTH_IP_WINDOW_SECS:-}
+      LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-}
+      LOGIN_LOCKOUT_SECS: ${LOGIN_LOCKOUT_SECS:-}
+      PASSWORD_RESET_TTL_SECS: ${PASSWORD_RESET_TTL_SECS:-}
+      PASSWORD_RESET_COOLDOWN_SECS: ${PASSWORD_RESET_COOLDOWN_SECS:-}
+      EMAIL_VERIFICATION_TTL_SECS: ${EMAIL_VERIFICATION_TTL_SECS:-}
+      EMAIL_VERIFICATION_COOLDOWN_SECS: ${EMAIL_VERIFICATION_COOLDOWN_SECS:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - app
+
+  web:
+    image: ${WEB_IMAGE:-app-web:local}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in the production env file}
+      API_UPSTREAM: ${API_UPSTREAM:-http://backend:3000}
+      WEB_TRUSTED_PROXIES: ${WEB_TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - app
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  app:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${PRODUCTION_SUBNET:-172.31.240.0/24}

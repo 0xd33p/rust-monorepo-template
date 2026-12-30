@@ -1,6 +1,9 @@
 /backend/target
 /node_modules
 /backend/.env
+/.env.production
+/.env.production.*
+!/.env.production.example
 /.playwright-mcp/
 docs/research/*
 /acceptance/artifacts/
