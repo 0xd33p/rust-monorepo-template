@@ -1,3 +1,4 @@
+import { errorMessage } from '../../errors'
 import { cleanupProductionRun } from '../docker/cleanup'
 import { startComposeStack } from '../docker/stack'
 import type { ProductionFinalizer } from '../finalizer'
@@ -48,16 +49,28 @@ export async function runStandaloneMode(
     networks: [],
   }
   options.finalizer.setActiveCleanup(async () => {
-    await cleanupProductionRun({
-      root: options.root,
-      env: options.composeEnv,
-      runCommand: options.runCommand,
-      stacks: resources.stacks,
-      helperContainers: resources.helperContainers,
-      networks: resources.networks,
-      log: options.log,
-    })
-    await waitForProductionPortsFree(productionPortTargets(options.ports))
+    const errors: string[] = []
+    try {
+      await cleanupProductionRun({
+        root: options.root,
+        env: options.composeEnv,
+        runCommand: options.runCommand,
+        stacks: resources.stacks,
+        helperContainers: resources.helperContainers,
+        networks: resources.networks,
+        log: options.log,
+      })
+    } catch (error) {
+      errors.push(errorMessage(error))
+    }
+    try {
+      await waitForProductionPortsFree(productionPortTargets(options.ports))
+    } catch (error) {
+      errors.push(errorMessage(error))
+    }
+    if (errors.length > 0) {
+      throw new Error(errors.join('\n'))
+    }
   })
   options.log('[production] starting standalone stack...')
   const stack = await runStep('start standalone stack', () =>
@@ -80,10 +93,7 @@ export async function runStandaloneMode(
     expectedMigrationCount: options.expectedMigrationCount,
     log: options.log,
   })
-  const cleanup = options.finalizer.takeActiveCleanup()
-  if (cleanup) {
-    await cleanup()
-  }
+  await options.finalizer.runActiveCleanup()
   return results.length
 }
 
@@ -147,9 +157,6 @@ export async function runExternalMode(
     resources,
     log: options.log,
   })
-  const cleanup = options.finalizer.takeActiveCleanup()
-  if (cleanup) {
-    await cleanup()
-  }
+  await options.finalizer.runActiveCleanup()
   return results.length
 }

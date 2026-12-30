@@ -1,3 +1,5 @@
+import type { StackService } from '../types'
+
 export function parseSingleContainerId(
   output: string,
   service: StackService,

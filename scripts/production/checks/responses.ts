@@ -46,6 +46,11 @@ export function redirectProblems(
       `Location host expected "${expectedHost}", got "${url.hostname}"`,
     )
   }
+  if (url.port !== '') {
+    problems.push(
+      `Location must omit the mapped port, got "${url.port}"`,
+    )
+  }
   const actualPath = `${url.pathname}${url.search}`
   if (actualPath !== expectedPath) {
     problems.push(

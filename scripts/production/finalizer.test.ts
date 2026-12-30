@@ -49,7 +49,7 @@ test('finalize still removes temp files and reports both errors when active clea
   }
 })
 
-test('takeActiveCleanup removes cleanup so finalize only removes temp files', async () => {
+test('runActiveCleanup clears the active cleanup after success so finalize only removes temp files', async () => {
   const tempDir = await mkdtemp(join(tmpdir(), 'production-finalizer-test-'))
   const order: string[] = []
   try {
@@ -57,13 +57,31 @@ test('takeActiveCleanup removes cleanup so finalize only removes temp files', as
     finalizer.setActiveCleanup(async () => {
       order.push('cleanup')
     })
-    const cleanup = finalizer.takeActiveCleanup()
-    expect(cleanup).not.toBeNull()
-    if (cleanup) {
-      await cleanup()
-    }
+    await finalizer.runActiveCleanup()
     await finalizer.finalize()
     expect(order).toEqual(['cleanup'])
+    expect(await readdir(tempDir).catch(() => null)).toBeNull()
+  } finally {
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})
+
+test('runActiveCleanup keeps cleanup registered for finalize when it fails', async () => {
+  const tempDir = await mkdtemp(join(tmpdir(), 'production-finalizer-test-'))
+  let attempts = 0
+  try {
+    const finalizer = createProductionFinalizer(tempDir, () => () => undefined)
+    finalizer.setActiveCleanup(async () => {
+      attempts += 1
+      if (attempts === 1) {
+        throw new Error('cleanup failed once')
+      }
+    })
+    await expect(finalizer.runActiveCleanup()).rejects.toThrow(
+      'cleanup failed once',
+    )
+    await finalizer.finalize()
+    expect(attempts).toBe(2)
     expect(await readdir(tempDir).catch(() => null)).toBeNull()
   } finally {
     await rm(tempDir, { recursive: true, force: true })

@@ -42,6 +42,9 @@ export function parseIpv4Cidr(value: string): Ipv4Cidr | null {
   if (ip === null) {
     return null
   }
+  if (rawPrefix !== undefined && !/^\d{1,2}$/.test(rawPrefix)) {
+    return null
+  }
   const prefix = rawPrefix === undefined ? 32 : Number(rawPrefix)
   if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
     return null

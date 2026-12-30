@@ -1,10 +1,8 @@
 import { mkdtemp, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  assertProjectAbsent,
-  assertValidProjectName,
-} from '../benchmark/docker-project'
+import { assertValidProjectName } from '../benchmark/docker-project'
+import { errorMessage } from '../errors'
 import {
   requireSuccess,
   runCommand as defaultRunCommand,
@@ -14,6 +12,7 @@ import type { CommandSpec } from '../command-specs'
 import { assertPlaywrightChromiumInstalled } from './checks/browser'
 import { runStep } from './checks/checks'
 import { createProductionFinalizer } from './finalizer'
+import { assertProductionProjectAbsent } from './docker/project'
 import { listDockerSubnets } from './docker/stack'
 import { runExternalMode, runStandaloneMode } from './modes/runner'
 import { composeBuildSpec } from './setup/compose'
@@ -87,13 +86,13 @@ export async function runProductionSmoke(
       assertProductionPortsFree(productionPortTargets(ports)),
     )
     await runStep('check Compose projects', async () => {
-      await assertProjectAbsent(
+      await assertProductionProjectAbsent(
         standaloneProject,
         options.root,
         baseEnv,
         runCommand,
       )
-      await assertProjectAbsent(
+      await assertProductionProjectAbsent(
         externalProject,
         options.root,
         baseEnv,
@@ -194,7 +193,7 @@ export async function runProductionSmoke(
     } catch (error) {
       failure = failure
         ? new Error(
-            `${failure instanceof Error ? failure.message : String(failure)}\n${error instanceof Error ? error.message : String(error)}`,
+            `${errorMessage(failure)}\n${errorMessage(error)}`,
             { cause: failure },
           )
         : error

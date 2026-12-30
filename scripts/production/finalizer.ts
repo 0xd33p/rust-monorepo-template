@@ -4,7 +4,7 @@ import type { RegisterCleanup } from './types'
 
 export interface ProductionFinalizer {
   setActiveCleanup: (cleanup: () => Promise<void>) => void
-  takeActiveCleanup: () => (() => Promise<void>) | null
+  runActiveCleanup: () => Promise<void>
   finalize: () => Promise<void>
   unregister: () => void
 }
@@ -51,10 +51,15 @@ export function createProductionFinalizer(
     setActiveCleanup(cleanup) {
       activeCleanup = cleanup
     },
-    takeActiveCleanup() {
+    async runActiveCleanup() {
       const cleanup = activeCleanup
-      activeCleanup = null
-      return cleanup
+      if (!cleanup) {
+        return
+      }
+      await cleanup()
+      if (activeCleanup === cleanup) {
+        activeCleanup = null
+      }
     },
     finalize,
     unregister,

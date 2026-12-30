@@ -48,6 +48,12 @@ test('redirectProblems reports wrong status, missing location, insecure scheme, 
   ).toContain('Location host expected "localhost", got "example.test"')
   expect(
     redirectProblems(
+      response(308, { location: 'https://localhost:41000/notes' }, ''),
+      '/notes',
+    ).join('\n'),
+  ).toContain('Location must omit the mapped port, got "41000"')
+  expect(
+    redirectProblems(
       response(308, { location: 'https://localhost/other' }, ''),
       '/notes',
     ).join('\n'),
