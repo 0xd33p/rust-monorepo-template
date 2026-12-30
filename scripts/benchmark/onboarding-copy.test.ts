@@ -68,11 +68,8 @@ test('rewriteEnvExample remaps every local port while keeping other lines', () =
     'Expected DATABASE_URL in backend/.env.example.',
   )
   expect(() =>
-    rewriteEnvExample(
-      `${envExample}APP_ORIGIN=http://localhost:5173\n`,
-      ports,
-    ),
-  ).not.toThrow()
+    rewriteEnvExample(envExample.replace('APP_ORIGIN=http://localhost:5173\n', ''), ports),
+  ).toThrow('Expected APP_ORIGIN in backend/.env.example.')
 })
 
 test('rewriteEnvExample rejects a missing key and an unexpected database URL', () => {

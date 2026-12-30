@@ -47,5 +47,8 @@ test('a failing cleanup is reported and does not stop later cleanups', async () 
   await registry.runAll()
   expect(calls).toEqual(['last', 'failing', 'first'])
   expect(errors).toHaveLength(1)
-  expect((errors[0] as Error).message).toBe('boom')
+  expect(errors[0]).toBeInstanceOf(Error)
+  if (errors[0] instanceof Error) {
+    expect(errors[0].message).toBe('boom')
+  }
 })

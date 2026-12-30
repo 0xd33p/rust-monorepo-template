@@ -40,7 +40,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 | 📦 Dependency security | Renovate updates Cargo, root/frontend Bun manifests, and GitHub Actions with commitlint-compatible commits; CI audits `backend/Cargo.lock` against RustSec on dependency changes and weekly (see [Dependencies](docs/ARCHITECTURE.md#dependencies)) |
 | 🧬 Downstream products | Shared-history product creation, a fetch-only `template` remote, tagged releases, merge-based update pull requests, and `bun run init` to remove the Notes sample, add a working Vietnamese starter feature, and regenerate the SQLx cache (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)) |
 | 🧩 Feature scaffold | `bun run feature:new <slug> [--label <label>]` scaffolds a complete product slice across the backend module, append-only permission migration, backend test, frontend page and route labels, and acceptance config without touching template-owned files |
-| ✅ Quality gates | Root `bun run check:fast` inner loop and `bun run check` full pre-merge checks, backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
+| ✅ Quality gates | Root `bun run check:fast` inner loop, `bun run check` full pre-merge checks, and `bun run benchmark` onboarding and inner-loop baseline, backend unit/integration tests against real PostgreSQL, frontend lint/typecheck/unit tests/build, Playwright browser acceptance at 390px and 1440px, GitHub Actions CI |
 
 ## 🧱 Tech stack
 
@@ -61,7 +61,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 - Rust toolchain from `rust-toolchain.toml` with `clippy` and `rustfmt`, at least the `rust-version` in `backend/Cargo.toml`
 - Docker with the Docker Compose plugin
 
-Optional tools: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); needed for `bun run init`, `bun run check`, `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
+Optional tools: `sqlx-cli` 0.9.1 with the `postgres` and `rustls` features (install with `cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls`); needed for `bun run init`, `bun run check`, `bun run benchmark` onboarding measurements, `bun run db:migrate`, `bun run db:prepare`, `bun run db:check`, offline cache regeneration, and `bun run sample-product`. Playwright Chromium (`bun run acceptance`) and `cargo-watch` (automatic backend reloads during `bun run dev`). `bun run setup` checks the required tools and prints exact install commands for missing optional tools without failing.
 
 ### Setup
 
@@ -212,6 +212,16 @@ bun run check
 
 `bun run check:fast` runs the product-developer inner loop: backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs the full local pre-merge checks: the CI backend and frontend checks plus the SQLx prepare check (needs `sqlx-cli` and a migrated database; on a fresh database run `bun run db:migrate` first), and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands (`bun run acceptance`, `bun run sample-product`). See [Checks](docs/ARCHITECTURE.md#checks) for every step and environment detail.
 
+Recorded onboarding and inner-loop benchmark, from the repository root after `bun run setup` with ports 3000 and 5173 free, Docker available, and `sqlx-cli` installed:
+
+```sh
+bun run benchmark
+bun run benchmark --only inner-loop
+bun run benchmark --only onboarding
+```
+
+`bun run benchmark` measures warm `bun run check:fast` total and per-step durations (including frontend unit tests) plus onboarding wall-clock on a fresh temporary `git archive` copy of HEAD (setup, `bun run db:migrate`, and `bun run dev` readiness at `/api/health` and the frontend), with UTC date, machine, tool versions, and cold/warm conditions. It never mutates the working tree, remaps the temporary Compose project to allocated free ports, refuses busy ports or existing Compose project resources without touching other projects, and cleans up temporary copies, containers, volumes, networks, processes, and ports even on failure. `--only` selects one section. The first baseline is recorded in [Recorded baseline](docs/agents/quality-bar.md#recorded-baseline); see [Measuring performance](docs/ARCHITECTURE.md#measuring-performance).
+
 Individual backend checks, from `backend/`:
 
 ```sh
@@ -259,7 +269,7 @@ bun run acceptance
 bun run sample-product
 ```
 
-`bun run test` runs the root harness tests under `acceptance/` (including the frontend import ownership contract) and the root tooling tests under `scripts/`, including the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
+`bun run test` runs the root harness tests under `acceptance/` (including the frontend import ownership contract) and the root tooling tests under `scripts/`, including the `bun run benchmark` measurement, formatting, metadata, and cleanup tests and the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 
