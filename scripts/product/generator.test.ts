@@ -98,6 +98,19 @@ async function assertGeneratedSlice(
   const migrationTest = await readFile(join(root, 'backend', 'tests', 'product', 'migration.rs'), 'utf8')
   expect(migrationTest).toContain(`"${spec.permissionCode}".to_owned()`)
   expect(migrationTest).toContain(`permission_code = '${spec.permissionCode}'`)
+  const adminExpected = ['monitoring:read', spec.permissionCode, 'roles:manage']
+    .sort()
+    .map((code) => `"${code}".to_owned()`)
+  const adminBlock = migrationTest.slice(
+    migrationTest.indexOf('let admin_grants'),
+    migrationTest.indexOf('let member_grants'),
+  )
+  let previous = -1
+  for (const line of adminExpected) {
+    const position = adminBlock.indexOf(line)
+    expect(position).toBeGreaterThan(previous)
+    previous = position
+  }
   expect(migrationTest).toContain(`has_${spec.slug}`)
   expect(migrationTest).toContain(`run_to(${versions.templateVersion}, &pool)`)
 

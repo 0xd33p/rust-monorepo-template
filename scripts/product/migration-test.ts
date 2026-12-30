@@ -4,6 +4,14 @@ export function notesRemovalMigrationTestSource(
   spec: ProductSpec,
   templateVersion: string,
 ): string {
+  const adminGrants = [
+    'monitoring:read',
+    spec.permissionCode,
+    'roles:manage',
+  ].sort()
+  const adminGrantLines = adminGrants
+    .map((code) => `            "${code}".to_owned(),`)
+    .join('\n')
   return `use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -179,9 +187,7 @@ async fn upgrading_preserves_users_roles_and_unrelated_grants(pool: PgPool) {
     assert_eq!(
         admin_grants,
         vec![
-            "monitoring:read".to_owned(),
-            "${spec.permissionCode}".to_owned(),
-            "roles:manage".to_owned(),
+${adminGrantLines}
         ]
     );
 

@@ -20,14 +20,41 @@ import { repoRoot } from '../repo'
 const fixturePaths = [
   'docs/ARCHITECTURE.md',
   'backend/migrations',
-  'backend/src/product',
-  'backend/tests/product',
-  'frontend/src/product',
   'frontend/src/routing.ts',
   'frontend/public',
-  'acceptance/product',
   'acceptance/config.ts',
 ]
+
+const productFiles: Record<string, string> = {
+  'backend/src/product/mod.rs': `use axum::Router;
+use crate::state::AppState;
+mod database_operation;
+mod notes;
+mod permission;
+pub use database_operation::ProductDatabaseOperation;
+pub use permission::{NotesRead, ProductPermission};
+pub fn routes() -> Router<AppState> {
+    Router::new().merge(notes::routes())
+}
+`,
+  'backend/src/product/permission.rs': `pub enum ProductPermission {
+    NotesRead,
+}
+`,
+  'backend/src/product/database_operation.rs': `pub enum ProductDatabaseOperation {
+    NotesList,
+}
+`,
+  'backend/src/product/notes/mod.rs': 'pub fn routes() {}\n',
+  'backend/tests/product/main.rs': 'mod notes;\n',
+  'backend/tests/product/notes.rs': '#[test] fn notes() {}\n',
+  'frontend/src/product/index.ts': 'export const product = null\n',
+  'frontend/src/product/notes/NotesPage.tsx':
+    'export default function NotesPage() { return null }\n',
+  'acceptance/product/config.ts': 'export const productConfig = {}\n',
+  'acceptance/product/index.ts': 'export {}\n',
+  'acceptance/product/notes/scenario.ts': 'export {}\n',
+}
 
 export interface FixtureOptions {
   withNotes?: boolean
@@ -67,6 +94,9 @@ export async function createFixture(
     const target = join(root, path)
     await mkdir(dirname(target), { recursive: true })
     await cp(join(repoRoot, path), target, { recursive: true })
+  }
+  for (const [path, content] of Object.entries(productFiles)) {
+    await writeText(root, path, content)
   }
   await writeText(root, 'backend/src/main.rs', 'fn main() {}\n')
   await writeText(
