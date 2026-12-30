@@ -1,14 +1,16 @@
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
-  assertFontWeight,
   assertInputValue,
   assertPath,
   waitVisible,
 } from '../../assertions'
 import { baseUrl, messages } from '../../config'
-import { waitForAlert } from '../../ui'
+import {
+  assertShadcnButton,
+  assertShadcnField,
+  waitForAlert,
+} from '../../ui'
 import type { ResetContext } from './context'
 
 export async function runErrorSteps({
@@ -37,10 +39,11 @@ export async function runErrorSteps({
       const confirmInput = page.getByLabel(messages.resetConfirmLabel, {
         exact: true,
       })
-      await assertFontSize(
+      await assertShadcnField(
         newPasswordInput,
-        '15px',
-        'reset new password design-system size',
+        page.getByText(messages.resetNewPasswordLabel, { exact: true }),
+        'reset new password',
+        viewport.label,
       )
       await waitVisible(confirmInput, 'reset confirmation field')
       assertEqual(
@@ -52,8 +55,7 @@ export async function runErrorSteps({
         name: messages.resetSubmit,
         exact: true,
       })
-      await assertFontSize(submit, '17px', 'reset submit design-system size')
-      await assertFontWeight(submit, '700', 'reset submit design-system weight')
+      await assertShadcnButton(submit, 'reset submit button')
       await scenario.screenshot(page, `auth-${viewport.label}-reset-password`)
     },
   )

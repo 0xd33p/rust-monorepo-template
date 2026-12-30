@@ -1,6 +1,13 @@
-import { Button } from '@0xd33p/ui'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { useProduct } from '../productContext'
-import './auth.css'
+import AuthLayout from './AuthLayout'
 
 interface SessionErrorScreenProps {
   message: string
@@ -19,29 +26,33 @@ export default function SessionErrorScreen({
 }: SessionErrorScreenProps) {
   const product = useProduct()
   return (
-    <main className="auth-page">
-      <section
-        className="auth-card session-error"
-        aria-labelledby="session-error-title"
-      >
-        <header className="auth-card-header">
-          <p className="eyebrow">{eyebrow ?? product.name}</p>
-          <h1 id="session-error-title">{title}</h1>
-        </header>
-        <p className="lede" role="alert">
-          {message}
-        </p>
-        <div className="session-error-action">
+    <AuthLayout
+      labelledBy="session-error-title"
+      brandLabel={eyebrow ?? product.name}
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle
+            id="session-error-title"
+            role="heading"
+            aria-level={1}
+          >
+            {title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <CardDescription role="alert">{message}</CardDescription>
           <Button
             type="button"
-            size="lg"
-            loading={retrying}
+            className="w-full"
+            disabled={retrying}
+            aria-busy={retrying ? true : undefined}
             onClick={onRetry}
           >
             {retrying ? 'Đang thử lại…' : 'Thử lại'}
           </Button>
-        </div>
-      </section>
-    </main>
+        </CardContent>
+      </Card>
+    </AuthLayout>
   )
 }

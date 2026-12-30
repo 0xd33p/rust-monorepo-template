@@ -1,8 +1,23 @@
-import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { resetPassword } from '../api/auth'
-import { useProduct } from '../productContext'
+import AuthLayout from './AuthLayout'
+import { AuthFieldError, AuthFormError } from './auth-ui'
 import {
   applyFieldError,
   PASSWORD_CONFIRMATION_MISMATCH,
@@ -13,7 +28,6 @@ import {
 } from './messages'
 import PasswordRequirements from './PasswordRequirements'
 import { resetTokenFromHash } from './reset-token'
-import './auth.css'
 
 interface ResetPasswordScreenProps {
   onResetSuccess: () => void
@@ -29,7 +43,6 @@ export default function ResetPasswordScreen({
   onResetSuccess,
 }: ResetPasswordScreenProps) {
   const location = useLocation()
-  const product = useProduct()
   const token = resetTokenFromHash(location.hash)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -77,96 +90,139 @@ export default function ResetPasswordScreen({
   const invalidToken = token === null || rejectedToken
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="reset-password-title">
-        <header className="auth-card-header">
-          <p className="eyebrow">{product.name}</p>
-          <h1 id="reset-password-title">Đặt lại mật khẩu</h1>
-          <p className="lede">
+    <AuthLayout labelledBy="reset-password-title">
+      <Card>
+        <CardHeader>
+          <CardTitle
+            id="reset-password-title"
+            role="heading"
+            aria-level={1}
+          >
+            Đặt lại mật khẩu
+          </CardTitle>
+          <CardDescription>
             Nhập mật khẩu mới cho tài khoản của bạn.
-          </p>
-        </header>
-
-        {invalidToken ? (
-          <div className="auth-form">
-            <p className="form-error" role="alert">
-              {tokenError ?? INVALID_RESET_TOKEN_MESSAGE}
-            </p>
-            <p className="auth-switch">
-              <Link className="auth-link" to="/forgot-password">
-                Yêu cầu email đặt lại mật khẩu mới
-              </Link>
-            </p>
-            <p className="auth-switch">
-              <Link className="auth-link" to="/login">
-                Quay lại đăng nhập
-              </Link>
-            </p>
-          </div>
-        ) : (
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {errors.form && (
-              <p className="form-error" role="alert">
-                {errors.form}
-              </p>
-            )}
-
-            <div className="auth-field-stack">
-              <Field
-                id="new-password"
-                label="Mật khẩu mới"
-                error={
-                  errors.newPassword ? (
-                    <span role="alert">{errors.newPassword}</span>
-                  ) : undefined
-                }
-              >
-                <Input
-                  name="newPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  aria-required="true"
-                  aria-describedby="password-requirements"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                />
-              </Field>
-              <PasswordRequirements id="password-requirements" />
-            </div>
-
-            <Field
-              id="confirm-password"
-              label="Xác nhận mật khẩu mới"
-              error={
-                errors.confirmPassword ? (
-                  <span role="alert">{errors.confirmPassword}</span>
-                ) : undefined
-              }
-            >
-              <Input
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                aria-required="true"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-              />
-            </Field>
-
-            <Button type="submit" size="lg" loading={submitting}>
-              {submitting ? 'Đang đặt lại…' : 'Đặt lại mật khẩu'}
-            </Button>
-          </form>
-        )}
-
-        {!invalidToken && (
-          <p className="auth-switch">
-            <Link className="auth-link" to="/login">
-              Quay lại đăng nhập
-            </Link>
-          </p>
-        )}
-      </section>
-    </main>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {invalidToken ? (
+            <>
+              <AuthFormError>
+                {tokenError ?? INVALID_RESET_TOKEN_MESSAGE}
+              </AuthFormError>
+              <FieldDescription className="text-center">
+                <Link
+                  to="/forgot-password"
+                  className="underline underline-offset-4 hover:text-foreground"
+                >
+                  Yêu cầu email đặt lại mật khẩu mới
+                </Link>
+              </FieldDescription>
+              <FieldDescription className="text-center">
+                <Link
+                  to="/login"
+                  className="underline underline-offset-4 hover:text-foreground"
+                >
+                  Quay lại đăng nhập
+                </Link>
+              </FieldDescription>
+            </>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} noValidate>
+                <FieldGroup>
+                  {errors.form && (
+                    <AuthFormError>{errors.form}</AuthFormError>
+                  )}
+                  <Field
+                    data-invalid={errors.newPassword ? true : undefined}
+                  >
+                    <FieldLabel htmlFor="new-password">Mật khẩu mới</FieldLabel>
+                    <Input
+                      id="new-password"
+                      name="newPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      aria-required="true"
+                      aria-invalid={
+                        errors.newPassword ? true : undefined
+                      }
+                      aria-describedby={
+                        errors.newPassword
+                          ? 'password-requirements new-password-error'
+                          : 'password-requirements'
+                      }
+                      value={newPassword}
+                      onChange={(event) =>
+                        setNewPassword(event.target.value)
+                      }
+                    />
+                    {errors.newPassword && (
+                      <AuthFieldError id="new-password-error">
+                        {errors.newPassword}
+                      </AuthFieldError>
+                    )}
+                    <PasswordRequirements id="password-requirements" />
+                  </Field>
+                  <Field
+                    data-invalid={
+                      errors.confirmPassword ? true : undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="confirm-password">
+                      Xác nhận mật khẩu mới
+                    </FieldLabel>
+                    <Input
+                      id="confirm-password"
+                      name="confirmPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      aria-required="true"
+                      aria-invalid={
+                        errors.confirmPassword ? true : undefined
+                      }
+                      aria-describedby={
+                        errors.confirmPassword
+                          ? 'confirm-password-error'
+                          : undefined
+                      }
+                      value={confirmPassword}
+                      onChange={(event) =>
+                        setConfirmPassword(event.target.value)
+                      }
+                    />
+                    {errors.confirmPassword && (
+                      <AuthFieldError id="confirm-password-error">
+                        {errors.confirmPassword}
+                      </AuthFieldError>
+                    )}
+                  </Field>
+                  <Field>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={submitting}
+                      aria-busy={submitting ? true : undefined}
+                    >
+                      {submitting
+                        ? 'Đang đặt lại…'
+                        : 'Đặt lại mật khẩu'}
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+              <FieldDescription className="text-center">
+                <Link
+                  to="/login"
+                  className="underline underline-offset-4 hover:text-foreground"
+                >
+                  Quay lại đăng nhập
+                </Link>
+              </FieldDescription>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </AuthLayout>
   )
 }

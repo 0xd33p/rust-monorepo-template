@@ -2,8 +2,6 @@ import type { Browser, Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
-  assertFontWeight,
   assertInputValue,
   waitVisible,
   type Scenario,
@@ -18,7 +16,12 @@ import { productConfig } from '../product/config'
 import { runForgotJourneySteps } from './forgot'
 import { runResetJourneySteps } from './reset'
 import {
+  assertCenteredAuthCard,
   assertDesignRoot,
+  assertNoSocialButtons,
+  assertShadcnButton,
+  assertShadcnField,
+  assertShadcnFieldError,
   fillRegisterForm,
   openApp,
   submitRegister,
@@ -58,16 +61,7 @@ export async function runAuthJourneySteps(
         name: 'Thử lại',
         exact: true,
       })
-      await assertFontSize(
-        retryButton,
-        '17px',
-        'session error retry design-system size',
-      )
-      await assertFontWeight(
-        retryButton,
-        '700',
-        'session error retry design-system weight',
-      )
+      await assertShadcnButton(retryButton, 'session error retry button')
       await scenario.screenshot(page, `auth-${viewport.label}-session-error`)
       await page.unroute('**/api/setup/status')
       await retryButton.click()
@@ -96,20 +90,26 @@ export async function runAuthJourneySteps(
         page.getByText(productConfig.name, { exact: true }),
         'product name on auth screen',
       )
-      await assertFontSize(
+      await assertShadcnField(
         page.getByLabel('Email', { exact: true }),
-        '15px',
-        'login email design-system size',
+        page.getByText('Email', { exact: true }),
+        'login email',
+        viewport.label,
       )
-      await assertFontSize(
+      await assertShadcnButton(
         page.getByRole('button', { name: messages.loginHeading, exact: true }),
-        '17px',
-        'login submit design-system size',
+        'login submit button',
       )
-      await assertFontWeight(
-        page.getByRole('button', { name: messages.loginHeading, exact: true }),
-        '700',
-        'login submit design-system weight',
+      await assertCenteredAuthCard(page, `login-${viewport.label}`)
+      await assertNoSocialButtons(page, `login-${viewport.label}`)
+      await assertEqual(
+        await page.locator('input').count(),
+        2,
+        'login input count',
+      )
+      await waitVisible(
+        page.getByRole('link', { name: messages.forgotLink, exact: true }),
+        'login forgot password link',
       )
       const homeWithQuery = `${productConfig.homePath}?from=guard`
       await page.goto(`${baseUrl}${homeWithQuery}`, {
@@ -141,15 +141,27 @@ export async function runAuthJourneySteps(
         1,
         'register button count',
       )
-      await assertFontSize(
+      await assertShadcnField(
         page.getByLabel('Mật khẩu', { exact: true }),
-        '15px',
-        'register password design-system size',
+        page.getByText('Mật khẩu', { exact: true }),
+        'register password',
+        viewport.label,
       )
-      await assertFontSize(
+      await assertShadcnButton(
         page.getByRole('button', { name: 'Đăng ký', exact: true }),
-        '17px',
-        'register submit design-system size',
+        'register submit button',
+      )
+      await assertCenteredAuthCard(page, `register-${viewport.label}`)
+      await assertNoSocialButtons(page, `register-${viewport.label}`)
+      await assertEqual(
+        await page.locator('input').count(),
+        3,
+        'register input count',
+      )
+      await assertCount(
+        page.getByLabel(/full name|họ và tên|họ tên/i),
+        0,
+        'register full name field count',
       )
     },
   )
@@ -176,10 +188,9 @@ export async function runAuthJourneySteps(
         'email-error',
         'register email describedby',
       )
-      await assertFontSize(
+      await assertShadcnFieldError(
         page.getByRole('alert').filter({ hasText: messages.invalidEmail }),
-        '13px',
-        'register email error design-system size',
+        'register email error',
       )
       await scenario.screenshot(
         page,
@@ -201,10 +212,9 @@ export async function runAuthJourneySteps(
         'password-requirements password-error',
         'register password describedby',
       )
-      await assertFontSize(
+      await assertShadcnFieldError(
         page.getByRole('alert').filter({ hasText: messages.invalidPassword }),
-        '13px',
-        'register password error design-system size',
+        'register password error',
       )
     },
   )

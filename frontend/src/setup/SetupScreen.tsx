@@ -1,14 +1,27 @@
-import { Button, Field, Input } from '@0xd33p/ui'
 import { useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { createFirstAdmin } from '../api/setup'
 import type { User } from '../api/auth'
-import { useProduct } from '../productContext'
+import AuthLayout from '../auth/AuthLayout'
 import PasswordRequirements from '../auth/PasswordRequirements'
+import { AuthFieldError, AuthFormError } from '../auth/auth-ui'
 import {
   applyFieldError,
   PASSWORD_CONFIRMATION_MISMATCH,
 } from '../auth/form-errors'
-import '../auth/auth.css'
 import { setupErrorMessage } from './messages'
 
 interface SetupScreenProps {
@@ -32,7 +45,6 @@ export default function SetupScreen({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
-  const product = useProduct()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -71,90 +83,105 @@ export default function SetupScreen({
     }
   }
 
+  const passwordDescribedBy = errors.password
+    ? 'setup-password-requirements password-error'
+    : 'setup-password-requirements'
+
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="setup-title">
-        <header className="auth-card-header">
-          <p className="eyebrow">{product.name}</p>
-          <h1 id="setup-title">Thiết lập ban đầu</h1>
-          <p className="lede">
+    <AuthLayout labelledBy="setup-title">
+      <Card>
+        <CardHeader>
+          <CardTitle id="setup-title" role="heading" aria-level={1}>
+            Thiết lập ban đầu
+          </CardTitle>
+          <CardDescription>
             Tạo tài khoản quản trị đầu tiên để bắt đầu sử dụng ứng dụng.
-          </p>
-        </header>
-
-        <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          {errors.form && (
-            <p className="form-error" role="alert">
-              {errors.form}
-            </p>
-          )}
-
-          <Field
-            id="email"
-            label="Email"
-            error={
-              errors.email ? (
-                <span role="alert">{errors.email}</span>
-              ) : undefined
-            }
-          >
-            <Input
-              name="email"
-              type="email"
-              autoComplete="email"
-              aria-required="true"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </Field>
-
-          <div className="auth-field-stack">
-            <Field
-              id="password"
-              label="Mật khẩu"
-              error={
-                errors.password ? (
-                  <span role="alert">{errors.password}</span>
-                ) : undefined
-              }
-            >
-              <Input
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                aria-required="true"
-                aria-describedby="setup-password-requirements"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
-            <PasswordRequirements id="setup-password-requirements" />
-          </div>
-
-          <Field
-            id="confirm-password"
-            label="Xác nhận mật khẩu"
-            error={
-              errors.confirmPassword ? (
-                <span role="alert">{errors.confirmPassword}</span>
-              ) : undefined
-            }
-          >
-            <Input
-              name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              aria-required="true"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-            />
-          </Field>
-
-          <Button type="submit" size="lg" loading={submitting}>
-            {submitting ? 'Đang thiết lập…' : 'Hoàn tất thiết lập'}
-          </Button>
-        </form>
-      </section>
-    </main>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} noValidate>
+            <FieldGroup>
+              {errors.form && <AuthFormError>{errors.form}</AuthFormError>}
+              <Field data-invalid={errors.email ? true : undefined}>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  aria-required="true"
+                  aria-invalid={errors.email ? true : undefined}
+                  aria-describedby={errors.email ? 'email-error' : undefined}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+                {errors.email && (
+                  <AuthFieldError id="email-error">
+                    {errors.email}
+                  </AuthFieldError>
+                )}
+              </Field>
+              <Field data-invalid={errors.password ? true : undefined}>
+                <FieldLabel htmlFor="password">Mật khẩu</FieldLabel>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  aria-required="true"
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={passwordDescribedBy}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                {errors.password && (
+                  <AuthFieldError id="password-error">
+                    {errors.password}
+                  </AuthFieldError>
+                )}
+                <PasswordRequirements id="setup-password-requirements" />
+              </Field>
+              <Field data-invalid={errors.confirmPassword ? true : undefined}>
+                <FieldLabel htmlFor="confirm-password">
+                  Xác nhận mật khẩu
+                </FieldLabel>
+                <Input
+                  id="confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  aria-required="true"
+                  aria-invalid={errors.confirmPassword ? true : undefined}
+                  aria-describedby={
+                    errors.confirmPassword
+                      ? 'confirm-password-error'
+                      : undefined
+                  }
+                  value={confirmPassword}
+                  onChange={(event) =>
+                    setConfirmPassword(event.target.value)
+                  }
+                />
+                {errors.confirmPassword && (
+                  <AuthFieldError id="confirm-password-error">
+                    {errors.confirmPassword}
+                  </AuthFieldError>
+                )}
+              </Field>
+              <Field>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={submitting}
+                  aria-busy={submitting ? true : undefined}
+                >
+                  {submitting ? 'Đang thiết lập…' : 'Hoàn tất thiết lập'}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+    </AuthLayout>
   )
 }

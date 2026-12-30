@@ -2,8 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
-  assertFontWeight,
   assertInputValue,
   assertPath,
   assertText,
@@ -13,6 +11,9 @@ import {
 } from '../assertions'
 import { acceptancePassword, messages } from '../config'
 import {
+  assertShadcnButton,
+  assertShadcnField,
+  assertShadcnFieldError,
   clickSetupSubmit,
   fillSetupForm,
   openSetup,
@@ -51,7 +52,7 @@ export async function runOnboardingJourney(
     async () => {
       await openSetup(mobilePage)
       await openSetup(desktopPage)
-      for (const page of [mobilePage, desktopPage]) {
+      for (const { page, label } of pages) {
         await assertText(
           page.getByText(messages.setupDescription, { exact: true }),
           messages.setupDescription,
@@ -62,10 +63,10 @@ export async function runOnboardingJourney(
           0,
           'setup token input count',
         )
-        for (const label of ['Email', 'Mật khẩu', 'Xác nhận mật khẩu']) {
+        for (const fieldLabel of ['Email', 'Mật khẩu', 'Xác nhận mật khẩu']) {
           await waitVisible(
-            page.getByLabel(label, { exact: true }),
-            `${label} input`,
+            page.getByLabel(fieldLabel, { exact: true }),
+            `${fieldLabel} input`,
           )
         }
         await assertCount(
@@ -76,26 +77,18 @@ export async function runOnboardingJourney(
           1,
           'setup submit button count',
         )
-        await assertFontSize(
+        await assertShadcnField(
           page.getByLabel('Email', { exact: true }),
-          '15px',
-          'setup email design-system size',
+          page.getByText('Email', { exact: true }),
+          'setup email',
+          label,
         )
-        await assertFontSize(
+        await assertShadcnButton(
           page.getByRole('button', {
             name: messages.setupSubmit,
             exact: true,
           }),
-          '17px',
-          'setup submit design-system size',
-        )
-        await assertFontWeight(
-          page.getByRole('button', {
-            name: messages.setupSubmit,
-            exact: true,
-          }),
-          '700',
-          'setup submit design-system weight',
+          'setup submit button',
         )
         assertEqual(
           await page
@@ -158,10 +151,9 @@ export async function runOnboardingJourney(
           messages.invalidEmail,
           `setup email error at ${label}px`,
         )
-        await assertFontSize(
+        await assertShadcnFieldError(
           page.getByRole('alert').filter({ hasText: messages.invalidEmail }),
-          '13px',
-          `setup email error design-system size at ${label}px`,
+          `setup email error at ${label}px`,
         )
 
         await fillSetupForm(page, adminEmail, 'short')
@@ -176,10 +168,9 @@ export async function runOnboardingJourney(
           messages.invalidPassword,
           `setup password error at ${label}px`,
         )
-        await assertFontSize(
+        await assertShadcnFieldError(
           page.getByRole('alert').filter({ hasText: messages.invalidPassword }),
-          '13px',
-          `setup password error design-system size at ${label}px`,
+          `setup password error at ${label}px`,
         )
         assertEqual(
           await page

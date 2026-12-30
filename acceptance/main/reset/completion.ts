@@ -1,6 +1,5 @@
 import {
   assertEqual,
-  assertFontSize,
   assertPath,
   assertText,
   waitVisible,
@@ -9,6 +8,7 @@ import { acceptancePassword, messages } from '../../config'
 import { productConfig } from '../../product/config'
 import {
   assertLoadingButton,
+  assertShadcnButton,
   fillLoginForm,
   submitLogin,
   waitForAlert,
@@ -50,11 +50,7 @@ export async function runCompletionSteps({
           exact: true,
         })
         await assertLoadingButton(loadingButton, 'reset submit loading button')
-        await assertFontSize(
-          loadingButton,
-          '17px',
-          'reset loading design-system size',
-        )
+        await assertShadcnButton(loadingButton, 'reset loading button')
         release()
         const response = await responsePromise
         assertEqual(response.status(), 204, 'reset response status')

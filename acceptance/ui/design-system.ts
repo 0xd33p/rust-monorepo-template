@@ -16,6 +16,14 @@ export async function assertDesignButton(
   await assertFontWeight(button, '700', `${label} design-system weight`)
 }
 
+export async function assertShadcnButton(
+  button: Locator,
+  label: string,
+): Promise<void> {
+  await assertFontSize(button, '14px', `${label} shadcn size`)
+  await assertFontWeight(button, '500', `${label} shadcn weight`)
+}
+
 export async function assertDesignField(
   input: Locator,
   label: Locator,
@@ -24,6 +32,18 @@ export async function assertDesignField(
   await assertFontSize(input, '15px', `${name} design-system size`)
   await assertFontSize(label, '14px', `${name} label design-system size`)
   await assertFontWeight(label, '700', `${name} label design-system weight`)
+}
+
+export async function assertShadcnField(
+  input: Locator,
+  label: Locator,
+  name: string,
+  viewportLabel: string,
+): Promise<void> {
+  const inputSize = viewportLabel === '390' ? '16px' : '14px'
+  await assertFontSize(input, inputSize, `${name} shadcn size`)
+  await assertFontSize(label, '14px', `${name} label shadcn size`)
+  await assertFontWeight(label, '500', `${name} label shadcn weight`)
 }
 
 export async function assertDesignCheckboxLabel(
@@ -48,6 +68,14 @@ export async function assertDesignFieldError(
 ): Promise<void> {
   await assertFontSize(error, '13px', `${name} error size`)
   await assertFontWeight(error, '500', `${name} error weight`)
+}
+
+export async function assertShadcnFieldError(
+  error: Locator,
+  name: string,
+): Promise<void> {
+  await assertFontSize(error, '14px', `${name} shadcn error size`)
+  await assertFontWeight(error, '400', `${name} shadcn error weight`)
 }
 
 export async function assertDescribedByText(
@@ -80,30 +108,63 @@ export async function assertDesignRoot(
   label: string,
 ): Promise<void> {
   const actual = await page.evaluate(() => {
+    const body = document.body
     const root = document.getElementById('root')
     if (!root) {
       return null
     }
-    const style = window.getComputedStyle(root)
+    const bodyStyle = window.getComputedStyle(body)
+    const rootStyle = window.getComputedStyle(root)
     return {
-      backgroundColor: style.backgroundColor,
-      color: style.color,
-      fontFamily: style.fontFamily,
+      backgroundColor: bodyStyle.backgroundColor,
+      color: rootStyle.color,
+      fontFamily: rootStyle.fontFamily,
     }
   })
   assertEqual(
     actual?.backgroundColor,
-    'rgb(244, 246, 243)',
+    'oklch(1 0 0)',
     `${label} design-system root background`,
   )
   assertEqual(
     actual?.color,
-    'rgb(23, 33, 27)',
+    'oklch(0.145 0 0)',
     `${label} design-system root text color`,
   )
   assertEqual(
-    actual?.fontFamily.includes('system-ui'),
+    actual?.fontFamily.includes('Geist Variable'),
     true,
     `${label} design-system root font family`,
+  )
+}
+
+export async function assertCenteredAuthCard(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const card = page.locator('[data-slot="card"]')
+  await waitVisible(card, `${label} auth card`)
+  const box = await card.boundingBox()
+  const viewport = page.viewportSize()
+  if (box === null || viewport === null) {
+    throw new Error(`${label} auth card did not have a layout box`)
+  }
+  const centerOffset = Math.abs(box.x + box.width / 2 - viewport.width / 2)
+  assertEqual(centerOffset <= 1, true, `${label} auth card horizontal center`)
+  assertEqual(box.x >= 0, true, `${label} auth card inside viewport`)
+  assertEqual(box.width <= 384, true, `${label} auth card max width`)
+}
+
+export async function assertNoSocialButtons(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const socialButtons = page.getByRole('button', {
+    name: /google|github|facebook/i,
+  })
+  assertEqual(
+    await socialButtons.count(),
+    0,
+    `${label} social login button count`,
   )
 }

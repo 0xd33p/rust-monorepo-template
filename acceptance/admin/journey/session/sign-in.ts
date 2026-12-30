@@ -2,8 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
-  assertFontWeight,
   assertPath,
   assertText,
   waitVisible,
@@ -16,6 +14,9 @@ import {
 } from '../../../config'
 import { productConfig } from '../../../product/config'
 import {
+  assertCenteredAuthCard,
+  assertShadcnButton,
+  assertShadcnField,
   fillAdminLoginForm,
   fillLoginForm,
   openAdminPortal,
@@ -78,16 +79,14 @@ export async function signInAsAdmin(
         name: messages.adminLoginSubmit,
         exact: true,
       })
-      await assertFontWeight(
-        loginButton,
-        '700',
-        'admin login button design-system weight',
-      )
-      await assertFontSize(
+      await assertShadcnButton(loginButton, 'admin login button')
+      await assertShadcnField(
         page.getByLabel('Email', { exact: true }),
-        '15px',
-        'admin login input design-system size',
+        page.getByText('Email', { exact: true }),
+        'admin login input',
+        viewport.label,
       )
+      await assertCenteredAuthCard(page, `admin-login-${viewport.label}`)
       await assertText(
         page.getByText(messages.adminLoginDescription, { exact: true }),
         messages.adminLoginDescription,

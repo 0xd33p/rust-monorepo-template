@@ -2,8 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
-  assertFontWeight,
   assertInputValue,
   assertPath,
   assertText,
@@ -17,7 +15,13 @@ import {
   resetTokenFromMessage,
   waitForMessageForRecipient,
 } from '../mailpit'
-import { assertLoadingButton, waitForAlert } from '../ui'
+import {
+  assertLoadingButton,
+  assertShadcnButton,
+  assertShadcnField,
+  assertShadcnFieldError,
+  waitForAlert,
+} from '../ui'
 
 export async function runForgotJourneySteps(
   scenario: Scenario,
@@ -66,17 +70,17 @@ export async function runForgotJourneySteps(
         messages.forgotDescription,
         'forgot password description',
       )
-      await assertFontSize(
+      await assertShadcnField(
         page.getByLabel('Email', { exact: true }),
-        '15px',
-        'forgot email design-system size',
+        page.getByText('Email', { exact: true }),
+        'forgot email',
+        viewport.label,
       )
       const submit = page.getByRole('button', {
         name: messages.forgotSubmit,
         exact: true,
       })
-      await assertFontSize(submit, '17px', 'forgot submit design-system size')
-      await assertFontWeight(submit, '700', 'forgot submit design-system weight')
+      await assertShadcnButton(submit, 'forgot submit button')
       await waitVisible(
         page.getByRole('link', { name: messages.forgotBack, exact: true }),
         'forgot back to sign-in link',
@@ -125,10 +129,9 @@ export async function runForgotJourneySteps(
         'email-error',
         'forgot email describedby',
       )
-      await assertFontSize(
+      await assertShadcnFieldError(
         page.getByRole('alert').filter({ hasText: messages.invalidEmail }),
-        '13px',
-        'forgot email error design-system size',
+        'forgot email error',
       )
       await page.waitForTimeout(150)
       assertEqual(
@@ -175,11 +178,7 @@ export async function runForgotJourneySteps(
           loadingButton,
           'forgot submit loading button',
         )
-        await assertFontSize(
-          loadingButton,
-          '17px',
-          'forgot loading design-system size',
-        )
+        await assertShadcnButton(loadingButton, 'forgot loading button')
         release()
         const response = await responsePromise
         assertEqual(response.status(), 204, 'forgot response status')

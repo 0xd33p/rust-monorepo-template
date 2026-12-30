@@ -28,7 +28,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | 🧩 RBAC | Built-in `admin` and `member` roles, unlimited custom roles, six fixed permissions, Vietnamese admin screens for roles and user role assignment |
 | 🚧 Safety guards | Protected owner cannot be demoted or deleted via API; the last `roles:manage` holder cannot be removed or stripped; built-in roles are immutable; assigned roles cannot be deleted |
 | 📝 Notes | Owner-scoped create, list and delete with validation, inline delete confirmation, and permission checks on every route |
-| 🎨 UI foundation | Public-npm `@0xd33p/ui@0.3.0` design-system styles and controls across auth, setup, admin, Notes, and monitoring screens; current coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
+| 🎨 UI foundation | Tailwind CSS v4 and shadcn/ui Base UI components (Nova preset, neutral CSS variables, Geist font, Lucide icons) with CLI-installed card layouts for auth, onboarding, admin login, and session-error screens; `@0xd33p/ui@0.3.0` from public npm still styles un-migrated change-password, Notes, admin workspace, and monitoring screens until the migration completes; current coverage is tracked in [FEATURES.md](docs/FEATURES.md) |
 | 🧰 Operator tools | `app-backend admin grant <email>` recovery CLI with confirmation and shared setup lock |
 | 🔒 Request security | Same-origin checks and `X-CSRF: 1` on unsafe requests, `HttpOnly`/`SameSite=Lax` session cookies, uniform JSON error envelope, secret-free structured logs |
 | 🚀 Operations | `/api/health` and `/api/ready`, optional internal Prometheus `/metrics` listener (disabled by default), migrations on startup, SQLx offline query cache, graceful shutdown, structured request tracing |
@@ -42,7 +42,7 @@ Build a product-ready Rust full-stack template with world-class security, stabil
 | Layer | Stack |
 | --- | --- |
 | Backend | Rust 1.94 (edition 2024), Axum 0.8, Tokio, SQLx 0.9, tower-sessions, Argon2id, lettre SMTP, tracing |
-| Frontend | React 19, TypeScript, React Router, Vite 8, `@0xd33p/ui` 0.3.0, Oxlint, plain CSS, Vietnamese UI |
+| Frontend | React 19, TypeScript, React Router, Vite 8, Tailwind CSS 4, shadcn/ui (Base UI, Nova preset, Geist, Lucide), legacy `@0xd33p/ui` 0.3.0 for un-migrated screens, Oxlint, Vietnamese UI |
 | Database | PostgreSQL 19 via Docker Compose |
 | Auth | Local email/password, server-side sessions, CSRF middleware, permission-aware extractor |
 | Testing | Cargo tests, Bun test harness, Playwright browser acceptance |
