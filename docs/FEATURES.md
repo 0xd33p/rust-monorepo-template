@@ -144,7 +144,7 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 | ✅ | Browser acceptance | `bun run acceptance` runs the real PostgreSQL + Mailpit + backend + Vite stack, produces result, screenshots, traces, video and logs, and exits non-zero on failure |
 | ✅ | Dependency vulnerability scan | Change backend dependencies or run the Dependency Audit workflow on its schedule | `backend/Cargo.lock` is scanned on dependency changes and weekly, unaccepted findings fail, and exceptions follow [Dependencies](ARCHITECTURE.md#dependencies) |
 | ✅ | Automated dependency updates | Inspect `renovate.json` and Renovate update pull requests | Renovate updates Cargo, root/frontend Bun manifests with committed `bun.lock` files, and GitHub Actions; automated commits pass commitlint; manual setup lives in [Dependencies](ARCHITECTURE.md#dependencies) |
-| ✅ | CI and commit lint | Backend, frontend, sample product, dependency audit, and commitlint workflows run for changes; the frontend workflow also runs root harness checks; `bun run check` runs the CI-equivalent backend and frontend checks locally; local hooks enforce the icon-header commit format while default `Merge tag` release merges pass locally and in CI |
+| ✅ | CI and commit lint | Backend, frontend, sample product, dependency audit, and commitlint workflows run for changes; the frontend workflow also runs root harness checks; `bun run check` runs the backend and frontend CI checks locally plus the SQLx prepare check; local hooks enforce the icon-header commit format while default `Merge tag` release merges pass locally and in CI |
 
 ## Acceptance checklist
 
@@ -185,5 +185,5 @@ Code: shared `app`, `config`, `csrf`, `error`, `session`, `throttle`, `health`, 
 - [ ] Verify health, readiness, CSRF rejection and session expiry behavior.
 - [ ] Verify the internal metrics listener with `METRICS_BIND_ADDR` unset and set: `/metrics` content type and families, excluded routes, no sensitive labels, invalid or busy address startup failure, and graceful shutdown with the backend.
 - [ ] Verify `bun run setup` (twice), `bun run dev` (health endpoint, frontend page, prefixed logs, clean shutdown with no leftover app processes, Compose left running, busy-port failure), and `bun run test` running both acceptance and tooling script tests.
-- [ ] Verify `bun run check:fast` and `bun run check` from the repository root after `bun run setup`: `check:fast` runs backend formatting, product tests, and frontend lint/typecheck/unit tests; `check` additionally runs Clippy with warnings denied, all backend tests, the SQLx prepare check, frontend build, and root tests; both stop at the first failure naming the step and command, exit non-zero, and leave browser acceptance and sample-product explicit.
-- [ ] Run `bun run check:fast`, `bun run check`, backend, frontend, root harness checks, browser acceptance, and the sample-product check before accepting.
+- [ ] Verify `bun run check:fast` and `bun run check` from the repository root after `bun run setup`: steps, failure naming, stop-on-first-failure, exit codes, and explicit acceptance/sample-product follow the Root check commands row.
+- [ ] Run backend checks, frontend checks, root harness checks, browser acceptance, and the sample-product check before accepting.

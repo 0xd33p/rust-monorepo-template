@@ -96,7 +96,7 @@ bun run check:fast
 bun run check
 ```
 
-`bun run check:fast` runs backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs backend formatting, Clippy with warnings denied, all backend tests, the SQLx prepare check, frontend lint, typecheck, unit tests, and build, and root tests. Both run steps sequentially, stop at the first failure, and name the failing step and command. Browser acceptance and the sample product check remain explicit commands outside `bun run check`: `bun run acceptance` and `bun run sample-product`.
+`bun run check:fast` runs the fast inner loop; `bun run check` runs the full pre-merge checks (see [Checks](docs/ARCHITECTURE.md#checks)). Both run steps sequentially, stop at the first failure, and name the failing step and command. Browser acceptance and the sample product check remain explicit commands outside `bun run check`: `bun run acceptance` and `bun run sample-product`.
 
 Backend, from `backend/` (after `bun run setup` has prepared PostgreSQL and `backend/.env`):
 
