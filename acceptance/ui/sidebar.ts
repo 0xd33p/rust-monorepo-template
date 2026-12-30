@@ -1,4 +1,4 @@
-import type { Page, Response } from 'playwright'
+import type { Locator, Page, Response } from 'playwright'
 import { waitVisible } from '../assertions'
 import { messages } from '../config'
 
@@ -32,6 +32,13 @@ export function productNavigation(page: Page) {
   })
 }
 
+export function adminNavigation(page: Page) {
+  return page.getByRole('navigation', {
+    name: messages.adminNavLabel,
+    exact: true,
+  })
+}
+
 export function userMenu(page: Page) {
   return page.getByRole('menu')
 }
@@ -43,11 +50,18 @@ export function userMenuAction(page: Page, name: string) {
 export async function openSidebar(page: Page): Promise<void> {
   if (isMobileViewport(page)) {
     const sheet = mobileSidebar(page)
-    if (!(await sheet.first().isVisible().catch(() => false))) {
-      const trigger = sidebarTrigger(page)
-      await waitVisible(trigger, 'sidebar trigger')
-      await trigger.click()
+    const first = sheet.first()
+    if (await first.isVisible().catch(() => false)) {
+      if ((await first.getAttribute('data-ending-style')) !== null) {
+        await first.waitFor({ state: 'hidden' })
+      } else {
+        await waitVisible(sheet, 'mobile sidebar sheet')
+        return
+      }
     }
+    const trigger = sidebarTrigger(page)
+    await waitVisible(trigger, 'sidebar trigger')
+    await trigger.click()
     await waitVisible(mobileSidebar(page), 'mobile sidebar sheet')
     return
   }
@@ -64,6 +78,39 @@ export async function closeSidebar(page: Page): Promise<void> {
   }
   await page.keyboard.press('Escape')
   await sheet.first().waitFor({ state: 'hidden' })
+}
+
+export async function withAdminSidebar<T>(
+  page: Page,
+  action: (nav: Locator) => Promise<T>,
+): Promise<T> {
+  await openSidebar(page)
+  const nav = adminNavigation(page)
+  await waitVisible(nav, 'admin navigation')
+  try {
+    return await action(nav)
+  } finally {
+    await closeSidebar(page)
+  }
+}
+
+export async function clickAdminNavLink(
+  page: Page,
+  label: string,
+): Promise<void> {
+  await openSidebar(page)
+  const link = adminNavigation(page).getByRole('link', {
+    name: label,
+    exact: true,
+  })
+  await waitVisible(link, `admin navigation link ${label}`)
+  await link.click()
+  if (isMobileViewport(page)) {
+    const sheet = mobileSidebar(page)
+    if (await sheet.first().isVisible().catch(() => false)) {
+      await sheet.first().waitFor({ state: 'hidden' }).catch(() => undefined)
+    }
+  }
 }
 
 export async function openUserMenu(page: Page): Promise<void> {

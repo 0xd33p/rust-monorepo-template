@@ -2,7 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
   assertInputValue,
   assertText,
   waitDetached,
@@ -12,7 +11,9 @@ import {
 import { messages, type Viewport } from '../../../config'
 import {
   assertDescribedByText,
-  assertDesignButton,
+  assertShadcnBadge,
+  assertShadcnButton,
+  assertShadcnFieldError,
   waitForAlert,
 } from '../../../ui'
 import { roleItem } from '../session'
@@ -76,11 +77,7 @@ export async function runRoleManagementSteps(
         messages.adminInvalidRoleName,
         'role name error alert',
       )
-      await assertFontSize(
-        errorAlert,
-        '13px',
-        'role name error design-system size',
-      )
+      await assertShadcnFieldError(errorAlert, 'role name error')
     },
   )
 
@@ -101,6 +98,10 @@ export async function runRoleManagementSteps(
       messages.adminCustomBadge,
       'custom role badge',
     )
+    await assertShadcnBadge(
+      item.getByText(messages.adminCustomBadge, { exact: true }),
+      'custom role badge',
+    )
     await waitVisible(
       item.getByText('monitoring:read', { exact: true }),
       'created role monitoring permission',
@@ -110,12 +111,12 @@ export async function runRoleManagementSteps(
       0,
       'created role does not include roles manage',
     )
-    await assertDesignButton(
+    await assertShadcnButton(
       item.getByRole('button', { name: 'Sửa', exact: true }),
       'role edit button',
       'sm',
     )
-    await assertDesignButton(
+    await assertShadcnButton(
       item.getByRole('button', { name: 'Xóa', exact: true }),
       'role delete button',
       'sm',
@@ -189,7 +190,7 @@ export async function runRoleManagementSteps(
       item.getByText(messages.adminDeleteConfirm, { exact: true }),
       'role delete confirmation after cancel',
     )
-    await assertDesignButton(
+    await assertShadcnButton(
       item.getByRole('button', {
         name: messages.adminConfirmDelete,
         exact: true,
@@ -197,7 +198,7 @@ export async function runRoleManagementSteps(
       'role confirm delete button',
       'sm',
     )
-    await assertDesignButton(
+    await assertShadcnButton(
       item.getByRole('button', { name: 'Hủy', exact: true }),
       'role delete cancel button',
       'sm',

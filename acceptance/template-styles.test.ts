@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'bun:test'
 import { repoRoot } from './config'
@@ -23,14 +23,18 @@ const migratedScreens = [
   'auth/SessionErrorScreen.tsx',
   'setup/SetupScreen.tsx',
   'admin/AdminLoginScreen.tsx',
+  'admin/AdminLayout.tsx',
+  'admin/AdminDenied.tsx',
+  'admin/PermissionList.tsx',
+  'admin/RoleForm.tsx',
+  'admin/RoleItem.tsx',
+  'admin/RoleList.tsx',
+  'admin/UserAssignment.tsx',
+  'admin/UserItem.tsx',
   'components/login-form.tsx',
   'components/signup-form.tsx',
 ]
-const unMigratedScreens = [
-  'admin/RoleForm.tsx',
-  'admin/UserAssignment.tsx',
-  'monitoring/MonitoringScreen.tsx',
-]
+const unMigratedScreens = ['monitoring/MonitoringScreen.tsx']
 
 test('entry stylesheet imports the shadcn default stack in the transitional layer order', () => {
   const css = readFileSync(join(sourceDir, 'index.css'), 'utf8')
@@ -128,6 +132,18 @@ test('migrated screens use shadcn primitives and un-migrated screens keep @0xd33
   expect(main.includes(legacyDesignSystemImport)).toBe(true)
 })
 
+test('admin frontend modules no longer import @0xd33p/ui', () => {
+  const adminDir = join(sourceDir, 'admin')
+  const files = readdirSync(adminDir).filter(
+    (file) => file.endsWith('.tsx') || file.endsWith('.ts'),
+  )
+  expect(files.length).toBeGreaterThan(0)
+  for (const file of files) {
+    const source = readFileSync(join(adminDir, file), 'utf8')
+    expect(source.includes('@0xd33p/ui')).toBe(false)
+  }
+})
+
 test('login and signup blocks and the shared layout are installed', () => {
   for (const relative of [
     'layout/SignedInLayout.tsx',
@@ -137,6 +153,8 @@ test('login and signup blocks and the shared layout are installed', () => {
     'components/ui/sidebar.tsx',
     'hooks/use-mobile.ts',
     'components/ui/alert.tsx',
+    'components/ui/badge.tsx',
+    'components/ui/table.tsx',
     'components/ui/textarea.tsx',
   ]) {
     expect(existsSync(join(sourceDir, relative))).toBe(true)
@@ -161,6 +179,7 @@ test('dead migrated-screen selectors and stylesheets are removed', () => {
   ]) {
     expect(existsSync(join(sourceDir, removed))).toBe(false)
   }
+  expect(existsSync(join(sourceDir, 'admin', 'styles'))).toBe(false)
   const appCss = readFileSync(join(sourceDir, 'App.css'), 'utf8')
   expect(appCss.includes('.session-error')).toBe(false)
   for (const selector of [
@@ -168,6 +187,11 @@ test('dead migrated-screen selectors and stylesheets are removed', () => {
     '.session-error',
     '.requirements',
     '.session-error-action',
+    '.lede',
+    '.field-hint',
+    '.field-error',
+    '.form-error',
+    '.confirm-label',
   ]) {
     expect(appCss.includes(selector)).toBe(false)
   }

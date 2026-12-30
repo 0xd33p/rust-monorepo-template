@@ -1,10 +1,11 @@
 import type { Page, Response } from 'playwright'
-import {
-  assertEqual,
-  waitDetached,
-  waitVisible,
-} from '../assertions'
+import { assertCount, assertEqual, waitVisible } from '../assertions'
 import { baseUrl, messages } from '../config'
+import {
+  openUserMenu,
+  userMenuAction,
+  withAdminSidebar,
+} from './sidebar'
 
 export async function openAdminPortal(page: Page): Promise<void> {
   await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded' })
@@ -40,12 +41,12 @@ export async function submitAdminLogin(page: Page): Promise<Response> {
 
 export async function waitForAdminArea(page: Page): Promise<void> {
   await waitVisible(
-    page.getByRole('navigation', {
-      name: messages.adminNavLabel,
-      exact: true,
-    }),
-    'admin navigation',
+    page.locator('[data-slot="site-header"]'),
+    'admin site header',
   )
+  await withAdminSidebar(page, async (nav) => {
+    await waitVisible(nav, 'admin navigation')
+  })
 }
 
 export async function signInAtAdminPortal(
@@ -61,7 +62,8 @@ export async function signInAtAdminPortal(
 }
 
 export async function adminSignOut(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+  await openUserMenu(page)
+  await userMenuAction(page, messages.signOut).click()
   await waitVisible(
     page.getByRole('heading', {
       name: messages.adminLoginHeading,
@@ -69,11 +71,12 @@ export async function adminSignOut(page: Page): Promise<void> {
     }),
     'admin login heading after sign-out',
   )
-  await waitDetached(
+  await assertCount(
     page.getByRole('navigation', {
       name: messages.adminNavLabel,
       exact: true,
     }),
+    0,
     'admin navigation after sign-out',
   )
 }

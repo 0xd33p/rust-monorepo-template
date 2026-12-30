@@ -7,6 +7,7 @@ import {
   type Scenario,
 } from '../assertions'
 import { messages, type Viewport } from '../config'
+import { assertAdminNavigation, clickAdminNavLink } from '../ui'
 import { createRoleAsAdmin, isOverviewRequestUrl } from './api'
 import { runOverviewPrivacyStep } from './privacy'
 import {
@@ -29,32 +30,18 @@ export async function openMonitoringForAdmin(
     'opens Giám sát inside the admin area and renders the overview',
     async () => {
       roleId = await createRoleAsAdmin(page, secretRoleName, ['monitoring:read'])
-      await waitVisible(
-        page.getByRole('link', {
-          name: messages.adminNavRoles,
-          exact: true,
-        }),
-        'roles nav for admin',
-      )
-      await waitVisible(
-        page.getByRole('link', {
-          name: messages.adminNavUsers,
-          exact: true,
-        }),
-        'users nav for admin',
-      )
-      await waitVisible(
-        page.getByRole('link', { name: messages.monitoringNav, exact: true }),
-        'monitoring nav for admin',
-      )
+      await assertAdminNavigation(page, {
+        roles: true,
+        users: true,
+        monitoring: true,
+        active: messages.adminNavRoles,
+      })
       const responsePromise = page.waitForResponse(
         (response) =>
           response.request().method() === 'GET' &&
           isOverviewRequestUrl(response.url()),
       )
-      await page
-        .getByRole('link', { name: messages.monitoringNav, exact: true })
-        .click()
+      await clickAdminNavLink(page, messages.monitoringNav)
       const response = await responsePromise
       assertEqual(response.status(), 200, 'overview response status')
       await page.waitForURL('**/admin/monitoring')

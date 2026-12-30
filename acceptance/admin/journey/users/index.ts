@@ -2,7 +2,6 @@ import type { Page } from 'playwright'
 import {
   assertCount,
   assertEqual,
-  assertFontSize,
   assertText,
   waitVisible,
   type Scenario,
@@ -13,9 +12,11 @@ import { registerUserViaApi } from '../../../api'
 import {
   adminSignOut,
   assertDescribedByText,
-  assertDesignButton,
-  assertDesignCheckboxLabel,
-  assertDesignField,
+  assertShadcnBadge,
+  assertShadcnButton,
+  assertShadcnCheckboxLabel,
+  assertShadcnField,
+  assertShadcnFieldError,
   signInAtAdminPortal,
   waitForAlert,
 } from '../../../ui'
@@ -46,12 +47,13 @@ export async function runUserAssignmentSteps(
       const searchInput = page.getByLabel(messages.adminUserSearchLabel, {
         exact: true,
       })
-      await assertDesignField(
+      await assertShadcnField(
         searchInput,
         page.getByText(messages.adminUserSearchLabel, { exact: true }).first(),
         'user search input',
+        viewport.label,
       )
-      await assertDesignButton(
+      await assertShadcnButton(
         page.getByRole('button', {
           name: messages.adminUserSearchSubmit,
           exact: true,
@@ -83,11 +85,7 @@ export async function runUserAssignmentSteps(
         messages.adminUserSearchRequired,
         'user search error alert',
       )
-      await assertFontSize(
-        errorAlert,
-        '13px',
-        'user search error design-system size',
-      )
+      await assertShadcnFieldError(errorAlert, 'user search error')
     },
   )
 
@@ -103,7 +101,7 @@ export async function runUserAssignmentSteps(
     const admin = item.getByRole('checkbox', { name: /Admin/ })
     await assertEqual(await member.isChecked(), true, 'member role checked')
     await assertEqual(await admin.isChecked(), false, 'admin role unchecked')
-    await assertDesignCheckboxLabel(
+    await assertShadcnCheckboxLabel(
       item.getByText('Member', { exact: true }),
       'role checkbox label',
     )
@@ -114,7 +112,7 @@ export async function runUserAssignmentSteps(
     )
 
     await admin.check()
-    await assertDesignButton(
+    await assertShadcnButton(
       item.getByRole('button', {
         name: messages.adminSaveRoles,
         exact: true,
@@ -157,6 +155,10 @@ export async function runUserAssignmentSteps(
     await assertText(
       item.getByText(messages.adminOwnerBadge, { exact: true }),
       messages.adminOwnerBadge,
+      'owner badge',
+    )
+    await assertShadcnBadge(
+      item.getByText(messages.adminOwnerBadge, { exact: true }),
       'owner badge',
     )
     const admin = item.getByRole('checkbox', { name: /Admin/ })

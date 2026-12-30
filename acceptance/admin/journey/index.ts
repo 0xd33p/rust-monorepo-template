@@ -16,7 +16,7 @@ export async function runAdminJourney(
   const targetEmail = `admin-target-${viewport.label}-${runId}@example.com`
 
   await signInAsAdmin(scenario, page, viewport, adminEmail)
-  await openAdminScreen(scenario, page, viewport)
+  await openAdminScreen(scenario, page, viewport, adminEmail)
   await runRoleManagementSteps(scenario, page, viewport, runId)
   await runUserAssignmentSteps(
     scenario,

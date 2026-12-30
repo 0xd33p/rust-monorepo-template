@@ -9,6 +9,7 @@ import { acceptancePassword, messages, type Viewport } from '../config'
 import { productConfig } from '../product/config'
 import {
   adminSignOut,
+  assertAdminNavigation,
   fillAdminLoginForm,
   fillLoginForm,
   openAdminPortal,
@@ -91,26 +92,12 @@ export async function runAccessMatrix(
         }),
         'overview for monitoring-only role',
       )
-      await waitVisible(
-        page.getByRole('link', { name: messages.monitoringNav, exact: true }),
-        'monitoring nav for monitoring-only role',
-      )
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.adminNavRoles,
-          exact: true,
-        }),
-        0,
-        'roles nav for monitoring-only role',
-      )
-      await assertCount(
-        page.getByRole('link', {
-          name: messages.adminNavUsers,
-          exact: true,
-        }),
-        0,
-        'users nav for monitoring-only role',
-      )
+      await assertAdminNavigation(page, {
+        roles: false,
+        users: false,
+        monitoring: true,
+        active: messages.monitoringNav,
+      })
       await waitVisible(
         page.getByRole('button', {
           name: productConfig.homeLinkLabel,
@@ -137,25 +124,12 @@ export async function runAccessMatrix(
 
       await signInAtAdminPortal(page, managerEmail, acceptancePassword)
       await page.waitForURL('**/admin/roles')
-      await waitVisible(
-        page.getByRole('link', {
-          name: messages.adminNavRoles,
-          exact: true,
-        }),
-        'roles nav for roles-manage-only role',
-      )
-      await waitVisible(
-        page.getByRole('link', {
-          name: messages.adminNavUsers,
-          exact: true,
-        }),
-        'users nav for roles-manage-only role',
-      )
-      await assertCount(
-        page.getByRole('link', { name: messages.monitoringNav, exact: true }),
-        0,
-        'monitoring nav for roles-manage-only role',
-      )
+      await assertAdminNavigation(page, {
+        roles: true,
+        users: true,
+        monitoring: false,
+        active: messages.adminNavRoles,
+      })
       await assertForbiddenOverview(page)
       await adminSignOut(page)
 
