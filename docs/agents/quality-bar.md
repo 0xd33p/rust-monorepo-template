@@ -19,8 +19,8 @@
 ### While changing
 
 - Keep the repository's default commands (`setup`, `dev`, `init`, `feature:new`, `check:fast`, `check`,
-  `benchmark`, `test`, `acceptance`, `sample-product`) working and documented; a change that breaks a
-  default command is not done.
+  `benchmark`, `test`, `acceptance`, `production`, `sample-product`) working and documented; a change that
+  breaks a default command is not done.
 - Never weaken a security default, a test, a boundary check, or a published migration to make a change pass.
 - Keep template-owned and product-owned areas separate; add a contract test when a new boundary is created.
 - Update the owning document in the same change; no stale statements, no new Markdown files without approval.
@@ -28,8 +28,9 @@
 ### End of every session
 
 1. Run the applicable checks: `bun run check:fast` for the inner loop, `bun run check` before review,
-   `bun run acceptance` for UI/flow changes, `bun run sample-product` for template, migration, tooling,
-   or product-contract changes, and `bun run benchmark` when onboarding or inner-loop performance changes.
+   `bun run acceptance` for UI/flow changes, `bun run production` for production stack changes,
+   `bun run sample-product` for template, migration, tooling, or product-contract changes, and
+   `bun run benchmark` when onboarding or inner-loop performance changes.
 2. Review every criterion this change touched against the table below; record the evidence.
 3. Report in the handoff: criteria met, criteria not met with the reason, and any remaining risk or follow-up.
    An unmet criterion is stated explicitly, never silently skipped.
@@ -46,7 +47,7 @@
 | 5 | **Testing and quality gates** | Every test can fail; behaviour is proven at the real layer (PostgreSQL, browser at 390 and 1440, contract tests); `bun run check` matches CI; `sample-product` proves fresh and previous-release upgrade. | Green `bun run check`, CI workflows, `sample-product` fresh + upgrade, acceptance scenarios; no skipped or flaky tests left unexplained. | CI workflows; `scripts/check/`; `acceptance/`; `bun run test` |
 | 6 | **Architecture and ownership** | Feature-based boundaries, domain separate from infrastructure, explicit template/product ownership, append-only published migrations, import/boundary contracts, decisions recorded in `ARCHITECTURE.md` or ADRs, files small and named by responsibility. | Contract tests, diff scope, migration diff, ADR/doc update in the same change. | Import contract; `sample-product` boundary; review |
 | 7 | **Operations** | Migrations on startup; health and readiness; structured logs without secrets; optional metrics; monitoring dashboard and alerts; graceful shutdown; background cleanup; SQLx offline cache proven fresh. | Operations and monitoring acceptance rows; `SQLX_OFFLINE=true` clean build; `db:check`; readiness/health checks in E2E. | Backend tests, `sample-product`, CI backend workflow |
-| 8 | **Deployment and configuration** | Reproducible production artifacts (non-root image, production compose with TLS/reverse proxy, migration step, secrets and environment documentation) and parity between local and CI configuration. | Rendered/started production stack smoke test; documented environment table; deploy workflow. | **Open gap** — images, production Compose stack, Caddy TLS/external-proxy modes, and Coolify guide exist; automated smoke test and deploy workflow pending (#162, #164); see "Current gaps" |
+| 8 | **Deployment and configuration** | Reproducible production artifacts (non-root image, production compose with TLS/reverse proxy, migration step, secrets and environment documentation) and parity between local and CI configuration. | Rendered/started production stack smoke test; documented environment table; deploy workflow. | **Partial** — images, production Compose stack, Caddy TLS/external-proxy modes, Coolify guide, and the `bun run production` smoke command with script tests exist; deploy workflow and CI smoke run pending (#164); see "Current gaps" |
 | 9 | **UI, UX, accessibility** | Screens use the single shadcn/Tailwind design system, work at 390px and 1440px, cover loading/empty/error/stale states, keep Vietnamese copy correct, and meet accessibility basics (labels, roles, focus, keyboard). | Browser acceptance evidence, screenshots at phone and desktop widths, a11y review in UI acceptance rows. | Browser acceptance; `FEATURES.md` UI rows |
 | 10 | **Docs and learnability** | Docs describe the present: quick start, first feature, architecture, checks, and ownership are accurate; commands in docs exist; no stale manual procedures; one owner per fact with links instead of duplication. | PR includes the owning doc update; docs commands verified during the change; stale statements removed in the same change. | Review; docs tests where practical |
 | 11 | **Agent and human legibility** | Everything an agent needs is in the repository (AGENTS.md, ARCHITECTURE.md, this bar, tests); default commands are single, deterministic, and non-interactive; contracts are explicit and checkable; diffs stay small and reviewable; decisions live in the repo, not in chat. | A fresh agent can change the product area using repository memory only; required checks are one command; every new rule has a check or a named review step. | AGENTS.md; script tests; contract tests; PR review |
@@ -94,7 +95,7 @@ will be slower; compare later runs only on the same machine and machine-cache st
 
 Tracked gaps to close before making broad claims:
 
-- Automated production smoke test and deploy workflow (criterion 8); production images, Caddy TLS/external-proxy web image, production Compose stack, environment example, and Coolify guide are in place.
+- Production deploy workflow and CI smoke run (criterion 8): `bun run production` exists with unit tests and verifies both modes locally, and production images, Caddy TLS/external-proxy web image, production Compose stack, environment example, and Coolify guide are in place; the production workflow is still pending (#164).
 - Playwright browser acceptance in CI and explicit coverage thresholds (criterion 5).
 - Repeated onboarding and inner-loop benchmark comparisons after changes; the first baseline is
   recorded above (criteria 1 and 2).

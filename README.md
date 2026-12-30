@@ -96,6 +96,14 @@ Standalone mode publishes configurable host ports 80/443, obtains ACME certifica
 
 For an external TLS proxy such as Coolify/Traefik, omit the standalone override and set `SITE_ADDRESS=http://:8080`: the web image serves HTTP-only on internal port 8080 with no host port assumed, with the same SPA, `/api/*`, and security headers (no HSTS; the TLS proxy owns it). Set `API_UPSTREAM` when the backend image runs as a separate resource, and include the platform proxy network CIDR in `WEB_TRUSTED_PROXIES` and `TRUSTED_PROXIES`. Use `BACKEND_IMAGE` and `WEB_IMAGE` to point at published images such as `ghcr.io/<owner>/<repo>-backend:<tag>` and `ghcr.io/<owner>/<repo>-web:<tag>`. Stop the production stack with `docker compose --env-file .env.production -f compose.production.yaml down` (add the standalone file when it was used). [Production deployment](docs/ARCHITECTURE.md#production-deployment) documents the environment contract, image names, both modes, security header ownership, and the Coolify step-by-step path.
 
+Run the production smoke test after `bun run setup` and `bunx playwright install chromium`:
+
+```sh
+bun run production
+```
+
+`bun run production` builds the production images from current source (honoring `BACKEND_IMAGE` and `WEB_IMAGE` when set), allocates free host ports and unused private subnets, writes temporary env files with generated throwaway secrets outside the repository, and runs the standalone TLS and external-proxy HTTP-only stacks under isolated Compose projects. It verifies HTTPS with the internal certificate, the HTTP-to-HTTPS redirect, HSTS, SPA and API security headers/CSP, the setup screen and a `/notes` deep link in headless Chromium with zero console or CSP errors (ignoring only the expected pre-login `/api/auth/me` 401 resource entry), `/api/health` and `/api/ready`, the JSON error envelope on an unknown `/api` path, `/metrics` returning `404`, non-root backend execution, applied migrations, no host-published database or backend ports, HTTP-only external-proxy serving without HSTS or redirect, and trusted-proxy client-IP throttling (separate buckets for forwarded clients and forged `X-Forwarded-For` ignored from an untrusted peer). It removes its containers, volumes, networks, temporary files, and browser processes on success and failure, and never writes `.env.production` or changes the working tree. Requires Docker with Compose and Playwright Chromium (`bunx playwright install chromium`).
+
 ## 🧩 Your first feature
 
 Create a complete feature slice from the repository root after `bun run setup`:
@@ -222,7 +230,7 @@ bun run check:fast
 bun run check
 ```
 
-`bun run check:fast` runs the product-developer inner loop: backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs the full local pre-merge checks: the CI backend and frontend checks plus the SQLx prepare check (needs `sqlx-cli` and a migrated database; on a fresh database run `bun run db:migrate` first), and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance and the sample product check remain explicit commands (`bun run acceptance`, `bun run sample-product`). See [Checks](docs/ARCHITECTURE.md#checks) for every step and environment detail.
+`bun run check:fast` runs the product-developer inner loop: backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs the full local pre-merge checks: the CI backend and frontend checks plus the SQLx prepare check (needs `sqlx-cli` and a migrated database; on a fresh database run `bun run db:migrate` first), and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance, the production smoke, and the sample product check remain explicit commands (`bun run acceptance`, `bun run production`, `bun run sample-product`). See [Checks](docs/ARCHITECTURE.md#checks) for every step and environment detail.
 
 Recorded onboarding and inner-loop benchmark, from the repository root after `bun run setup` with ports 3000 and 5173 free, Docker available, and `sqlx-cli` installed:
 
@@ -273,15 +281,16 @@ cargo audit --file backend/Cargo.lock
 
 See [Dependencies](docs/ARCHITECTURE.md#dependencies) for the audit policy and exception rules.
 
-Root harness, browser acceptance, and sample product check (after `bun run setup`, plus `bunx playwright install chromium` for acceptance):
+Root harness, browser acceptance, production smoke, and sample product check (after `bun run setup`, plus `bunx playwright install chromium` for acceptance and the production smoke):
 
 ```sh
 bun run test
 bun run acceptance
+bun run production
 bun run sample-product
 ```
 
-`bun run test` runs the root harness tests under `acceptance/` (including the frontend import ownership contract) and the root tooling tests under `scripts/`, including the `bun run benchmark` measurement, formatting, metadata, and cleanup tests and the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
+`bun run test` runs the root harness tests under `acceptance/` (including the frontend import ownership contract) and the root tooling tests under `scripts/`, including the `bun run benchmark` measurement, formatting, metadata, and cleanup tests and the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run production` builds both production modes on isolated ports with generated secrets, verifies TLS, headers, SPA, API, and trusted-proxy throttling in a headless browser, requires Docker and Playwright Chromium, and cleans up everything it starts. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 
