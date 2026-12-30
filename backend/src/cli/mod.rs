@@ -5,6 +5,7 @@ use std::{
     io::{self, Write},
 };
 
+use sqlx::PgPool;
 use thiserror::Error;
 
 use crate::{
@@ -14,14 +15,19 @@ use crate::{
 
 pub enum Command {
     AdminGrant { email: String },
+    Migrate,
 }
 
 #[derive(Debug, Error)]
 pub enum CliError {
-    #[error("usage: app-backend admin grant <email>")]
+    #[error("usage: app-backend admin grant <email>\n       app-backend migrate")]
     Usage,
     #[error("DATABASE_URL must be set")]
     MissingDatabaseUrl,
+    #[error("invalid DATABASE_URL: {0}")]
+    InvalidDatabaseUrl(String),
+    #[error("failed to connect to DATABASE_URL: {0}")]
+    DatabaseConnection(sqlx::Error),
     #[error("invalid email address: {0}")]
     InvalidEmail(String),
     #[error("no user found for email {0}")]
@@ -45,6 +51,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Option<Command>
         .collect::<Result<Vec<_>, _>>()?;
 
     match args.as_slice() {
+        [command] if command == "migrate" => Ok(Some(Command::Migrate)),
         [command, action, email] if command == "admin" && action == "grant" => {
             Ok(Some(Command::AdminGrant {
                 email: email.clone(),
@@ -58,19 +65,47 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Option<Command>
 pub async fn run(command: Command) -> Result<(), CliError> {
     match command {
         Command::AdminGrant { email } => grant_admin(&email).await,
+        Command::Migrate => migrate().await,
     }
+}
+
+async fn migrate() -> Result<(), CliError> {
+    let database_url = database_url_from_env()?;
+    let pool = connect(&database_url).await?;
+    let result = db::run_migrations(&pool).await;
+    pool.close().await;
+    result?;
+    println!("Migrations complete.");
+    Ok(())
+}
+
+fn database_url_from_env() -> Result<String, CliError> {
+    let raw = std::env::var("DATABASE_URL").map_err(|_| CliError::MissingDatabaseUrl)?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(CliError::MissingDatabaseUrl);
+    }
+    let parsed = url::Url::parse(trimmed)
+        .map_err(|error| CliError::InvalidDatabaseUrl(error.to_string()))?;
+    if !matches!(parsed.scheme(), "postgres" | "postgresql") {
+        return Err(CliError::InvalidDatabaseUrl(
+            "expected a postgres:// or postgresql:// URL".to_owned(),
+        ));
+    }
+    Ok(trimmed.to_owned())
+}
+
+async fn connect(database_url: &str) -> Result<PgPool, CliError> {
+    db::connect(database_url)
+        .await
+        .map_err(CliError::DatabaseConnection)
 }
 
 async fn grant_admin(raw_email: &str) -> Result<(), CliError> {
     let email = auth::validation::normalize_email(raw_email)
         .ok_or_else(|| CliError::InvalidEmail(raw_email.trim().to_owned()))?;
-    let database_url = std::env::var("DATABASE_URL").map_err(|_| CliError::MissingDatabaseUrl)?;
-    let database_url = database_url.trim();
-    if database_url.is_empty() {
-        return Err(CliError::MissingDatabaseUrl);
-    }
-
-    let pool = db::connect(database_url).await?;
+    let database_url = database_url_from_env()?;
+    let pool = connect(&database_url).await?;
     let user = admin::find_user(&pool, &email)
         .await?
         .ok_or_else(|| CliError::UserNotFound(email.clone()))?;
