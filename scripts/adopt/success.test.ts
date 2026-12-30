@@ -119,7 +119,7 @@ test('adopt fetches release tags that exist only on the Template origin', async 
     })
     expect(result.tag).toBe('v0.10.0')
     expect(steps).toEqual([
-      'git fetch origin --tags',
+      'git fetch --force origin --tags',
       'git remote rename origin template',
       'git remote set-url --push template DISABLED',
       `git remote add origin ${fixture.productBare}`,
@@ -134,6 +134,32 @@ test('adopt fetches release tags that exist only on the Template origin', async 
         'refs/heads/main',
       ]).split(/\s+/)[0],
     ).toBe(fixture.commits.second)
+  } finally {
+    await removeFixture(fixture)
+  }
+})
+
+test('adopt refreshes a stale local release tag to the Template origin commit', async () => {
+  const fixture = await createAdoptFixture({ tags: releaseTags })
+  try {
+    git(fixture.work, ['tag', '-d', 'v0.10.0'])
+    git(fixture.work, ['tag', 'v0.10.0', fixture.commits.head])
+    expect(git(fixture.work, ['rev-parse', 'v0.10.0^{commit}'])).toBe(
+      fixture.commits.head,
+    )
+    const steps: string[] = []
+    await runAdopt({
+      root: fixture.work,
+      argv: [fixture.productBare],
+      templateUrl: fixture.templateBare,
+      runCommand,
+      onStep: (spec) => steps.push(commandLine(spec)),
+    })
+    expect(steps[0]).toBe('git fetch --force origin --tags')
+    expect(git(fixture.work, ['rev-parse', 'HEAD'])).toBe(fixture.commits.second)
+    expect(git(fixture.work, ['rev-parse', 'v0.10.0^{commit}'])).toBe(
+      fixture.commits.second,
+    )
   } finally {
     await removeFixture(fixture)
   }
