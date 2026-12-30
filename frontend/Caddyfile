@@ -1,5 +1,5 @@
 {
-	admin localhost:2019
+	admin 127.0.0.1:2019
 	servers {
 		trusted_proxies static {$WEB_TRUSTED_PROXIES:127.0.0.1/32}
 		trusted_proxies_strict
@@ -12,7 +12,8 @@
 	@tls expression {scheme} == "https"
 	header @tls Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
-	handle /api/* {
+	@api path /api /api/*
+	handle @api {
 		reverse_proxy {$API_UPSTREAM:http://backend:3000}
 	}
 
