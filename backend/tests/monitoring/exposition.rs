@@ -28,24 +28,7 @@ async fn metrics_endpoint_serves_prometheus_text_without_session_authentication(
     );
     assert!(body.contains("app_uptime_seconds "), "body was:\n{body}");
 
-    for (name, expected) in [
-        ("x-content-type-options", "nosniff"),
-        ("referrer-policy", "no-referrer"),
-        ("x-frame-options", "DENY"),
-        (
-            "content-security-policy",
-            "default-src 'none'; frame-ancestors 'none'",
-        ),
-    ] {
-        let values: Vec<&str> = response
-            .headers
-            .get_all(name)
-            .iter()
-            .map(|value| value.to_str().expect("header value"))
-            .collect();
-        assert_eq!(values, vec![expected], "header {name}");
-    }
-    assert!(response.headers.get("strict-transport-security").is_none());
+    common::security::assert_security_headers(&response);
 }
 
 #[tokio::test]
