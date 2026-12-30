@@ -218,6 +218,87 @@ fn password_reset_ttl_and_cooldown_parse_and_reject_invalid_values() {
 }
 
 #[test]
+fn trusted_proxies_default_empty_and_parse_addresses_and_cidrs() {
+    let default = config_with(&[]).expect("config without trusted proxies");
+    assert!(default.trusted_proxies.is_empty());
+    assert!(
+        !default
+            .trusted_proxies
+            .contains("10.0.0.1".parse().expect("ip address"))
+    );
+
+    for raw in ["", "   "] {
+        let config = config_with(&[("TRUSTED_PROXIES", raw)]).expect("empty trusted proxies");
+        assert!(config.trusted_proxies.is_empty());
+    }
+
+    let config = config_with(&[(
+        "TRUSTED_PROXIES",
+        " 10.0.0.1 , 192.168.0.0/16, 2001:db8::1, 2001:db8:1::/48 ",
+    )])
+    .expect("valid trusted proxies");
+    assert!(!config.trusted_proxies.is_empty());
+    for accepted in ["10.0.0.1", "192.168.1.255", "2001:db8::1", "2001:db8:1::20"] {
+        assert!(
+            config
+                .trusted_proxies
+                .contains(accepted.parse().expect("ip address")),
+            "{accepted}"
+        );
+    }
+    for rejected in ["10.0.0.2", "192.169.0.1", "2001:db8::2", "2001:db8:2::1"] {
+        assert!(
+            !config
+                .trusted_proxies
+                .contains(rejected.parse().expect("ip address")),
+            "{rejected}"
+        );
+    }
+
+    let all = config_with(&[("TRUSTED_PROXIES", "0.0.0.0/0, ::/0")]).expect("all addresses");
+    assert!(
+        all.trusted_proxies
+            .contains("203.0.113.9".parse().expect("ip address"))
+    );
+    assert!(
+        all.trusted_proxies
+            .contains("2001:db8::9".parse().expect("ip address"))
+    );
+}
+
+#[test]
+fn invalid_trusted_proxies_fail_with_the_setting_name() {
+    for invalid in [
+        "not-an-ip",
+        "10.0.0.0/33",
+        "2001:db8::/129",
+        "10.0.0.0/",
+        "10.0.0.0/abc",
+        "10.0.0.1,,10.0.0.2",
+        "10.0.0.1,",
+        ",10.0.0.1",
+        "10.0.0.1, 10.0.0.0/24, bad",
+    ] {
+        let error =
+            config_with(&[("TRUSTED_PROXIES", invalid)]).expect_err("invalid trusted proxies");
+        assert!(
+            matches!(
+                error,
+                ConfigError::Invalid {
+                    name: "TRUSTED_PROXIES",
+                    ..
+                }
+            ),
+            "{invalid}"
+        );
+        assert!(
+            error.to_string().contains("TRUSTED_PROXIES"),
+            "{invalid}: {error}"
+        );
+    }
+}
+
+#[test]
 fn email_verification_ttl_and_cooldown_parse_and_reject_invalid_values() {
     let config = config_with(&[
         ("EMAIL_VERIFICATION_TTL_SECS", "7200"),

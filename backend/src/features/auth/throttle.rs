@@ -13,7 +13,7 @@ use axum::{
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{error::AppError, features::monitoring::AuthEvent, state::AppState};
+use crate::{error::AppError, features::monitoring::AuthEvent, proxy::client_ip, state::AppState};
 
 const MAX_TRACKED_IPS: usize = 10_000;
 
@@ -68,11 +68,12 @@ pub async fn limit_by_ip(
     request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    let ip = request
+    let peer = request
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|connect_info| connect_info.0.ip())
         .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    let ip = client_ip(peer, request.headers(), &state.trusted_proxies);
 
     if !state.auth_ip_limiter.allow(
         ip,
