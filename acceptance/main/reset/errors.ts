@@ -8,6 +8,7 @@ import {
 import { baseUrl, messages } from '../../config'
 import {
   assertCenteredAuthCard,
+  assertNoPasswordHints,
   assertShadcnButton,
   assertShadcnField,
   waitForAlert,
@@ -22,7 +23,7 @@ export async function runErrorSteps({
   resetRequests,
 }: ResetContext): Promise<void> {
   await scenario.step(
-    'opens the emailed reset link with requirements and confirmation',
+    'opens the emailed reset link with new password and confirmation fields',
     async () => {
       await page.goto(resetLink, { waitUntil: 'domcontentloaded' })
       await waitVisible(
@@ -31,10 +32,7 @@ export async function runErrorSteps({
       )
       assertPath(page, '/reset-password', 'reset password path')
       await assertCenteredAuthCard(page, `reset-${viewport.label}`)
-      await waitVisible(
-        page.getByText(messages.resetRequirement, { exact: true }),
-        'reset password requirement',
-      )
+      await assertNoPasswordHints(page, 'reset')
       const newPasswordInput = page.getByLabel(messages.resetNewPasswordLabel, {
         exact: true,
       })
@@ -50,7 +48,7 @@ export async function runErrorSteps({
       await waitVisible(confirmInput, 'reset confirmation field')
       assertEqual(
         await newPasswordInput.getAttribute('aria-describedby'),
-        'password-requirements',
+        null,
         'reset new password describedby',
       )
       const submit = page.getByRole('button', {

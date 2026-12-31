@@ -12,6 +12,7 @@ import { baseUrl, messages, type Viewport } from '../../config'
 import { runSql } from '../../database'
 import { productConfig } from '../../product/config'
 import {
+  assertNoPasswordHints,
   assertShadcnButton,
   assertShadcnField,
   assertSharedSignedInLayout,
@@ -158,7 +159,7 @@ export async function openChangeScreenFromNotes(
       )
       assertEqual(
         await newInput.getAttribute('aria-describedby'),
-        'password-requirements',
+        null,
         'change new password describedby',
       )
       assertEqual(
@@ -166,10 +167,7 @@ export async function openChangeScreenFromNotes(
         'new-password',
         'change confirm password autocomplete',
       )
-      await waitVisible(
-        page.getByText(messages.resetRequirement, { exact: true }),
-        'change password requirement',
-      )
+      await assertNoPasswordHints(page, 'change')
       const submit = page.getByRole('button', {
         name: messages.changeSubmit,
         exact: true,

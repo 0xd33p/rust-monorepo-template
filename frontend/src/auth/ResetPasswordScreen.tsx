@@ -27,7 +27,6 @@ import {
   INVALID_RESET_TOKEN_MESSAGE,
   resetPasswordErrorMessage,
 } from './messages'
-import PasswordRequirements from './PasswordRequirements'
 import { resetTokenFromHash } from './reset-token'
 
 interface ResetPasswordScreenProps {
@@ -150,8 +149,8 @@ export default function ResetPasswordScreen({
                       }
                       aria-describedby={
                         errors.newPassword
-                          ? 'password-requirements new-password-error'
-                          : 'password-requirements'
+                          ? 'new-password-error'
+                          : undefined
                       }
                       value={newPassword}
                       onChange={(event) =>
@@ -163,7 +162,6 @@ export default function ResetPasswordScreen({
                         {errors.newPassword}
                       </FieldError>
                     )}
-                    <PasswordRequirements id="password-requirements" />
                   </Field>
                   <Field
                     data-invalid={

@@ -71,7 +71,7 @@ export async function runPolicyValidationStep({
         )
         assertEqual(
           await newInput.getAttribute('aria-describedby'),
-          'password-requirements new-password-error',
+          'new-password-error',
           `change ${weak} new password describedby`,
         )
       }

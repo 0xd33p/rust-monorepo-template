@@ -1,5 +1,6 @@
 import type { Page, Response } from 'playwright'
 import {
+  assertCount,
   assertEqual,
   assertPath,
   waitVisible,
@@ -166,6 +167,27 @@ export async function assertCenteredAuthCard(
   assertEqual(centerOffset <= 1, true, `${label} auth card horizontal center`)
   assertEqual(box.x >= 0, true, `${label} auth card inside viewport`)
   assertEqual(box.width <= 384, true, `${label} auth card max width`)
+}
+
+export async function assertNoPasswordHints(
+  page: Page,
+  label: string,
+): Promise<void> {
+  await assertCount(
+    page.getByText('Từ 15 đến 128 ký tự.', { exact: true }),
+    0,
+    `${label} password length hint count`,
+  )
+  await assertCount(
+    page.getByText('Không dùng mật khẩu phổ biến.', { exact: true }),
+    0,
+    `${label} password common hint count`,
+  )
+  await assertCount(
+    page.locator('[id$="password-requirements"]'),
+    0,
+    `${label} password requirements id count`,
+  )
 }
 
 export async function assertNoSocialButtons(

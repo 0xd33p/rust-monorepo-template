@@ -15,7 +15,6 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import PasswordRequirements from '@/auth/PasswordRequirements'
 import { AuthFormError, AuthNotice } from '@/auth/auth-ui'
 
 export interface SignupFormProps {
@@ -53,10 +52,6 @@ export function SignupForm({
   onSubmit,
   onSwitchMode,
 }: SignupFormProps) {
-  const passwordDescribedBy = passwordError
-    ? 'password-requirements password-error'
-    : 'password-requirements'
-
   return (
     <Card>
       <CardHeader>
@@ -100,7 +95,9 @@ export function SignupForm({
                 autoComplete="new-password"
                 aria-required="true"
                 aria-invalid={passwordError ? true : undefined}
-                aria-describedby={passwordDescribedBy}
+                aria-describedby={
+                  passwordError ? 'password-error' : undefined
+                }
                 value={password}
                 onChange={(event) => onPasswordChange(event.target.value)}
               />
@@ -109,7 +106,6 @@ export function SignupForm({
                   {passwordError}
                 </FieldError>
               )}
-              <PasswordRequirements id="password-requirements" />
             </Field>
             <Field data-invalid={confirmPasswordError ? true : undefined}>
               <FieldLabel htmlFor="confirm-password">

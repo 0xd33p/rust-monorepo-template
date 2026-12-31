@@ -12,6 +12,7 @@ import {
 import { acceptancePassword, messages } from '../config'
 import {
   assertCenteredAuthCard,
+  assertNoPasswordHints,
   assertShadcnButton,
   assertShadcnField,
   assertShadcnFieldError,
@@ -95,9 +96,10 @@ export async function runOnboardingJourney(
           await page
             .getByLabel('Mật khẩu', { exact: true })
             .getAttribute('aria-describedby'),
-          'setup-password-requirements',
+          null,
           'setup password describedby',
         )
+        await assertNoPasswordHints(page, 'setup')
         await assertCenteredAuthCard(page, `setup-${label}`)
       }
       await scenario.screenshot(mobilePage, 'onboarding-390')
@@ -178,7 +180,7 @@ export async function runOnboardingJourney(
           await page
             .getByLabel('Mật khẩu', { exact: true })
             .getAttribute('aria-describedby'),
-          'setup-password-requirements password-error',
+          'password-error',
           `setup password describedby at ${label}px`,
         )
         await scenario.screenshot(page, `onboarding-${label}-validation`)

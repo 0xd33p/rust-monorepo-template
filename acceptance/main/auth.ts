@@ -17,6 +17,7 @@ import { runForgotJourneySteps } from './forgot'
 import { runResetJourneySteps } from './reset'
 import {
   assertCenteredAuthCard,
+  assertNoPasswordHints,
   assertNoSocialButtons,
   assertShadcnButton,
   assertShadcnField,
@@ -221,9 +222,10 @@ export async function runAuthJourneySteps(
         await page
           .getByLabel('Mật khẩu', { exact: true })
           .getAttribute('aria-describedby'),
-        'password-requirements password-error',
+        'password-error',
         'register password describedby',
       )
+      await assertNoPasswordHints(page, 'register')
       await assertShadcnFieldError(
         page.getByRole('alert').filter({ hasText: messages.invalidPassword }),
         'register password error',
