@@ -32,7 +32,7 @@ Everything in this repository is measured against that goal: safe defaults, clea
 - 🚀 **Operations** — health and readiness endpoints, startup migrations, an `app-backend migrate` one-shot migration command, graceful shutdown, SQLx offline cache, optional internal Prometheus metrics, and an `app-backend admin grant <email>` recovery command.
 - 📦 **Production deployment** — multi-stage backend and Caddy web images, a production Compose stack with one-shot migration, standalone ACME/internal-CA TLS or HTTP-only external-proxy mode, security headers with a production CSP, and a Coolify guide (see [Production deployment](docs/ARCHITECTURE.md#production-deployment)).
 - 📈 **Monitoring** — admin "Giám sát" dashboard with live and windowed HTTP, database, auth, and background-task telemetry plus computed alerts.
-- 📦 **Dependency security** — Renovate updates and weekly CI RustSec audits (see [Dependencies](docs/ARCHITECTURE.md#dependencies)).
+- 📦 **Dependency security** — Renovate updates, weekly CI RustSec audits, and CI `bun audit` for the root and frontend lockfiles (see [Dependencies](docs/ARCHITECTURE.md#dependencies)).
 - 🧬 **Downstream products** — shared-history adoption, `bun run init` to replace the Notes sample, and merge-based Template updates (see [Downstream products](docs/ARCHITECTURE.md#downstream-products)).
 - 🧩 **Feature scaffold** — `bun run feature:new <slug>` generates a complete product slice across backend, migration, test, frontend, and acceptance.
 - ✅ **Quality gates** — `bun run check:fast`, `bun run check`, and `bun run benchmark`, plus backend, frontend, root, Playwright browser acceptance, and GitHub Actions CI checks.
@@ -230,7 +230,7 @@ bun run check:fast
 bun run check
 ```
 
-`bun run check:fast` runs the product-developer inner loop: backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs the full local pre-merge checks: the CI backend and frontend checks plus the SQLx prepare check (needs `sqlx-cli` and a migrated database; on a fresh database run `bun run db:migrate` first), and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance, the production smoke, and the sample product check remain explicit commands (`bun run acceptance`, `bun run production`, `bun run sample-product`). See [Checks](docs/ARCHITECTURE.md#checks) for every step and environment detail.
+`bun run check:fast` runs the product-developer inner loop: backend formatting, the backend product test target, and frontend lint, typecheck, and unit tests. `bun run check` runs the full local pre-merge checks: the CI backend and frontend checks plus the SQLx prepare check (needs `sqlx-cli` and a migrated database; on a fresh database run `bun run db:migrate` first), and root tests. Both run steps sequentially, stop at the first failure, name the failing step and command, and exit non-zero. Browser acceptance, the production smoke, and the sample product check remain explicit commands (`bun run acceptance`, `bun run production`, `bun run sample-product`); browser acceptance and the sample product check also run in CI. See [Checks](docs/ARCHITECTURE.md#checks) for every step and environment detail.
 
 Recorded onboarding and inner-loop benchmark, from the repository root after `bun run setup` with ports 3000 and 5173 free, Docker available, and `sqlx-cli` installed:
 
@@ -273,13 +273,15 @@ bun run build
 
 `bun run test` runs colocated `*.test.ts` unit tests beside pure-logic frontend modules with Bun's built-in runner; `bun run typecheck` runs `tsc -b`.
 
-Dependency audit (from the repository root, after installing `cargo-audit`):
+Dependency audit (from the repository root, after installing `cargo-audit` and root/frontend dependencies):
 
 ```sh
 cargo audit --file backend/Cargo.lock
+bun audit
+bun audit --cwd frontend
 ```
 
-See [Dependencies](docs/ARCHITECTURE.md#dependencies) for the audit policy and exception rules.
+See [Dependencies](docs/ARCHITECTURE.md#dependencies) for the audit policy, triggers, and exception rules.
 
 Root harness, browser acceptance, production smoke, and sample product check (after `bun run setup`, plus `bunx playwright install chromium` for acceptance and the production smoke):
 
@@ -290,7 +292,7 @@ bun run production
 bun run sample-product
 ```
 
-`bun run test` runs the root harness tests under `acceptance/` (including the frontend import ownership contract) and the root tooling tests under `scripts/`, including the `bun run benchmark` measurement, formatting, metadata, and cleanup tests and the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run production` builds both production modes on isolated ports with generated secrets, verifies TLS, headers, SPA, API, browser SPA rendering, and trusted-proxy throttling, requires Docker and Playwright Chromium, and cleans up everything it starts. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
+`bun run test` runs the root harness tests under `acceptance/` (including the frontend import ownership contract) and the root tooling tests under `scripts/`, including the `bun run benchmark` measurement, formatting, metadata, and cleanup tests and the `bun run init` flag, refusal, generator-contract, and change-scope tests. `bun run acceptance` starts the real PostgreSQL, Mailpit, backend and Vite stack, drives headless Chromium at 390px and 1440px, and writes evidence under `acceptance/artifacts/`; `.github/workflows/acceptance.yml` runs it on pushes to `main` and pull requests and uploads those artifacts on failure. Add `ACCEPTANCE_HEADED=1` to watch the browser. `bun run production` builds both production modes on isolated ports with generated secrets, verifies TLS, headers, SPA, API, browser SPA rendering, and trusted-proxy throttling, requires Docker and Playwright Chromium, and cleans up everything it starts. `bun run sample-product` applies the documented forward-only Notes removal plus a generic product feature in a temporary copy, verifies only product-owned files, new migrations, and regenerated SQLx cache changed, and runs the sample product's checks without changing the working tree, including an upgrade of a sample product created from the previous release tag. See [Checks](docs/ARCHITECTURE.md#checks) for the full procedure.
 
 ## 📚 Documentation
 

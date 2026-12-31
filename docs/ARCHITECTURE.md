@@ -83,7 +83,7 @@ This section maps the repository by architectural layer and major functional are
 ├── compose.production.yaml   # Production stack: PostgreSQL, migrate, backend, Caddy web, dedicated network
 ├── compose.production.standalone.yaml # Standalone host-port override (80/443)
 ├── .env.production.example   # Production environment template (placeholders, committed)
-├── .github/workflows/        # Backend, frontend, sample product, dependency audit, and commitlint CI
+├── .github/workflows/        # Backend, frontend, browser acceptance, sample product, dependency audit (Cargo and Bun), and commitlint CI
 ├── package.json, bun.lock    # Root scripts (setup, dev, check:fast, check, benchmark, acceptance, production, sample-product, test), Bun pin, and commit tooling
 ├── lefthook.yml, commitlint.config.ts
 ├── renovate.json             # Automated Cargo, Bun, and GitHub Actions updates
@@ -337,7 +337,7 @@ The starter uses local email/password auth, owns its frontend and API on one ori
 | --- | --- |
 | Cloud Provider | Provider-agnostic; local PostgreSQL 19 via Docker Compose, production host or platform with Caddy or an external TLS proxy (for example Coolify/Traefik) |
 | Key Services Used | Axum backend process, static frontend build served by the Caddy web image behind the same-origin proxy, PostgreSQL 19, production Compose stack, GitHub Actions |
-| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, typecheck, unit tests, production build, root harness checks, sample product check, dependency audit, and commitlint; `bun run check` runs those backend and frontend checks locally plus the SQLx prepare check; Lefthook validates commit messages locally |
+| CI/CD Pipeline | GitHub Actions runs backend checks against PostgreSQL 19, frontend lint, typecheck, unit tests, production build, root harness checks, browser acceptance with failure artifacts, sample product check, dependency audit (Cargo and root/frontend Bun lockfiles), and commitlint; `bun run check` runs those backend and frontend checks locally plus the SQLx prepare check; Lefthook validates commit messages locally |
 | Monitoring & Logging | Structured `tracing` request logs (method, path, status, latency; secrets omitted), `GET /api/health` liveness, `GET /api/ready` readiness, optional internal Prometheus metrics, and the authenticated `GET /api/monitoring/overview` snapshot with computed alerts for the "Giám sát" screen (see [Monitoring](#monitoring)) |
 
 ### Configuration
@@ -426,7 +426,7 @@ Standalone TLS mode is started with both Compose files and checks HTTPS with the
 
 ### Dependencies
 
-- **Vulnerability scan:** `.github/workflows/dependency-audit.yml` runs `cargo audit --file backend/Cargo.lock` on backend dependency or `.cargo/audit.toml` changes and weekly. `.cargo/audit.toml` denies all findings by default, including warnings. Record an exception only by adding its RUSTSEC ID to `ignore` with a comment explaining why it is acceptable, what it affects, and when to revisit it; the current `chrono` unmaintained exception is limited to internal timestamp formatting and mapping.
+- **Vulnerability scan:** `.github/workflows/dependency-audit.yml` audits both ecosystems on dependency or workflow changes and weekly (`17 4 * * 1`), with manual `workflow_dispatch`: the `audit` job runs `cargo audit --file backend/Cargo.lock` when `backend/Cargo.toml`, `backend/Cargo.lock`, `.cargo/audit.toml`, or the workflow changes, and the `bun-audit` job installs with frozen lockfiles and runs `bun audit` for the root and frontend lockfiles when `package.json`, `bun.lock`, `frontend/package.json`, `frontend/bun.lock`, or the workflow changes. Any advisory fails its job. `.cargo/audit.toml` denies all findings by default, including warnings. Record an exception only by adding its RUSTSEC ID to `ignore` with a comment explaining why it is acceptable, what it affects, and when to revisit it; the current `chrono` unmaintained exception is limited to internal timestamp formatting and mapping.
 - **Automated updates:** `renovate.json` restricts Renovate to Cargo (`backend/Cargo.toml`), Bun (root and `frontend/` manifests with their committed `bun.lock` files), and GitHub Actions. Update commits use the repository's commitlint icon-header format so the Commitlint workflow accepts them.
 - **Manual repository setup:** install the Mend Renovate GitHub App on the repository. For vulnerability fix pull requests, enable Dependency Graph and Dependabot alerts in repository security settings and grant the app read access to Dependabot alerts. Downstream products inherit `renovate.json` and `.cargo/audit.toml`; each repository enables the app and alerts once.
 
@@ -678,6 +678,8 @@ bunx playwright install chromium
 bun run acceptance
 ```
 
+`.github/workflows/acceptance.yml` runs `bun run acceptance` on pushes to `main` and pull requests, cancels superseded runs, sets up Bun, root and frontend dependencies with frozen lockfiles, Rust with backend cache, and Playwright Chromium with system dependencies, uploads `acceptance/artifacts/` on failure with 7-day retention, and stops Compose services afterwards.
+
 **What the command does:**
 
 - Starts PostgreSQL and Mailpit through Docker Compose when they are not already running.
@@ -762,6 +764,8 @@ Measure backend changes repeatedly with the same release build, real PostgreSQL,
 ### Checks
 
 The feature-by-feature acceptance checklist lives in [FEATURES.md](FEATURES.md).
+
+**CI workflows:** `.github/workflows/` runs `backend.yml` (format, Clippy, and tests against PostgreSQL 19), `frontend.yml` (lint, typecheck, unit tests, build, and root harness checks), `acceptance.yml` (browser acceptance with artifacts on failure), `sample-product.yml` (fresh and previous-release sample product checks with full history and tags), `dependency-audit.yml` (Cargo and root/frontend Bun lockfile audits), and `commitlint.yml`. All run on pushes to `main` and pull requests and cancel superseded runs; the acceptance workflow uploads artifacts on failure with bounded retention, and the dependency audit also runs weekly and on demand. The acceptance and dependency audit workflows declare `contents: read` permissions.
 
 **Root check commands** — from the repository root after `bun run setup`. Backend steps need PostgreSQL running and `backend/.env`; `bun run check` also needs `sqlx-cli` and a reachable database for its SQLx prepare check.
 
