@@ -17,7 +17,6 @@ import { Input } from '@/components/ui/input'
 import { createFirstAdmin } from '../api/setup'
 import type { User } from '../api/auth'
 import AuthLayout from '../auth/AuthLayout'
-import PasswordRequirements from '../auth/PasswordRequirements'
 import { AuthFormError } from '../auth/auth-ui'
 import {
   applyFieldError,
@@ -84,10 +83,6 @@ export default function SetupScreen({
     }
   }
 
-  const passwordDescribedBy = errors.password
-    ? 'setup-password-requirements password-error'
-    : 'setup-password-requirements'
-
   return (
     <AuthLayout labelledBy="setup-title">
       <Card>
@@ -131,7 +126,9 @@ export default function SetupScreen({
                   autoComplete="new-password"
                   aria-required="true"
                   aria-invalid={errors.password ? true : undefined}
-                  aria-describedby={passwordDescribedBy}
+                  aria-describedby={
+                    errors.password ? 'password-error' : undefined
+                  }
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
@@ -140,7 +137,6 @@ export default function SetupScreen({
                     {errors.password}
                   </FieldError>
                 )}
-                <PasswordRequirements id="setup-password-requirements" />
               </Field>
               <Field data-invalid={errors.confirmPassword ? true : undefined}>
                 <FieldLabel htmlFor="confirm-password">

@@ -28,7 +28,6 @@ import {
   CHANGE_PASSWORD_SUCCESS_MESSAGE,
   changePasswordErrorMessage,
 } from './messages'
-import PasswordRequirements from './PasswordRequirements'
 
 interface ChangePasswordScreenProps {
   onSessionExpired: () => void
@@ -165,8 +164,8 @@ export default function ChangePasswordScreen({
                     aria-invalid={errors.newPassword ? true : undefined}
                     aria-describedby={
                       errors.newPassword
-                        ? 'password-requirements new-password-error'
-                        : 'password-requirements'
+                        ? 'new-password-error'
+                        : undefined
                     }
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
@@ -176,7 +175,6 @@ export default function ChangePasswordScreen({
                       {errors.newPassword}
                     </FieldError>
                   )}
-                  <PasswordRequirements id="password-requirements" />
                 </Field>
                 <Field
                   data-invalid={errors.confirmPassword ? true : undefined}

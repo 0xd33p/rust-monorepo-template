@@ -71,7 +71,6 @@ export const messages = {
     'Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu email mới.',
   resetRequestNew: 'Yêu cầu email đặt lại mật khẩu mới',
   resetBack: 'Quay lại đăng nhập',
-  resetRequirement: 'Từ 15 đến 128 ký tự.',
   verifyHeading: 'Xác minh email',
   verifySuccess: 'Email của bạn đã được xác minh.',
   verifyInvalidLink:

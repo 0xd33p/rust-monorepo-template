@@ -8,6 +8,7 @@ export {
 } from './admin'
 export {
   assertCenteredAuthCard,
+  assertNoPasswordHints,
   assertNoSocialButtons,
   fillLoginForm,
   fillRegisterForm,
